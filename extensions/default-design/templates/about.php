@@ -125,7 +125,6 @@ use gestalt\Str; ?>
             <?php if ($page->contact_email()): ?>
                 <a href="mailto:<?= e($page->contact_email()) ?>" class="btn btn-outline"><?= e($page->contact_email()) ?></a>
             <?php endif; ?>
-            <a href="<?= url(gestalt\Locale::urlFor('/product')) ?>" class="back-link"><?= __('nav-product') ?></a>
         </div>
     </section>
     <?php endif; ?>

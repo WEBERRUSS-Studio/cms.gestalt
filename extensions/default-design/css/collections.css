@@ -177,26 +177,6 @@
 	color: var(--color-text-light);
 }
 
-.entry-availability {
-	font-size: var(--font-size-sm);
-	text-transform: uppercase;
-	padding: var(--space-2px) var(--space-8px);
-	border-radius: var(--radius-sm);
-}
-
-.entry-availability--in {
-	background: transparent;
-	color: var(--color-text-light);
-	border: 1px solid var(--color-border-subtle);
-}
-
-.entry-availability--out {
-	background: transparent;
-	color: var(--color-text-light);
-	border: 1px solid var(--color-border-subtle);
-	opacity: 0.5;
-}
-
 .entry-content {
 	max-width: 720px;
 }
