@@ -199,7 +199,13 @@ describe("every blueprint form the panel renders wires its conditions", () => {
 	);
 
 	test("entry new, entry edit, page editor and blueprint preview all call enhance", () => {
-		expect((routes.match(/window\.FieldConditions\?\.enhance\(/g) || []).length).toBe(2);
+	// QUALITY-64 (2026-12-14): the two entry-form enhance sites in
+	// routes/collections.js became one shared enhanceEntryForm() that both
+	// entry renderers call — per-form wiring unchanged, the call site shared.
+	// The scan follows the code (one enhance + the one function both render
+	// renderers call, three named sites counting the definition).
+	expect((routes.match(/window\.FieldConditions\?\.enhance\(/g) || []).length).toBe(1);
+	expect((routes.match(/enhanceEntryForm\(/g) || []).length).toBe(3);
 		expect(
 			(app + pageEditor + blueprintSavePreview).match(
 				/window\.FieldConditions\?\.enhance\(/g,

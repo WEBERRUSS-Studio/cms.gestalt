@@ -40,10 +40,14 @@ const adminRegister = extractRegister(
 	fs.readFileSync(path.join(PANEL_JS, "routes", "admin.js"), "utf8"),
 	"routes/admin.js",
 );
-const collectionsRegister = extractRegister(
-	fs.readFileSync(path.join(PANEL_JS, "routes", "collections.js"), "utf8"),
-	"routes/collections.js",
-);
+
+// QUALITY-64 (2026-12-14): routes/collections.js carries the handler bodies
+// as module-level functions, so its seam compiles the whole module —
+// `export` is the only ESM marker — and takes register out of the body.
+const collectionsRegister = (() => {
+	const source = fs.readFileSync(path.join(PANEL_JS, "routes", "collections.js"), "utf8");
+	return new Function(`${source.replace(/^export\s+/gm, "")}\nreturn register;`)();
+})();
 
 const COLLECTIONS = [{ name: "news", title: "News" }];
 

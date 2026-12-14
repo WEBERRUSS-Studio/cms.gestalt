@@ -116,7 +116,13 @@ describe('PANELUI-06: the FormSections module wires state, not re-renders', () =
     const combined =
       app + "\n" + collectionsRoute + "\n" + pageEditor + "\n" + blueprintSavePreview;
     const sites = combined.match(/window\.FormSections\?\.enhance\(/g) || [];
-    expect(sites.length).toBe(4);
+    // QUALITY-64 (2026-12-14): the entry:new and entry:entryId enhance
+    // sites in routes/collections.js became one shared enhanceEntryForm()
+    // both entry renderers call — 4 sites became 3, and the shared function
+    // plus its two call sites are the scan's new needle. The section keys
+    // below still pin that each editor passes its own key.
+    expect(sites.length).toBe(3);
+    expect(collectionsRoute.match(/enhanceEntryForm\(/g).length).toBe(3);
     expect(combined).toContain('`page:${page?.slug || "new"}`');
     expect(combined).toContain('`entry:${name}:new`');
     expect(combined).toContain('`entry:${name}:${entryId}`');
