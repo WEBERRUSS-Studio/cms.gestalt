@@ -302,6 +302,39 @@ needed on PHP 8.x; the measures above are the current answer.
 `tests/core/ExtensionTrustStatementTest.php` fails if this guidance or the
 trust statement around it goes quiet in the public guide.
 
+### Image values, focus points and size presets (EDT-03, Decision 0077)
+
+An **image field value** is one of two shapes, and both are valid everywhere:
+the bare path or URL (`/uploads/studio/photo.jpg`), or the additive JSON
+shape `{"path": …, "focus": [x, y]}` — normalized 0..1 coordinates naming
+the crop centre an editor clicked into the panel preview. There is no
+migration: old values keep working, and the view layer answers a path
+wherever a URL string is expected (the entries API's top-level `image`
+field carries the path of either shape; the raw `fields` map carries what
+was stored).
+
+A **size preset** is site config — `assets.variants.presets` maps a name
+to a size: a bare integer is a width (fit, no crop), `{width, height}` is
+a cover crop anchored at the focus point. Templates ask through one
+helper:
+
+```php
+<img src="<?= e(url(image_variant($entry->get('image'), 'card'))) ?>" alt="…">
+```
+
+The answer is the portable variant URL when one applies and **the source
+path in every other case** — preset undeclared, external URL, missing
+source, source smaller than the preset, or GD absent: no variant is ever
+a URL that points at nothing, and GD absence is reported by
+`cli/gestalt doctor`, never silent. Generation is lazy and one-generator:
+the first request writes the file into the already-served
+`uploads/.image-variants/`, named by the source's content hash
+(`photo@<hash8>-card-w.jpg`), so a re-upload at the same name simply
+never matches the old bytes again — the self-heal is in the name, and the
+old files are pruned by the next generation run. Protected media never
+enters this machinery (the generator refuses `uploads/protected/`;
+Decision 0077 rule 6 keeps MEDIA-06's door shut).
+
 ## Command line
 
 `cli/gestalt` is the shell door: it boots the core only — no session, no

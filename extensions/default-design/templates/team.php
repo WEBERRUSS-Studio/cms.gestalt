@@ -25,7 +25,7 @@ echo component('head', [], true) ?>
                 <a href="<?= $member->url() ?>" class="collection-card member-card">
                     <div class="card-image">
                         <?php if ($member->get('image', '')): ?>
-                            <img src="<?= e(url($member->get('image'))) ?>" alt="<?= e($member->title()) ?>">
+                            <img src="<?= e(url(image_variant($member->get('image'), 'card'))) ?>" alt="<?= e($member->title()) ?>">
                         <?php else: ?>
                             <div class="card-image-placeholder"><?= e(mb_substr($member->title(), 0, 2)) ?></div>
                         <?php endif; ?>

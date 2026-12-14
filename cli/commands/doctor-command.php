@@ -91,6 +91,7 @@ class DoctorCommand extends Command
             DoctorChecks::phpFloor($root),
             DoctorChecks::mbstring(),
             DoctorChecks::gd(),
+        DoctorChecks::assetVariants($root),
             DoctorChecks::writableDirs($root),
             DoctorChecks::siteConfig($root),
             DoctorChecks::trustedProxies($root),

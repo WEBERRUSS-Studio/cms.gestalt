@@ -61,7 +61,7 @@ class EntryValidation
             }
 
             if ($fieldName === 'image' && $value !== '' && $value !== null) {
-                if (filter_var(trim($value), FILTER_VALIDATE_URL) === false) {
+                if (filter_var(\gestalt\ImageVariants::parseValue($value)['path'], FILTER_VALIDATE_URL) === false) {
                     $errors[$fieldName] = 'Image must be a valid URL.';
                 }
             }

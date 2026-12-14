@@ -141,6 +141,10 @@ final class FileService
         }
 
         // Re-key derived artefacts that are stored under the old basename.
+        // The variant tree needs no re-key — variants are named by the
+        // source's content hash, and the old name's files are dead bytes
+        // the moment this rename lands (EDT-03).
+        ImageVariants::purgeFor(($subdir !== '' ? trim($subdir, '/') . '/' : '') . $safeOldName);
         ExtensionManager::instance()->dispatchEvent(HookNames::FILE_AFTER_RENAME, [
             'oldPath' => $oldPath,
             'newPath' => $newPath,

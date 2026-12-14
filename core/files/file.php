@@ -391,6 +391,19 @@ class File
             @unlink($thumbPath);
         }
 
+        // The lazily generated asset variants (uploads/.image-variants/,
+        // EDT-03) go with the original too — named by its content hash, so
+        // an orphan there is dead bytes nothing will ever serve again.
+        if (defined('UPLOADS_DIR')) {
+            $uploadsBase = rtrim(UPLOADS_DIR, '/\\');
+            $dir = rtrim($this->directory, '/\\');
+            if ($dir === $uploadsBase) {
+                ImageVariants::purgeFor($this->filename);
+            } elseif (str_starts_with($dir, $uploadsBase . '/')) {
+                ImageVariants::purgeFor(substr($dir, strlen($uploadsBase) + 1) . '/' . $this->filename);
+            }
+        }
+
         $base = pathinfo($this->filename, PATHINFO_FILENAME);
         $ext = preg_quote($this->extension(), '/');
         $dir = $this->directory;

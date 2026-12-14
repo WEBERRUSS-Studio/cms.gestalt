@@ -226,4 +226,42 @@ final class BlueprintValidatorTest extends TestCase
 
         $this->assertStringNotContainsString('ACCEPT_MEDIA_EXTENSIONS', $blueprint);
     }
+
+    // ── EDT-03 (Decision 0077): the image value may carry a focus point ──
+
+    public function testTheImageValueAcceptsTheJsonShapeAndValidatesItsParts(): void
+    {
+        $validator = $this->validatorFor([
+            'image' => ['type' => 'image', 'label' => 'Bild'],
+        ]);
+
+        $result = $validator->validate(['image' => '{"path":"/uploads/x.jpg","focus":[0.25,0.75]}']);
+        $this->assertTrue($result['valid'], implode(' | ', $result['errors']));
+
+        $outlier = $validator->validate(['image' => '{"path":"/uploads/x.jpg","focus":[1.2,0.5]}']);
+        $this->assertFalse($outlier['valid']);
+        $this->assertSame('image: Bild focus must be two numbers between 0 and 1.', $outlier['errors'][0]);
+
+        $broken = $validator->validate(['image' => '{not json']);
+        $this->assertFalse($broken['valid']);
+        $this->assertSame('image: Bild must be a valid image URL or filename.', $broken['errors'][0]);
+
+        $innerPath = $validator->validate(['image' => '{"path":"/uploads/x.exe","focus":[0.5,0.5]}']);
+        $this->assertFalse($innerPath['valid']);
+        $this->assertSame('image: Bild must be a valid image URL or filename.', $innerPath['errors'][0]);
+    }
+
+    public function testTheAcceptRuleJudgesTheJsonPathsExtensionNotTheWrapper(): void
+    {
+        $validator = $this->validatorFor([
+            'image' => ['type' => 'image', 'label' => 'Bild', 'accept' => 'image/png'],
+        ]);
+
+        $wrong = $validator->validate(['image' => '{"path":"/uploads/x.jpg","focus":[0.5,0.5]}']);
+        $this->assertFalse($wrong['valid']);
+        $this->assertStringContainsString('must match the accepted types', $wrong['errors'][0]);
+
+        $right = $validator->validate(['image' => '{"path":"/uploads/x.png","focus":[0.5,0.5]}']);
+        $this->assertTrue($right['valid'], implode(' | ', $right['errors']));
+    }
 }

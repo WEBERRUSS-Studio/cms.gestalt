@@ -322,6 +322,38 @@ final class DoctorCommandTest extends TestCase
         $this->assertStringNotContainsString('WARN — upload', $out);
     }
 
+    // ========================
+    // EDT-03 — the asset-variant posture, stated in the open
+    // ========================
+
+    public function testTheFixtureWithoutPresetsStatesTheFeatureIsOff(): void
+    {
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+
+        $this->assertSame(0, $exit, $out);
+        $this->assertStringContainsString('no asset variants configured', $out);
+    }
+
+    public function testDeclaredPresetsAnswerForTheGdStateOfThisProcess(): void
+    {
+        file_put_contents(
+            $this->root . '/site/config.php',
+            "<?php\n\nreturn ['assets' => ['variants' => ['presets' => ['card' => 800]]]];\n"
+        );
+
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+
+        $this->assertSame(0, $exit, $out);
+        if (extension_loaded('gd')) {
+            $this->assertStringContainsString('gd is present', $out);
+            $this->assertStringContainsString('lazily under uploads/.image-variants/', $out);
+        } else {
+            // The row's requirement: the degradation is named, never silent.
+            $this->assertStringContainsString('gd is absent', $out);
+            $this->assertStringContainsString('answer the original image', $out);
+        }
+    }
+
     private function removeDir(string $dir): void
     {
         if (!is_dir($dir)) {

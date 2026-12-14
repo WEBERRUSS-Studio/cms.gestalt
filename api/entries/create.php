@@ -51,7 +51,12 @@ $validator = new Validator([
     'slug'       => ['maxLength:255'],
     'excerpt'    => ['maxLength:500'],
     'content'    => [],
-    'image'      => ['url', 'maxLength:500'],
+    // The image shape is judged by the one door that knows field types —
+    // BlueprintValidator via the entry save path (EDT-03 widened the value
+    // shape: bare path or {"path", "focus"}). The old 'url' rule here was
+    // a second verdict, and it already disagreed with the update endpoint,
+    // which has always stored portable /uploads/ paths.
+    'image'      => ['maxLength:500'],
     'tags'       => ['maxLength:255'],
     'status'     => ['in:draft,published,scheduled'],
 ]);

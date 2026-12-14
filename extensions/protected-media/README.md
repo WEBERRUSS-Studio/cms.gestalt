@@ -166,14 +166,24 @@ public back door (MEDIA-06, measured):
   any protected reference — same endpoint, signed; there is no separate public
   variant URL shape for protected scopes.
 - **The public derived dirs are public named exceptions.** `uploads/.thumbs/`
-  and `uploads/.image-variants/` are served by the shipped rules but generated
-  by an out-of-repo pipeline — no in-tree PHP writes them. A protected
-  original never writes into them; a derivative URL guessed from the public
-  pattern under a protected scope is refused by the core deny (MEDIA-02) —
-  the live probe is MEDIA-08's battery.
-- **No second generator.** If a responsive-variants generator arrives (an
-  extension concern in the current tree), the protected-media extension hooks
-  it rather than forking it — the hook is named in the row then.
+  and `uploads/.image-variants/` are served by the shipped rules.
+  `uploads/.image-variants/` gained an in-tree writer with EDT-03
+  (`ImageVariants`, `core/files/image-variants.php`, Decision 0077) — and
+  that writer refuses the protected tree by construction: its portable-path
+  door (`uploadsPath()`) answers null for anything under `uploads/protected/`
+  (the `PROTECTED_PREFIX` guard, pinned in `ImageVariantsTest`). A protected
+  reference therefore stays in the shape the `page.html` filter signs, never
+  a public variant URL; a derivative URL guessed from the public pattern
+  under a protected scope stays refused by the core deny (MEDIA-02) — the
+  live probe is MEDIA-08's battery. `uploads/.thumbs/` still has no
+  in-tree writer.
+- **No second generator — and the named arrival happened.** The rule: if a
+  responsive-variants generator arrives, the protected-media extension hooks
+  it rather than forking it. It arrived (EDT-03, as a core seam): the
+  generator never touches protected paths (bullet above), and protected-scope
+  variant serving is a named non-goal of that phase (Decision 0077 rule 6).
+  If that story grows, this extension hooks the seam — the hook is named in
+  the row then.
 - **Format consequence:** AVIF/WebP derivatives of a protected photo are still
   the photo. "Only the small version is public" is a teaser decision, never a
   default side effect of resizing.

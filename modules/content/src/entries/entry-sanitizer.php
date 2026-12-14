@@ -57,7 +57,7 @@ class EntrySanitizer
                     break;
 
                 case 'image':
-                    $sanitized[$fieldName] = Sanitizer::safeUrl((string)$value) ?: '';
+                    $sanitized[$fieldName] = \gestalt\ImageVariants::canonicalValue((string)$value);
                     break;
 
                 case 'tags':

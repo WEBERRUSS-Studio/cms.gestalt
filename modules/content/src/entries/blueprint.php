@@ -343,7 +343,7 @@ class Blueprint
             'slug' => strtolower(preg_replace('/[^a-z0-9-]/', '-', preg_replace('/\s+/', '-', strtolower(trim($value))))),
             'email' => filter_var(trim($value), FILTER_SANITIZE_EMAIL),
             'url' => filter_var(trim($value), FILTER_SANITIZE_URL),
-            'image' => Sanitizer::safeUrl($value) ?: '',
+            'image' => \gestalt\ImageVariants::canonicalValue($value),
             'number', 'text' => $value,
             'date' => $value,
             default => Sanitizer::string($value, 65535),

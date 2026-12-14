@@ -118,9 +118,15 @@
 	padding: var(--space-16px);
 }
 
-/* Image/file field preview thumbnail below the input */
+/* Image/file field preview thumbnail below the input. EDT-03 (Decision
+   0077): the preview is also the crop-focus surface — inline-block and
+   relative so the marker's percentages are the IMAGE's percentages, and
+   the click is everywhere inside it. */
 .image-field-preview {
 	margin-top: var(--space-8px);
+	position: relative;
+	display: inline-block;
+	cursor: crosshair;
 }
 
 .image-field-preview img {
@@ -130,6 +136,18 @@
 	border: 1px solid var(--color-border);
 	border-radius: 4px;
 	display: block;
+}
+
+.focus-marker {
+	position: absolute;
+	width: 14px;
+	height: 14px;
+	margin: -7px 0 0 -7px;
+	border: 2px solid var(--color-white);
+	border-radius: 50%;
+	background: rgba(255, 255, 255, 0.25);
+	box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+	pointer-events: none;
 }
 
 /* Page blueprint editor modal */

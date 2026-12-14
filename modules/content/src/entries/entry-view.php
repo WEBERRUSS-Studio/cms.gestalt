@@ -54,7 +54,10 @@ class EntryView
         $data['title'] = $entry->get('title', '');
         $data['excerpt'] = $entry->get('excerpt', '');
         $data['content'] = $entry->get('content', '');
-        $data['image'] = $entry->get('image', '');
+        // The view answers a PATH (EDT-03, Decision 0077): an image value may
+        // be the bare path or the JSON {"path": …, "focus": […]} shape — the
+        // top-level wire field stays the URL-or-path string it always was.
+        $data['image'] = \image_value_path($entry->get('image', ''));
         $data['tags'] = $entry->tags();
 
         // Expose all fields dynamically from blueprint.

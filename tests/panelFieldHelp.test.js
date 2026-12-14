@@ -58,6 +58,7 @@ function buildGenerateFieldHtml() {
 		"escapeHtml",
 		"fieldOptionRows",
 		"imagePreviewSrc",
+		"parseImageFieldValue",
 		"renderStructureBlock",
 		"store",
 		// The blocks widget renders its preview toggle with a translated label
@@ -78,6 +79,7 @@ function buildGenerateFieldHtml() {
 				label: typeof label === "string" ? label : value,
 			})),
 		() => "/uploads/x.png",
+		(v) => ({ path: typeof v === "string" ? v : "", focus: null }),
 		(name, fields, block, index) =>
 			`<div class="structure-block" data-index="${index}"><span>Block ${index + 1}</span></div>`,
 		{ get: () => "en" },

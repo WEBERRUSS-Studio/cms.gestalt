@@ -97,6 +97,51 @@ final class DoctorChecks
     }
 
     /**
+     * EDT-03 (Decision 0077) — the asset-variant posture, stated in the open.
+     * Presets live in the ROOT's site config under assets.variants.presets;
+     * the generator writes them lazily into uploads/.image-variants/, one of
+     * the derived-media names the shipped configs serve. GD is optional:
+     * without it the declared presets answer the ORIGINAL, a graceful skip —
+     * and that skip is named here. The thumbnail skip is silent in file.php
+     * because nobody chose it; declared presets are an operator choice, so
+     * their degradation gets a line.
+     *
+     * @return array{ok: bool, lines: list<string>}
+     */
+    public static function assetVariants(string $root): array
+    {
+        $config = is_file($root . '/site/config.php') ? @include $root . '/site/config.php' : [];
+        $presets = is_array($config) ? ($config['assets']['variants']['presets'] ?? null) : null;
+        if (!is_array($presets) || $presets === []) {
+            return [
+                'ok' => true,
+                'lines' => [
+                    'NOTE — no asset variants configured (assets.variants.presets): image fields answer the original',
+                ],
+            ];
+        }
+
+        $names = array_map('strval', array_keys($presets));
+        if (extension_loaded('gd')) {
+            return [
+                'ok' => true,
+                'lines' => [
+                    'OK — ' . count($names) . ' asset variant preset(s) configured ('
+                        . implode(', ', $names) . ') and gd is present: sizes generate lazily under uploads/.image-variants/',
+                ],
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'lines' => [
+                'NOTE — ' . count($names) . ' asset variant preset(s) configured (' . implode(', ', $names) . ') but gd is absent:',
+                'NOTE — those presets answer the original image — no variant is generated (core/files/image-variants.php)',
+            ],
+        ];
+    }
+
+    /**
      * @return array{ok: bool, lines: list<string>}
      */
     public static function writableDirs(string $root): array

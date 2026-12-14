@@ -194,10 +194,18 @@
 					schema.fieldType === "image" ||
 					schema.type === "image" ||
 					(schema.accept || "").startsWith("image/");
-				const previewSrc = isImage && value ? imagePreviewSrc(value) : "";
+				// EDT-03 (Decision 0077): the value may carry a focus point —
+				// the preview renders its marker, the click writes it back.
+				const imageFieldValue = isImage
+					? parseImageFieldValue(value)
+					: { path: "", focus: null };
+				const previewSrc = isImage && imageFieldValue.path
+					? imagePreviewSrc(imageFieldValue.path)
+					: "";
 				const previewHtml = isImage
-					? `<div class="image-field-preview${previewSrc ? "" : " is-hidden"}" id="field-${escapeHtml(name)}-preview">
+					? `<div class="image-field-preview${previewSrc ? "" : " is-hidden"}" id="field-${escapeHtml(name)}-preview" data-action="setImageFieldFocus" data-params='{"raw":"${escapeHtml(name)}"}' title="${escapeHtml(i18n.t("field.image_focus_hint"))}">
                         <img src="${escapeHtml(previewSrc)}" alt="" loading="lazy">
+                        <span class="focus-marker${imageFieldValue.focus ? "" : " is-hidden"}" ${imageFieldValue.focus ? `style="left:${(imageFieldValue.focus.x * 100).toFixed(1)}%;top:${(imageFieldValue.focus.y * 100).toFixed(1)}%"` : ""}></span>
                     </div>`
 					: "";
 				inputHtml = `

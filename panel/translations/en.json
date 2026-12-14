@@ -611,6 +611,7 @@
     "field.multiselect": "Multi-select",
     "field.multiselect_desc": "multiple choice list",
     "field.image": "Image",
+    "field.image_focus_hint": "Click the preview to choose the crop focus",
     "field.image_desc": "pick from the file library",
     "field.file": "File",
     "field.file_desc": "pick any file from the library",
