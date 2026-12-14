@@ -149,7 +149,13 @@ translation slot shows text in another language rather than nothing.
   role setting.
 - **API Tokens** — tokens for programs that talk to the site. A token carries
   the permissions of its user; give each integration its own token so you can
-  turn one off without touching the others.
+  turn one off without touching the others. The list shows whose token each
+  row is; a token bound to another account is marked. As an administrator you
+  can **revoke any** token — the incident door when a credential leaks — but
+  **rotate** stays with the token's owner: rotating someone else's token means
+  creating a new one under their name, so the administrator path is revoke,
+  then let that user mint a fresh token. Every revoke leaves an audit line
+  naming actor, owner and the token id (never the secret).
 - **Extensions** — turn add-ons on or off (the developer guide says what an
   extension is). Off means off: the add-on stops changing anything.
 - **Updates** — check for a new version and apply it. An update is verified

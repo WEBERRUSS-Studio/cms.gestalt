@@ -166,6 +166,7 @@ describe("QUALITY-29: the token name survives the data-params attribute", () => 
 			expect(JSON.parse(decodeAttribute(value))).toEqual({
 				raw: "tok_675f0a4b1c2d3",
 				name: HOSTILE,
+				owner: "admin",
 			});
 		}
 	});
@@ -182,6 +183,7 @@ describe("QUALITY-29: the token name survives the data-params attribute", () => 
 		expect(JSON.parse(decodeAttribute(values[0]))).toEqual({
 			raw: "tok_675f0a4b1c2d3",
 			name: "ci-deploy",
+			owner: "admin",
 		});
 	});
 });

@@ -7,11 +7,14 @@ declare(strict_types=1);
  *
  * Lists the API tokens — never includes hashes.
  *
- * Admin-only: token management requires the user.manage permission. The
- * list answers the management surface (MCP-06): every credential the
- * administers, each with its bound user — the panel's token table shows
- * the bound user at a glance, so the list is not narrowed to the
- * requester's own tokens.
+ * Gated on user.manage; the SCOPE follows the role (SEC-06): an admin sees
+ * every credential they manage, each with its bound user — the management
+ * surface and the incident-response door (MCP-06). A user.manage holder who
+ * is not admin sees only their own: the shipped ladder grants user.manage
+ * to admin alone (auth-permissions.php), so the narrowing is defense in
+ * depth for any ladder that changes — listing someone's tokens without
+ * being able to act on them, or acting on a list one was not given, is
+ * the inconsistency F10 measured.
  *
  * Token-authenticated requests (X-API-Token header) skip CSRF — see
  * Csrf::validateRequest().
@@ -31,7 +34,11 @@ if ($request->method() !== 'GET') {
     jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
+$tokens = Auth::hasRole('admin')
+    ? ApiTokenManager::listTokens()
+    : ApiTokenManager::listTokens((string) Auth::username());
+
 jsonApiResponse([
     'success' => true,
-    'tokens' => ApiTokenManager::listTokens(),
+    'tokens' => $tokens,
 ]);
