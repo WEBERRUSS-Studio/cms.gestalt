@@ -215,7 +215,7 @@ the six-surface table under "The surfaces an agent works in (ARCH-06)".
 │   │   └── <name>/         # Each collection: entries + _config.yml blueprint
 │   ├── revisions/          # Entry/page revision history
 │   └── media/              # Media assets (currently empty)
-├── modules/                # Installed modules — one directory per slug (modules/shop provides the products collection; modules/content is the content domain — entries, pages, blueprints, revisions, search — moved there from core/ in PILLAR-04 slice 1)
+├── modules/                # Installed modules — one directory per slug (modules/content is the content domain — entries, pages, blueprints, revisions, search — moved there from core/ in PILLAR-04 slice 1)
 ├── panel/                  # Admin panel SPA
 │   ├── index.php           # Panel entry point (injects auth state)
 │   ├── js/
