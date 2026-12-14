@@ -22,7 +22,12 @@ use PHPUnit\Framework\TestCase;
  * BASE_PATH would name the dev checkout — Decision 0016's address rule in
  * miniature); the rest is symlinked. The thumbnail file is PLANTED so
  * hasThumbnail() answers true — gd is absent on this host (DoctorCommandTest
- * pins that state), the door and the headers are what is pinned.
+ * pins that state), the door and the headers are what is pinned. Two measured
+ * harness traps, both hardened here: the CLI SAPI's headers_list() is empty
+ * (header() is a no-op there — 2026-12-14), and a random port can meet a
+ * FOREIGN listener, an open-socket probe then reads that stranger (measured
+ * flake on the dev checkout the day of the merge) — so the port is
+ * OS-assigned and readiness speaks the api itself.
  */
 final class ThumbnailGateWireTest extends TestCase
 {
@@ -76,7 +81,18 @@ final class ThumbnailGateWireTest extends TestCase
         file_put_contents($this->dir . '/uploads/photo.jpg', "\xff\xd8\xff\xe0original");
         file_put_contents($this->dir . '/uploads/photo_thumb.jpg', "\xff\xd8\xff\xe0thumbbytes");
 
-        $this->port = random_int(8300, 8999);
+        // OS-assigned free port, then a readiness check that speaks OUR api
+        // (measured flake on the dev checkout, 2026-12-14: a random port can
+        // meet a foreign listener, and an open-port probe then reads that
+        // stranger — the check must be an endpoint answer, not a socket).
+        $listener = @stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+        if ($listener === false) {
+            $this->fail("no free port for php -S: $errstr");
+        }
+        $name = (string) stream_socket_get_name($listener, false);
+        $this->port = (int) substr($name, (int) strrpos($name, ':') + 1);
+        fclose($listener);
+
         $descriptors = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
         $this->server = proc_open(
             sprintf('php -d auto_prepend_file=%s -S 127.0.0.1:%d -t %s',
@@ -89,16 +105,15 @@ final class ThumbnailGateWireTest extends TestCase
         }
         $ready = false;
         for ($attempt = 0; $attempt < 50; $attempt++) {
-            $socket = @fsockopen('127.0.0.1', $this->port, $errno, $errstr, 0.2);
-            if ($socket !== false) {
-                fclose($socket);
+            $body = @file_get_contents('http://127.0.0.1:' . $this->port . '/api/csrf-token.php');
+            if (is_string($body) && str_contains($body, '"token"')) {
                 $ready = true;
                 break;
             }
             usleep(100_000);
         }
         if (!$ready) {
-            $this->fail('php -S never answered on port ' . $this->port);
+            $this->fail('the scratch instance never answered /api/csrf-token.php on port ' . $this->port);
         }
     }
 
@@ -114,20 +129,20 @@ final class ThumbnailGateWireTest extends TestCase
     /**
      * One HTTP exchange; returns status, response headers and body.
      *
-     * @param array<string,string> $headers
+     * @param list<string> $headerLines
      * @return array{status:int, headers:list<string>, body:string}
      */
-    private function request(string $method, string $path, array $headers = [], array $postFields = []): array
+    private function request(string $method, string $path, array $headerLines = [], array $postFields = []): array
     {
         $context = stream_context_create(['http' => [
             'method' => $method,
-            'header' => implode("\r\n", $headers),
+            'header' => implode("\r\n", $headerLines),
             'content' => $postFields === [] ? '' : http_build_query($postFields),
             'ignore_errors' => true,
             'timeout' => 10,
         ]]);
         $body = (string) @file_get_contents('http://127.0.0.1:' . $this->port . $path, false, $context);
-        $headersOut = $http_response_header ?? [];
+        $headersOut = isset($http_response_header) ? $http_response_header : [];
 
         if ($headersOut === []) {
             $this->fail("no HTTP answer for {$method} {$path}");
