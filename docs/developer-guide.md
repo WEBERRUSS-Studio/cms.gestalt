@@ -727,6 +727,35 @@ Two verification habits the project paid for:
    (`01-auth.spec.js › logout`) fails on unchanged code too — measure alternately
    against the base commit, ≥8 runs each, before reading anything into it.
 
+## The API wire — what an integrator builds on
+
+Decision [0073](../.agents/decisions/0073-api-wire-no-prefix-stability-contract-named-public-surface.md)
+answers the three questions an outside consumer asks, in the integrator's words:
+
+- **There is no `/v1` prefix, and there will not be one this line of
+  releases needs.** The promise is the shape, not the path: the JSON wire of
+  an endpoint is **stable within a major release line**. A breaking wire
+  change is a major-version act. The contract starts at `0.1.0`.
+- **The public surface is a named list, not the whole API.** External
+  integrations build against the read endpoints: `collections` index+show,
+  `entries` index+show, `pages` index+show, `search`, `blueprints`
+  index+show+docs, `files` index+folders+usage+thumbnail, `revisions`
+  index+show, `locales` index+translations. A token may reach other
+  endpoints whenever its permission intersection allows (0056's rule,
+  unchanged) — but outside the list you are on **panel surface**: stable
+  under the same contract, no integration support, and the panel may
+  reshape it a major ahead. The ops and auth endpoints (`tokens/*`,
+  `update/*`, `users/*` mutations, `login`, `logout`, `csrf-token`,
+  `activity`, `cache`, `rate-limit-stats`) are not public surface at all.
+- **Deprecations are public and slow.** A deprecated wire shape is
+  announced in the changelog with its removal version, the panel and the
+  MCP catalog move in the announcement release, removal lands no earlier
+  than the next major — and the wire tests pin the deprecated shape until
+  it is gone.
+
+Extensions are not API consumers: a package uses the PHP service seam of
+core and the modules, never its own installation's HTTP wire.
+
 ## The MCP editorial interface
 
 The extension at `extensions/mcp/` (Decision 0056) exposes the content corpus

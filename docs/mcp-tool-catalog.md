@@ -16,7 +16,12 @@ content. It is not a site-building interface: publishing stays a human act
 in the panel, and structure (templates, blueprints, collections, site
 configuration) is out of reach by design.
 
-Four scope answers (maintainer, 2026-12-11 — Decision 0056):
+Four scope answers (maintainer, 2026-12-11 — Decision 0056). The wire these
+answers travel on — stability contract, public-surface allow-list,
+deprecation mechanics — is Decision
+[0073](../.agents/decisions/0073-api-wire-no-prefix-stability-contract-named-public-surface.md),
+carried in integrator's words in
+[`developer-guide.md`](developer-guide.md).
 
 1. **Access:** HTTP endpoint, token per user (the `ApiToken` seam:
    user-bound, permission-scoped, expiring, revocable), rights intersected
