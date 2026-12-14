@@ -155,7 +155,7 @@ beforeEach(() => {
 });
 
 describe("the seam — registrations, publications, the region gone", () => {
-	test("revisionHistory registers its 8 actions and publishes its 3 names", () => {
+	test("revisionHistory registers its 9 actions and publishes its 3 names", () => {
 		for (const name of [
 			"openRevisionHistory",
 			"closeRevisionHistory",
@@ -175,7 +175,7 @@ describe("the seam — registrations, publications, the region gone", () => {
 		]) {
 			expect(typeof window[name]).toBe("function");
 		}
-		expect((revSource.match(/registerAction\("/g) || []).length).toBe(8);
+		expect((revSource.match(/registerAction\("/g) || []).length).toBe(9);
 	});
 
 	test("the region left app.js without a trace", () => {

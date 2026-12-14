@@ -68,19 +68,24 @@
                     </div>`;
 			} else {
 				html += '<div class="revision-timeline">';
-				revisions.forEach((rev) => {
+				revisions.forEach((rev, index) => {
 					const date = rev.createdAtFormatted || "unknown";
 					const author = rev.changedBy || "unknown";
 					const summary = rev.changeSummary || "no summary";
 					const revId = rev.version || "";
+					// EDT-06: the two legs a selection answers — older → this
+					// and this → newer, when the neighbours exist.
+					const older = revisions[index + 1] ? revisions[index + 1].version : null;
+					const newer = revisions[index - 1] ? revisions[index - 1].version : null;
 					html += `
-                        <div class="revision-item">
+                        <div class="revision-item" id="revision-item-${revId}">
                             <div class="revision-header">
                                 <span class="revision-author">${escapeHtml(author)}</span>
                                 <span class="revision-date">v${revId} — ${escapeHtml(date)}</span>
                             </div>
                             <div class="revision-summary">${escapeHtml(summary)}</div>
                             <div class="revision-actions">
+                                <button class="btn btn-sm btn-outline" data-action="showRevisionDiff" data-params='{"collectionName":"${escapeHtml(collectionName)}","entryId":"${escapeHtml(entryId)}","version":${revId},"older":${older ?? "null"},"newer":${newer ?? "null"}}'>${escapeHtml(i18n.t("revision.what_changed"))}</button>
                                 <button class="btn btn-sm btn-outline" data-action="restoreRevision" data-params='{"collectionName":"${escapeHtml(collectionName)}","entryId":"${escapeHtml(entryId)}","revisionId":${revId}}'>Restore</button>
                             </div>
                         </div>`;
@@ -106,6 +111,70 @@
 		document.getElementById("revision-history-modal")?.remove();
 	};
 	registerAction("closeRevisionHistory", closeRevisionHistory);
+
+	// ── EDT-06 — the selection answer: what changed between two versions ──
+	//
+	// The diff is computed on demand (the diff endpoint, the 0063
+	// fingerprint as the change oracle) and never stored; a second click
+	// collapses the region. Both legs a selection answers render: older →
+	// this and this → newer.
+	const renderDiffLeg = (leg, fields) => {
+		const names = Object.keys(fields);
+		let html = `<div class="revision-diff-leg"><strong>v${leg.from} → v${leg.to}</strong>`;
+		if (names.length === 0) {
+			return html + `<p>${escapeHtml(i18n.t("revision.diff_no_changes"))}</p></div>`;
+		}
+		html += "<ul>";
+		for (const name of names) {
+			const field = fields[name];
+			const label =
+				field.status === "added"
+					? i18n.t("revision.diff_added")
+					: field.status === "removed"
+						? i18n.t("revision.diff_removed")
+						: i18n.t("revision.diff_changed");
+			html += `<li><span class="revision-diff-field">${escapeHtml(name)}</span> <span class="revision-diff-status">${escapeHtml(label)}</span>`;
+			if (field.lines) {
+				const added = field.lines.filter((line) => line.op === "+").length;
+				const removed = field.lines.filter((line) => line.op === "-").length;
+				html += ` <span class="revision-diff-counts">${escapeHtml(i18n.t("revision.diff_lines", { added, removed }))}</span><pre class="revision-diff-lines">`;
+				for (const line of field.lines) {
+					html += `${line.op}${escapeHtml(line.text)}\n`;
+				}
+				html += "</pre>";
+			}
+			html += "</li>";
+		}
+		return html + "</ul></div>";
+	};
+
+	const showRevisionDiff = async (collectionName, entryId, version, older, newer) => {
+		const anchor = document.getElementById(`revision-item-${version}`);
+		if (!anchor) {
+			return;
+		}
+		const existing = document.getElementById(`revision-diff-${version}`);
+		if (existing) {
+			existing.remove();
+			return;
+		}
+		const locale = store.get("currentLocale") || "";
+		const legs = [];
+		if (older) legs.push({ from: older, to: version });
+		if (newer) legs.push({ from: version, to: newer });
+		let html = `<div class="revision-diff" id="revision-diff-${version}">`;
+		for (const leg of legs) {
+			try {
+				const res = await api.getRevisionDiff(collectionName, entryId, leg.from, leg.to, locale);
+				html += renderDiffLeg(leg, (res && res.data && res.data.fields) || {});
+			} catch {
+				html += `<p class="revision-diff-error">${escapeHtml(i18n.t("toast.failed_load_revisions"))}</p>`;
+			}
+		}
+		html += "</div>";
+		anchor.insertAdjacentHTML("afterend", html);
+	};
+	registerAction("showRevisionDiff", showRevisionDiff);
 
 	/**
 	 * Open revision history for a page.
@@ -201,12 +270,30 @@
 	registerAction("restorePageRevision", restorePageRevision);
 
 	const restoreRevision = async (collectionName, entryId, revisionId) => {
-		if (
-			!(await showConfirm(
-				"Restore this revision? Current changes will be saved as a new revision.",
-			))
-		)
-			return;
+		// EDT-06: the confirm keeps its standing sentence and gains what the
+		// restore would undo — the field names between the target and the
+		// latest version, fetched on demand. A failed fetch keeps the sentence.
+		let message = "Restore this revision? Current changes will be saved as a new revision.";
+		try {
+			const revisions = await store.loadRevisions(collectionName, entryId);
+			const latest = Math.max(...revisions.map((rev) => rev.version || 0));
+			if (latest > revisionId) {
+				const res = await api.getRevisionDiff(
+					collectionName,
+					entryId,
+					revisionId,
+					latest,
+					store.get("currentLocale") || "",
+				);
+				const names = Object.keys((res && res.data && res.data.fields) || {});
+				if (names.length > 0) {
+					message += " " + i18n.t("revision.diff_undone", { fields: names.join(", ") });
+				}
+			}
+		} catch {
+			// The confirm keeps its standing sentence.
+		}
+		if (!(await showConfirm(message))) return;
 		showLoading();
 		try {
 			const result = await store.restoreRevision(
