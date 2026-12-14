@@ -88,49 +88,54 @@ use gestalt\tests\TestCase;
   * GitHub-hosted runner (2026-12-14, logs on the QUALITY-68 sampling branch)
   * and the dev host the same day. Both tables travel in `docs/performance.md`.
   *
-  * ## The noise floor — 2026-12-14, first post-merge run (issue #380's CI)
+  * ## The noise floor — 2026-12-14, first post-merge runs (issue #380's CI)
   *
   * The first run after that re-derivation merged reddened two bounds on a slow
   * GitHub-hosted runner: search-warm 16.4 ms against a 16 ms bound, page-render
-  * 1.04 ms against 1.0 ms. Both medians sat at ~2.2× the healthy runner median
-  * (search-warm's healthy median is 7.51 ms) — the enforcing machine's own
-  * variance, uniform across the paths that runner measured. The original rule
-  * ("twice the median of five runs") under-covered that tail: five samples never
-  * showed a runner 2.2× slow, and a bound at 2× the median sits right under the
-  * noise floor, so noise reddens it. A bound below the noise floor trips on
-  * noise — the lesson the page-list bound taught on the sampling day (2 → 3.0),
-  * now measured on the enforcing machine instead of guessed.
+  * 1.04 ms against 1.0 ms. The first re-derivation's rule (2× the median of five
+  * runs) sat right under that tail — five samples never showed a runner 2.2× slow
+  * — so it was restated as 2.5× the median (PR #383). That covered search-warm,
+  * but the same slow runner's rerun then reached 1.24 ms on page-render against
+  * the new 1.2 ms bound: the fastest path is the noisiest, because a shared
+  * runner's fixed scheduling noise (~ms) is proportionally dominant at 0.48 ms
+  * and invisible at 160 ms. Runner variance is therefore not uniform — it scales
+  * inversely with path speed — and no single multiplicative factor covers both a
+  * 0.48 ms path and a 160 ms path.
   *
-  * The factor rule, restated once and honest about what it buys:
+  * The rule, restated once more and honest about what it buys:
   *
-  * **Each bound is the two-significant-figure value at or above 2.5× the median
-  * of the CI-runner runs.** The factor 2.5 covers the enforcing machine's
-  * observed noise floor (the slowest observed runner reached ~2.2× the healthy
-  * median) with margin, on every path — the variance was uniform, so the rule is
-  * too. Runner noise stays under the bound. Regression sensitivity is what the
-  * factor leaves: a path must grow past its bound (>2.5×) to redden. That is the
-  * magnitude this tripwire was built for — the silent 5× slowdowns of § 5, R3
-  * and the planted 3× — not a 2× nudge. The "doubles a path" phrasing of the
-  * first re-derivation was falsified by the observed variance and is not claimed.
+  * **Each bound is the two-significant-figure value at or above the greater of
+  * 2.5× the median of the CI-runner runs, or the median plus a 2.0 ms absolute
+  * noise floor.** The factor (2.5×) covers the slower paths' variance (the slowest
+  * observed runner reached ~2.2× the healthy median). The absolute floor (2.0 ms)
+  * covers the fixed scheduling noise that dominates the fastest paths — page-render's
+  * bound is set by the floor (0.48 + 2.0 = 2.5), not the factor. Runner noise stays
+  * under the bound on every path. Regression sensitivity is what the rule leaves:
+  * a path must grow past its bound to redden — >2.5× on the slower paths, >5× on
+  * the fastest. That is the scale this tripwire was built for (the silent 5×
+  * slowdowns of § 5, R3, and the planted 3×), not the first re-derivation's
+  * falsified "doubles a path".
   *
   * | Path                       | Runner median | Runner max | Bound (Q68) |
   * | -------------------------- | ------------- | ---------- | ----------- |
   * | Page-list scan, uncached   |     1.63 ms   |   3.21 ms  | 4.1 (3.5)   |
   * | Page-list, cached          |     1.45 ms   |   1.82 ms  | 3.7 (3.0)   |
-  * | Page render, cached        |     0.48 ms   |   0.77 ms  | 1.2 (1.0)   |
+  * | Page render, cached        |     0.48 ms   |   0.77 ms  | 2.5 (1.0)   |
   * | Search, cold               |   160.7 ms    | 184.2 ms   | 410 (330)   |
   * | Search, warm               |     7.51 ms   |  10.7 ms   | 19 (16)     |
   * | Entry list, cold           |   159.0 ms    | 189.3 ms   | 400 (320)   |
   * | Entry list, warm           |     5.70 ms   |   7.95 ms  | 15 (12)     |
   * | Revision history 30 × 8    |     2.49 ms   |   3.47 ms  | 6.3 (5.0)   |
   *
-  * The slow runner that reddened the first re-derivation measured search-warm at
-  * 16.4 ms and page-render at 1.04 ms; both sit under the 2.5× bounds (19, 1.2).
-  * A planted 3× regression on the entry-list-warm path (usleep inside the
-  * fixture's listEntries) reddens the warm bound locally — measured, then
-  * reverted. A fully noise-invariant gate would compare each path against a
-  * reference measured in the same run (the ratio cancels runner speed); noted as
-  * the refinement to reach for if the noise floor bites again.
+  * The slow runner reddened the first re-derivation (search-warm 16.4, page-render
+  * 1.04) and its rerun reached 1.24 on page-render; all sit under the current
+  * bounds (19, 2.5). The 2.0 ms floor moves only page-render — every other path's
+  * 2.5× factor already exceeds its median plus 2.0 ms. A planted 3× regression on
+  * the entry-list-warm path (usleep inside the fixture's listEntries) reddens the
+  * warm bound locally — measured, then reverted. A fully noise-invariant gate would
+  * compare each path against a reference measured in the same run (the ratio
+  * cancels runner speed); noted as the refinement to reach for if the floor bites
+  * again.
  *
  * Structural gate: the cached page-list path must stay at least 2× faster than the
  * uncached path (measured best-of-5 ratio: 3.3×). This is what makes "disabling the
@@ -138,12 +143,14 @@ use gestalt\tests\TestCase;
  * the scan again and the ratio collapses to ~1. The ratio is asserted on minima
  * (best case), which is the noise-resistant side of the comparison.
  *
- * The ratio test skips under coverage instrumentation (CI's PHPUnit Coverage job
- * runs with -d pcov.enabled=1): per-call instrumentation overhead compresses the
- * fast path disproportionately — measured 1.9× under PCOV on 2026-12-06 vs 3.3×
- * uninstrumented, below the 2× gate. Timing under instrumentation is noise, not
- * signal; the uninstrumented PHPUnit job remains the enforcing gate for every
- * assertion in this file, bounds included.
+ * The whole file skips under coverage instrumentation (CI's PHPUnit Coverage job
+ * runs with -d pcov.enabled=1; a local Xdebug run sets xdebug.mode). Timing under
+ * instrumentation is noise, not signal, in both directions measured: per-call
+ * overhead compresses the fast path disproportionately — the cached/uncached ratio
+ * fell to 1.9× under PCOV on 2026-12-06 vs 3.3× uninstrumented, below the 2× gate
+ * — and inflates the warm bounds past them (search-warm 24.7 ms against a 19 ms
+ * bound under PCOV, PR #386's Coverage job). The uninstrumented PHPUnit job is
+ * the enforcing gate for every assertion in this file, bounds included.
  *
  * Every bound assertion also asserts the measurement's correctness (300 search hits,
  * 300 list entries, 240 revisions, a 404 for the unresolved slug, a 200 for the
@@ -161,7 +168,7 @@ final class ScaleTripwireTest extends TestCase
     // docs/performance.md.
     public const BOUND_PAGE_SCAN_UNCACHED_MS = 4.1;
     public const BOUND_PAGE_LIST_CACHED_MS = 3.7;
-    public const BOUND_PAGE_RENDER_CACHED_MS = 1.2;
+    public const BOUND_PAGE_RENDER_CACHED_MS = 2.5;
     public const BOUND_SEARCH_COLD_MS = 410.0;
     public const BOUND_SEARCH_WARM_MS = 19.0;
     public const BOUND_ENTRY_LIST_COLD_MS = 400.0;
@@ -203,6 +210,18 @@ final class ScaleTripwireTest extends TestCase
         self::$fixture->generate();
     }
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        if (self::coverageInstrumented()) {
+            $this->markTestSkipped(
+                'Timing under coverage instrumentation is noise, not signal — the whole file '
+                . 'skips when pcov/xdebug coverage is active (CI Coverage job: -d pcov.enabled=1). '
+                . 'The uninstrumented PHPUnit job enforces every bound in this file.'
+            );
+        }
+    }
+
     public static function tearDownAfterClass(): void
     {
         self::$fixture?->remove();
@@ -239,15 +258,6 @@ final class ScaleTripwireTest extends TestCase
 
     public function testCachedPageListStaysWithinBoundAndOutpacesScan(): void
     {
-        if (self::coverageInstrumented()) {
-            $this->markTestSkipped(
-                'The cached/uncached timing ratio is not meaningful under coverage instrumentation: '
-                . 'PCOV per-call overhead compresses the fast path (1.9× measured under PCOV on '
-                . '2026-12-06 vs 3.3× uninstrumented, below the 2× gate). The uninstrumented '
-                . 'PHPUnit job enforces this gate.'
-            );
-        }
-
         // Warm the list cache once, outside every timed region.
         ScaleFixture::route('/scalepage-does-not-exist');
 
