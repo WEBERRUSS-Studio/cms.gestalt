@@ -414,6 +414,37 @@ describe("API Token Actions — evaluated for real", () => {
 		expect(showToast).toHaveBeenCalledWith("t:toast.api_token_revoked", "success");
 	});
 
+	test("SEC-06: the table marks foreign ownership with a badge", () => {
+		global.window.cms_username = "tester";
+		store.state.apiTokens = [
+			{ id: "tok_a", name: "own", permissions: ["*"], user_id: "tester", created_at: 1, expires_at: null, last_used_at: null },
+			{ id: "tok_b", name: "agent", permissions: ["*"], user_id: "anna", created_at: 2, expires_at: null, last_used_at: null },
+		];
+		window.renderTokenTable();
+		const html = document.getElementById("token-tbody").innerHTML;
+		// One badge, on the foreign row only (the title key carries a suffix
+		// the word-boundary excludes).
+		expect(html.match(/t:token\.foreign\b/g)).toHaveLength(1);
+		expect(html).toContain("t:token.foreign_title");
+	});
+
+	test("SEC-06: revoking a foreign token confirms naming the owner", async () => {
+		global.window.cms_username = "tester";
+		showConfirm.mockResolvedValue(true);
+		store.revokeApiToken.mockResolvedValue({ success: true });
+		await act("revokeTokenConfirm", "tok_b", "agent", "anna");
+		expect(showConfirm.mock.calls[0][0]).toBe("t:confirm.revoke_token_foreign");
+		expect(store.revokeApiToken).toHaveBeenCalledWith("tok_b");
+	});
+
+	test("SEC-06: revoking one's own token keeps the plain confirm", async () => {
+		global.window.cms_username = "tester";
+		showConfirm.mockResolvedValue(false);
+		await act("revokeTokenConfirm", "tok_a", "own", "tester");
+		expect(showConfirm.mock.calls[0][0]).toBe("t:confirm.revoke_token");
+		expect(store.revokeApiToken).not.toHaveBeenCalled();
+	});
+
 	test("revokeTokenConfirm: a thrown error surfaces its message", async () => {
 		showConfirm.mockResolvedValue(true);
 		store.revokeApiToken.mockRejectedValue(new Error("gone wrong"));

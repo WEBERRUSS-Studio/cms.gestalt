@@ -252,17 +252,17 @@
 				<br><small>${escapeHtml(t.id.slice(0, 8))}…</small>
 			</td>
 			<td><span class="badge">${t.permissions.includes("*") ? "*" : escapeHtml(t.permissions.join(", "))}</span></td>
-			<td>${t.user_id ? escapeHtml(t.user_id) : i18n.t("token.any_user")}</td>
+			<td>${t.user_id ? escapeHtml(t.user_id) : i18n.t("token.any_user")}${t.user_id && t.user_id !== window.cms_username ? `<span class="badge" title="${escapeHtml(i18n.t("token.foreign_title"))}">${i18n.t("token.foreign")}</span>` : ""}</td>
 			<td>${new Date(t.created_at * 1000).toLocaleDateString()}</td>
 			<td>${t.expires_at ? new Date(t.expires_at * 1000).toLocaleDateString() : i18n.t("token.expires_never")}</td>
 			<td>${t.last_used_at ? new Date(t.last_used_at * 1000).toLocaleDateString() : i18n.t("token.never")}</td>
 			<td>
 				<div class="row-actions">
 					<button class="btn btn-outline btn-sm" data-action="rotateTokenConfirm"
-						data-params='${escapeHtml(JSON.stringify({ raw: t.id, name: t.name }))}'
+						data-params='${escapeHtml(JSON.stringify({ raw: t.id, name: t.name, owner: t.user_id || "" }))}'
 						title="${escapeHtml(i18n.t("token.rotate_title"))}">↻ ${i18n.t("token.rotate")}</button>
 					<button class="btn btn-danger btn-sm" data-action="revokeTokenConfirm"
-						data-params='${escapeHtml(JSON.stringify({ raw: t.id, name: t.name }))}'>${i18n.t("token.revoke")}</button>
+						data-params='${escapeHtml(JSON.stringify({ raw: t.id, name: t.name, owner: t.user_id || "" }))}'>${i18n.t("token.revoke")}</button>
 				</div>
 			</td>
 		</tr>`,
@@ -491,9 +491,17 @@
 	};
 	registerAction("rotateTokenConfirm", rotateTokenConfirm);
 
-	const revokeTokenConfirm = async (tokenId, name, _el) => {
+	const revokeTokenConfirm = async (tokenId, name, owner, _el) => {
+		// SEC-06: the admin revoke door — revoking a FOREIGN token names the
+		// owner in the confirm, so the incident-response act is deliberate.
+		const foreign = owner && owner !== window.cms_username;
 		const confirmed = await showConfirm(
-			i18n.t("confirm.revoke_token").replace("{name}", name),
+			foreign
+				? i18n
+						.t("confirm.revoke_token_foreign")
+						.replace("{name}", name)
+						.replace("{owner}", owner)
+				: i18n.t("confirm.revoke_token").replace("{name}", name),
 		);
 		if (!confirmed) return;
 		try {

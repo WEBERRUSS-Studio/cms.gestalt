@@ -83,8 +83,14 @@ final class TokenPanelWireTest extends TestCase
      * @param array<string,string> $server
      * @return array{status:int, body:array<string,mixed>}
      */
-    private function spawn(string $method, string $endpoint, ?array $jsonBody, array $server = []): array
-    {
+    private function spawn(
+        string $method,
+        string $endpoint,
+        ?array $jsonBody,
+        array $server = [],
+        ?array $session = null
+    ): array {
+        $session = $session ?? ['username' => 'tester', 'role' => 'admin'];
         $child = $this->dir . '/child.php';
         $serverLines = '';
         foreach ($server as $key => $value) {
@@ -101,7 +107,9 @@ final class TokenPanelWireTest extends TestCase
             . "define('CONTENT_REVISIONS_DIR', CONTENT_DIR . '/revisions');\n"
             . "define('SITE_CONFIG_FILE', \$argv[3] . '/site-config.php');\n"
             . "session_start();\n"
-            . "\$_SESSION['auth_user'] = ['username' => 'tester', 'role' => 'admin', 'logged_in_at' => time(), 'last_activity' => time(), 'password_changed_at' => time()];\n"
+            . "ini_set('error_log', \$argv[3] . '/wire-error.log');\n"
+            . "\$_SESSION['auth_user'] = json_decode(\$argv[5], true)
+                + ['logged_in_at' => time(), 'last_activity' => time(), 'password_changed_at' => time()];\n"
             . "\$_SESSION['_csrf_token_pool'] = ['testtoken'];\n"
             . "\$_SERVER['REQUEST_METHOD'] = \$argv[1];\n"
             . "\$_SERVER['SCRIPT_NAME'] = \$argv[2];\n"
@@ -115,6 +123,7 @@ final class TokenPanelWireTest extends TestCase
 
         $cmd = array_map('escapeshellarg', [
             'php', $child, $method, $endpoint, $this->dir, json_encode($jsonBody ?? []),
+            json_encode($session),
         ]);
         $out = (string) shell_exec(implode(' ', $cmd) . ' 2>/dev/null');
 
@@ -256,5 +265,63 @@ final class TokenPanelWireTest extends TestCase
         foreach ($response['body']['tokens'] ?? [] as $token) {
             $this->assertArrayNotHasKey('token', $token);
         }
+    }
+
+
+    // ── SEC-06: the ownership matrix (index / revoke / rotate) ──
+
+    /** @return string the id of a freshly created token bound to 'anna'. */
+    private function mintAnnasToken(string $name): string
+    {
+        $created = $this->spawn('POST', '/api/tokens/create.php', [
+            'name' => $name, 'permissions' => ['page.view'], 'user_id' => 'anna',
+        ], self::CSRF);
+        $this->assertSame(201, $created['status'], json_encode($created['body']));
+
+        return (string) $created['body']['token']['id'];
+    }
+
+    public function testTheAdminMayRevokeAForeignToken(): void
+    {
+        // The incident-response door (SEC-06 position): an admin can cut a
+        // compromised foreign credential. Before the fix this answered 404 —
+        // the list showed the token, the act refused it.
+        $tokenId = $this->mintAnnasToken('anna-ci');
+
+        $response = $this->spawn('POST', '/api/tokens/revoke.php', ['token_id' => $tokenId], self::CSRF);
+
+        $this->assertSame(200, $response['status'], json_encode($response['body']));
+        $this->assertArrayNotHasKey($tokenId, $this->storedTokens(), 'the foreign token is gone');
+
+        $audit = (string) @file_get_contents($this->dir . '/wire-error.log');
+        $this->assertStringContainsString('[AUDIT] api_token.revoked', $audit);
+        $this->assertStringContainsString('actor=tester owner=anna token=' . $tokenId, $audit,
+            'the foreign revoke leaves the actor/owner/id trace — never a secret');
+    }
+
+    public function testTheAdminCannotRotateAForeignToken(): void
+    {
+        // Rotate stays owner-only: rotating someone else's token is CREATING
+        // one under their name — the admin path is revoke plus a fresh create.
+        $tokenId = $this->mintAnnasToken('anna-rotate');
+
+        $response = $this->spawn('POST', '/api/tokens/rotate.php', ['token_id' => $tokenId], self::CSRF);
+
+        $this->assertSame(404, $response['status']);
+        $this->assertArrayHasKey($tokenId, $this->storedTokens(), 'the refused rotate kept it alive');
+    }
+
+    public function testSessionsWithoutUserManageAnswerTheWholeSurface(): void
+    {
+        // The ladder (auth-permissions.php, measured): only admin holds
+        // user.manage — redakteur and below never reach the list or the acts.
+        // This is the fourth matrix cell: the door they DO see is the 403.
+        $redakteur = ['username' => 'anna', 'role' => 'redakteur'];
+
+        $list = $this->spawn('GET', '/api/tokens/index.php', null, [], $redakteur);
+        $this->assertSame(403, $list['status'], 'no listing for a non-manager');
+
+        $revoke = $this->spawn('POST', '/api/tokens/revoke.php', ['token_id' => 'tok_any'], self::CSRF, $redakteur);
+        $this->assertSame(403, $revoke['status'], 'no revoke for a non-manager');
     }
 }

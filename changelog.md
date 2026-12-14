@@ -166,6 +166,8 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 
 ### Security
 
+- **A leaked credential can be cut by the administrator now — the token surface is consistent per role: admin sees and revokes any token (foreign rows marked, the confirm names the owner), rotate stays owner-only, every revoke leaves an audit line** (SEC-06, #313).
+
 - **The rate limiter cannot disable itself silently any more — a broken counter store fails open with one bounded `[RATE-LIMIT]` alarm per window, the suppressed count carried into the next, the line naming store and reason and never a client address** (SEC-04, Decision 0068, #309).
 - **An API token name can no longer close its own HTML attribute** (QUALITY-29).
 - **The published mirror is never attached inside the served root any more** (QUALITY-21, decision [0041](.agents/decisions/0041-published-mirror-is-never-attached.md)).
