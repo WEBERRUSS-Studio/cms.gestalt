@@ -155,7 +155,10 @@ translation slot shows text in another language rather than nothing.
   **rotate** stays with the token's owner: rotating someone else's token means
   creating a new one under their name, so the administrator path is revoke,
   then let that user mint a fresh token. Every revoke leaves an audit line
-  naming actor, owner and the token id (never the secret).
+  naming actor, owner and the token id (never the secret). Changing a
+  password is incident response too: it drops **all** of the account's API
+  tokens (the answer names them) and signs out its other browser sessions —
+  mint fresh tokens afterwards if the integrations should keep running.
 - **Extensions** — turn add-ons on or off (the developer guide says what an
   extension is). Off means off: the add-on stops changing anything.
 - **Updates** — check for a new version and apply it. An update is verified

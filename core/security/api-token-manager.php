@@ -294,6 +294,35 @@ class ApiTokenManager
     }
 
     /**
+     * Remove every token bound to one user (Decision 0069 D3: tokens die by
+     * removal at password rotation — the list stays the truth, "revoked"
+     * never means "listed but 401"). Returns the dropped names so the
+     * rotation's answer can name them, as the row demands.
+     *
+     * @return list<string>
+     */
+    public static function dropForUser(string $username): array
+    {
+        $tokens = self::load();
+        $kept = [];
+        $dropped = [];
+
+        foreach ($tokens as $id => $data) {
+            if (($data['user_id'] ?? null) === $username) {
+                $dropped[] = (string) ($data['name'] ?? $id);
+                continue;
+            }
+            $kept[$id] = $data;
+        }
+
+        if ($dropped !== []) {
+            self::save($kept);
+        }
+
+        return $dropped;
+    }
+
+    /**
      * Rotate a token: replace its secret, keep id/name/user/permissions.
      *
      * @param string $tokenId ID of the token to rotate

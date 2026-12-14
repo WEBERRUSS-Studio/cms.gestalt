@@ -240,7 +240,7 @@ trait AuthPasswords
      *
      * @param string $currentPassword The current password.
      * @param string $newPassword The new password.
-     * @return array{success: bool, message?: string, errors?: array}
+     * @return array{success: bool, message?: string, errors?: array, tokens_revoked?: list<string>}
      */
     public static function changePassword(string $currentPassword, string $newPassword): array
     {
@@ -329,9 +329,18 @@ trait AuthPasswords
         $_SESSION['auth_user']['password_changed_at'] = $newPasswordChangedAt;
         unset($_SESSION['force_password_change']);
 
+        // Decision 0069 D3: the user's API tokens die with the password —
+        // rotation is incident response, and the answer names what it killed
+        // (the other sessions die at the auth door, D1).
+        $droppedTokens = ApiTokenManager::dropForUser($targetUsername);
+
         Log::info('Password changed for user: ' . $user['username']);
 
-        return ['success' => true, 'message' => 'Password changed successfully.'];
+        return [
+            'success' => true,
+            'message' => 'Password changed successfully.',
+            'tokens_revoked' => $droppedTokens,
+        ];
     }
 
     /**

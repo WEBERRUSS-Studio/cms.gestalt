@@ -53,6 +53,8 @@ if ($result['success']) {
     jsonApiResponse([
         'success' => true,
         'message' => $result['message'],
+        // Decision 0069: the rotation names the tokens it dropped (D3).
+        'tokens_revoked' => $result['tokens_revoked'] ?? [],
     ]);
 } else {
     jsonApiResponse($result, 400);

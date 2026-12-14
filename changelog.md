@@ -166,6 +166,8 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 
 ### Security
 
+- **A password rotation now kills every stale credential of that user — other browser sessions die at the auth door, and the user's API tokens are dropped and named in the answer; an admin reset does the same to the target and finally stamps the change** (SEC-07, Decision 0069, #315).
+
 - **A leaked credential can be cut by the administrator now — the token surface is consistent per role: admin sees and revokes any token (foreign rows marked, the confirm names the owner), rotate stays owner-only, every revoke leaves an audit line** (SEC-06, #313).
 
 - **The rate limiter cannot disable itself silently any more — a broken counter store fails open with one bounded `[RATE-LIMIT]` alarm per window, the suppressed count carried into the next, the line naming store and reason and never a client address** (SEC-04, Decision 0068, #309).

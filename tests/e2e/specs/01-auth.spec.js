@@ -214,6 +214,65 @@ test.describe("Change password", () => {
 		await context.close();
 	});
 
+	test("rotation kills the second session and drops the tokens named in the answer", async ({
+		browser,
+		probe,
+	}) => {
+		// SEC-07 (Decision 0069): a stolen second browser must not survive
+		// the rotation — the auth door compares the session's password stamp.
+		// Two logins here plus the session-bootstrap logins would exceed the
+		// login budget (5 per 300 s at api/login.php) — the throttle is pinned
+		// by its own test, this one clears the bucket first.
+		resetRateLimits();
+		const { context: ctxA, page: pageA } = await anon(browser, probe);
+		await panel.login(pageA, "rotator");
+		await panel.waitForApp(pageA);
+
+		const { context: ctxB, page: pageB } = await anon(browser, probe);
+		await panel.login(pageB, "rotator");
+		await panel.waitForApp(pageB);
+
+		// A token bound to the rotator account (create defaults to the caller).
+		const csrf = await (await pageA.request.get("/api/csrf-token.php")).json();
+		const minted = await pageA.request.post("/api/tokens/create.php", {
+			form: { name: "rotation-e2e", permissions: "entry.view" },
+			headers: { "X-CSRF-Token": csrf.token },
+		});
+		expect(minted.status()).toBe(201);
+
+		const next = "E2eRotated!Passwort9";
+		await pageA.evaluate(() => {
+			location.hash = "#/change-password";
+		});
+		await expect(pageA.locator("#change-password-form")).toBeVisible();
+		await changePassword(pageA, USERS.rotator.password, next, next);
+
+		const toast = await panel.waitForToast(pageA);
+		expect(toast, `toast after rotation: ${toast}`).toMatch(
+			/changed|geändert|success/i,
+		);
+
+		// D1: the OTHER browser — its session predates the new stamp — dies
+		// at the door of any authenticated endpoint.
+		await expect
+			.poll(async () => (await ctxB.request.get("/api/collections/index.php")).status(), {
+				timeout: 15000,
+				interval: 1000,
+			})
+			.toBe(401);
+
+		// D3: the token is gone from the list (the answer named it — pinned
+		// wire-side in PasswordRotationWireTest; the list is the truth here).
+		const listed = await (await pageA.request.get("/api/tokens/index.php")).json();
+		expect((listed.tokens || []).map((t) => t.name)).not.toContain("rotation-e2e");
+
+		// The rotating session itself survives its own change.
+		expect((await ctxA.request.get("/api/collections/index.php")).status()).toBe(200);
+
+		await ctxA.close();
+		await ctxB.close();
+	});
+
 	test("confirmation has to match the new password", async ({
 		browser,
 		probe,

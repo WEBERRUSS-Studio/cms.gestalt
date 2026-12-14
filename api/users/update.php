@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\ApiTokenManager;
 use gestalt\Auth;
 use gestalt\Csrf;
 use gestalt\RateLimiter;
@@ -75,6 +76,10 @@ try {
                 }
                 if ($password !== '') {
                     $user['password'] = Auth::hash($password);
+                    // Decision 0069 D4 (measured missing): a reset that never
+                    // stamps leaves the session compare blind — the stamp is
+                    // what makes the reset visible to the door.
+                    $user['password_changed_at'] = time();
                 }
                 break;
             }
@@ -100,9 +105,14 @@ try {
         jsonApiResponse(['success' => false, 'message' => 'Failed to save configuration.'], 500);
     }
 
+    // Decision 0069 D3/D4: an admin-set password is a reset — the target's
+    // tokens die by removal (named here), their sessions at the next request.
+    $tokensRevoked = $password !== '' ? ApiTokenManager::dropForUser($username) : [];
+
     jsonApiResponse([
         'success' => true,
         'message' => 'User updated successfully.',
+        'tokens_revoked' => $tokensRevoked,
     ]);
 } catch (\Exception $e) {
     jsonApiResponse([
