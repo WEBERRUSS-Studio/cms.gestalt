@@ -15,16 +15,18 @@ of a comprehensive plugin ecosystem. Explicit architectural boundaries,
 automated tests and dedicated agent instructions keep project-specific
 extensions structured and maintainable.
 
-A key focus is the workflow from design to code. By connecting design
-environments such as Penpot, Figma and FigCraft with agentic development
-workflows, cms.gestalt explores a more direct path from design intent to
-implementation — including iterative refinement through design feedback and
-comments.
+A key focus is the workflow from design to code: read the design from **Penpot**
+or **FigCraft** — the two tools the shipped skill is actually verified against —
+measure its values instead of estimating them, and check the rendered result
+against the source. The workflow itself is source-agnostic and committed to this
+repository as a skill
+([`.agents/skills/design-to-cms-gestalt/`](.agents/skills/design-to-cms-gestalt/SKILL.md)),
+including iterative refinement through design feedback and board comments.
 
-Designed for developers and designers comfortable working with coding agents
-and harnesses such as OpenCode and pi.dev, the project also explores local
-open-weight models as part of a more flexible and independent development
-setup.
+Designed for developers and designers comfortable working with coding agents:
+the method assumes a harness, not a particular one — it is the same workflow in
+any of them. The project also explores local open-weight models as part of a
+more flexible and independent development setup.
 
 The project is under active development and is being tested through the
 implementation of the WEBERRUSS Studio website.
@@ -102,15 +104,26 @@ panel in `panel/` — sits alongside: templates are reactive to content and carr
 no feature logic, stylesheets are driven by design tokens rather than literals,
 and a token change propagates through the whole visual language.
 
-**Where this stands today** (measured 2026-12-08): all three pillars are built and
+**Where this stands today** (measured 2026-12-14): all three pillars are built and
 shipped. The Core (`core/`) carries the mechanics — parsing, routing, discovery,
 the event and hook registry with its `{domain}.{action}` naming — plus the runtime
 of both package layers, and names no package. `modules/` holds the feature domains
-(`content`, `shop`); `extensions/` holds the hook behaviour (`hello-world`, `img-alt`,
-`password`), installed at the server level — the operator channel or a manual
-copy — attached through hooks, inert while deactivated.
+(`content`, `shop`); `extensions/` holds the hook behaviour (`demo-theme`,
+`hello-world`, `img-alt`, `mcp`, `password`, `protected-media`, `webhooks`) —
+installed by ZIP upload or at the command line (`cli/gestalt ext:install`,
+`ext:list`, `ext:activate`, `ext:deactivate`, `ext:preview`, `ext:remove`),
+attached through hooks, inert while deactivated.
 The separation is enforced by a test (`tests/core/CoreBoundaryTest.php`), not by
 prose; what is still open is named in the Roadmap section below.
+
+**The size ratchet is measured, and it still has debt on it.** The 600-lines-per-file
+ceiling (`tests/core/FileCohesionRuleTest.php`, which reads the ceiling from
+`AGENTS.md` so document and gate cannot drift) was armed on 2026-12-08, when the
+largest first-party source file was `panel/js/app.js` at 11,155 lines.
+That file now measures 448 lines and left the debt list; two files are still listed
+and tracked by line count (`modules/content/src/pages/page.php` 640,
+`panel/js/components/entryActions.js` 642). A ratchet that reports empty would be
+worth less than one that names what is still owed.
 
 ## How it is developed
 
@@ -245,8 +258,9 @@ Translations are sibling files by locale (`my-first-post.de.md`,
 Deliberately short — a capability earns a place by serving the shape above. The
 three layers described in the architecture section are **built**: the `modules/`
 domains and the `extensions/` layer exist, and their separation is enforced by a
-test rather than by prose. What is actually open — including whether to add a
-static analyser, and the remaining Core content knowledge — is named here.
+test rather than by prose. What is in flight, undecided, or named as *not* coming
+is in [roadmap.md](roadmap.md), which carries the cost of each open decision
+instead of a wish list.
 **MCP** (Model Context Protocol) as an editorial companion to the
 REST API was decided on 2026-12-11 and is built: scoped to draft writes and
 read-only analysis for editors, token per user bound to the panel role,
