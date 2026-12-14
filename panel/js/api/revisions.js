@@ -54,6 +54,15 @@ Object.assign(ApiClient.prototype, {
 	},
 
 
+	// EDT-06: the field-level diff between two revision snapshots — the
+	// dialog's selection answer and the restore confirm's undo summary.
+	async getRevisionDiff(collectionName, entryId, from, to, locale) {
+		const params = { collection: collectionName, slug: entryId, from, to };
+		if (locale) params.locale = locale;
+		return this.get(this.path("/api/revisions/diff.php"), params);
+	},
+
+
 	async restoreRevision(collectionName, entryId, revisionId) {
 		return this.post(this.path("/api/revisions/restore.php"), {
 			collection: collectionName,

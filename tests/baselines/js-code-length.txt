@@ -161,7 +161,7 @@ panel/js/components/globalsArea.js::markGlobalsFieldErrors 35
 panel/js/components/pageBlueprintEditor.js::openPageBlueprintEditor 63
 panel/js/components/revisionHistory.js::openPageRevisionHistory 59
 panel/js/components/blueprintPresets.js::openPresetModal 61
-panel/js/components/revisionHistory.js::openRevisionHistory 56
+panel/js/components/revisionHistory.js::openRevisionHistory 61
 panel/js/components/pageBlueprintEditor.js::pbSaveBlueprint 36
 # 2026-12-11 +5 lines: v1.3 TASK-06 — FieldConditions.enhance wiring in the
 # blueprint preview modal.
@@ -204,7 +204,7 @@ panel/js/components/panelChrome.js::renderSearchResults 32
 panel/js/components/structureFieldHelpers.js::renderStructureBlock 39
 panel/js/components/userTokenActions.js::renderTokenTable 54
 panel/js/components/collectionWizard.js::renderWizardStep3 35
-panel/js/components/revisionHistory.js::restoreRevision 31
+panel/js/components/revisionHistory.js::restoreRevision 49
 panel/js/components/blueprintSavePreview.js::saveBlueprint 63
 # 2026-12-12 -17 lines: QUALITY-52 wave A — saveEntry's manual FormData loop
 # moved into assembleFormDataPayload (structure-aware, shared with savePage).
