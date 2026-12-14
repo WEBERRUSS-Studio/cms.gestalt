@@ -357,6 +357,69 @@ final class ExportStaticCommandTest extends ExtensionCommandTestBase
         $this->assertStringContainsString((string) $carried . ' design assets', $out, 'the report counts them');
     }
 
+    // ── DES-05 — declared package asset roots ride the freeze ─────────────
+
+    public function testActiveDesignPackageAssetsRideTheFreezeWithoutColliding(): void
+    {
+        // Two packages declare the SAME relative root `css` — the slug is
+        // the namespace (the mapping sentence), so both ride the freeze.
+        $alpha = $this->writeExtension('desalpha' . $this->suffix, ['assets' => ['css', 'js']]);
+        mkdir($alpha . '/css', 0777, true);
+        mkdir($alpha . '/js', 0777, true);
+        file_put_contents($alpha . '/css/alpha.css', 'A{}');
+        file_put_contents($alpha . '/js/alpha.js', 'A();');
+        $beta = $this->writeExtension('desbeta' . $this->suffix, ['assets' => ['css']]);
+        mkdir($beta . '/css', 0777, true);
+        file_put_contents($beta . '/css/beta.css', 'B{}');
+        file_put_contents($this->extensionsDir . '/.settings.json', json_encode([
+            'desalpha' . $this->suffix => ['activated' => true],
+            'desbeta' . $this->suffix => ['activated' => true],
+        ]));
+
+        $outDir = $this->tmp . '/export-pkgassets';
+        [$exit, $out, $err] = $this->runExport($this->uploads, '--out=' . $outDir);
+        $this->assertSame(0, $exit, $err . $out);
+
+        // Same root-relative path as the live URL — no rewrite, no collision.
+        $this->assertFileExists($outDir . '/extensions/desalpha' . $this->suffix . '/css/alpha.css');
+        $this->assertFileExists($outDir . '/extensions/desalpha' . $this->suffix . '/js/alpha.js');
+        $this->assertSame('B{}', (string) file_get_contents($outDir . '/extensions/desbeta' . $this->suffix . '/css/beta.css'));
+        $this->matchesCountAtLeastThree((string) $out, 'the report counts the package assets too');
+    }
+
+    /** The export report's design-asset count must cover the three planted ones. */
+    private function matchesCountAtLeastThree(string $out, string $message): void
+    {
+        $this->assertMatchesRegularExpression('/\b(\d+) design assets/', $out, $message);
+        preg_match('/\b(\d+) design assets/', $out, $m);
+        $this->assertGreaterThanOrEqual(3, (int) $m[1], $message);
+    }
+
+    public function testAnInactiveDesignPackageStaysOutOfTheFreeze(): void
+    {
+        // R4's runtime truth, mirrored in the freeze: active in, inactive out.
+        $alpha = $this->writeExtension('desalpha' . $this->suffix, ['assets' => ['css']]);
+        mkdir($alpha . '/css', 0777, true);
+        file_put_contents($alpha . '/css/alpha.css', 'A{}');
+        $beta = $this->writeExtension('desbeta' . $this->suffix, ['assets' => ['css']]);
+        mkdir($beta . '/css', 0777, true);
+        file_put_contents($beta . '/css/beta.css', 'B{}');
+        file_put_contents($this->extensionsDir . '/.settings.json', json_encode([
+            'desalpha' . $this->suffix => ['activated' => true],
+            'desbeta' . $this->suffix => ['activated' => false],
+        ]));
+
+        $outDir = $this->tmp . '/export-pkginactive';
+        [$exit, $out, $err] = $this->runExport($this->uploads, '--out=' . $outDir);
+        $this->assertSame(0, $exit, $err . $out);
+
+        $this->assertFileExists($outDir . '/extensions/desalpha' . $this->suffix . '/css/alpha.css');
+        $this->assertFileDoesNotExist(
+            $outDir . '/extensions/desbeta' . $this->suffix . '/css/beta.css',
+            'an inactive package is inert in the freeze too (R4)'
+        );
+    }
+
     // ── acceptance 2: relative targets, base-independent ──────────────────
 
     public function testTheExportIsSubpathIndependent(): void

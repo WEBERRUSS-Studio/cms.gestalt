@@ -34,7 +34,6 @@ namespace gestalt;
  */
 class ExportVerifier
 {
-    private const MAX_OFFENDERS = 10;
 
     /**
      * The design's static asset roots, installation-root relative. The static
@@ -59,7 +58,10 @@ class ExportVerifier
 
     private ?string $manifestError = null;
 
-    public function __construct(private readonly ?string $uploadsDir = null)
+    public function __construct(
+        private readonly ?string $uploadsDir = null,
+        private readonly ?\gestalt\ExtensionManager $manager = null,
+    )
     {
     }
 
@@ -129,10 +131,10 @@ class ExportVerifier
         $known = array_flip(array_merge($declared, self::mediaPaths($this->manifest), ['manifest.json', 'index.html']));
         $extra = array_values(array_filter(
             $this->files,
-            static fn (string $file): bool => !isset($known[$file]) && !self::isThemeAsset($file)
+            fn (string $file): bool => !isset($known[$file]) && !$this->isThemeAsset($file)
         ));
 
-        return self::reconcileLine('routes', count($declared), $missing, $extra);
+        return ExportReportLines::reconcileLine('routes', count($declared), $missing, $extra);
     }
 
     // ── check 2: media integrity ───────────────────────────────────────────
@@ -159,7 +161,7 @@ class ExportVerifier
             }
         }
 
-        return self::integrityLine('media', $total, $total - count($problems), $problems);
+        return ExportReportLines::integrityLine('media', $total, $total - count($problems), $problems);
     }
 
     // ── check 3: link check ────────────────────────────────────────────────
@@ -194,7 +196,7 @@ class ExportVerifier
                 $internal++;
                 if (self::refResolves($this->dir, $this->files, $value, $file)) {
                     $resolved++;
-                } elseif (self::isInScope($this->manifest, $value, $file)) {
+                } elseif ($this->isInScope($this->manifest, $value, $file)) {
                     // The export model carries this target and it is missing —
                     // an incomplete freeze, the one failure this check exists for.
                     $unresolved[] = $value . '  ← ' . $file;
@@ -207,7 +209,7 @@ class ExportVerifier
             }
         }
 
-        return self::linkLine($internal, $resolved, $external, $boundary, $unresolved);
+        return ExportReportLines::linkLine($internal, $resolved, $external, $boundary, $unresolved);
     }
 
     // ── check 4: live reconciliation (opt-in) ──────────────────────────────
@@ -229,115 +231,10 @@ class ExportVerifier
             'uploadsDir' => $this->uploadsDir,
         ], static fn (?string $v): bool => $v !== null));
 
-        return self::liveLine($this->manifest, $fresh);
+        return ExportReportLines::liveLine($this->manifest, $fresh);
     }
 
-    // ── the report lines (criterion 5: one per class, counts, first offenders) ──
-
-    /**
-     * @param list<string> $missing
-     * @param list<string> $extra
-     *
-     * @return array{ok: bool, lines: list<string>}
-     */
-    private static function reconcileLine(string $class, int $declared, array $missing, array $extra): array
-    {
-        $lines = [sprintf(
-            '%s: %s — %d declared, %d present on disk',
-            self::pad($class),
-            ($missing === [] && $extra === []) ? 'OK' : 'FAIL',
-            $declared,
-            $declared - count($missing)
-        )];
-        foreach (self::offenders($missing) as $line) {
-            $lines[] = '  missing: ' . $line;
-        }
-        foreach (self::offenders($extra) as $line) {
-            $lines[] = '  extra:   ' . $line;
-        }
-
-        return ['ok' => $missing === [] && $extra === [], 'lines' => $lines];
-    }
-
-    /**
-     * @param list<string> $problems
-     *
-     * @return array{ok: bool, lines: list<string>}
-     */
-    private static function integrityLine(string $class, int $total, int $verified, array $problems): array
-    {
-        $lines = [sprintf(
-            '%s: %s — %d of %d entries verified (sha256 + bytes)',
-            self::pad($class),
-            $problems === [] ? 'OK' : 'FAIL',
-            $verified,
-            $total
-        )];
-        foreach (self::offenders($problems) as $line) {
-            $lines[] = '  ' . $line;
-        }
-
-        return ['ok' => $problems === [], 'lines' => $lines];
-    }
-
-    /**
-     * @param list<string> $unresolved
-     *
-     * @return array{ok: bool, lines: list<string>}
-     */
-    private static function linkLine(int $internal, int $resolved, int $external, int $boundary, array $unresolved): array
-    {
-        $lines = [sprintf(
-            '%s: %s — %d of %d internal references resolve (%d boundary + %d external listed, not judged)',
-            self::pad('links'),
-            $unresolved === [] ? 'OK' : 'FAIL',
-            $resolved,
-            $internal,
-            $boundary,
-            $external
-        )];
-        foreach (self::offenders($unresolved) as $line) {
-            $lines[] = '  unresolved: ' . $line;
-        }
-
-        return ['ok' => $unresolved === [], 'lines' => $lines];
-    }
-
-    /**
-     * @param array<string, mixed> $manifest
-     * @param array<string, mixed> $fresh
-     *
-     * @return array{ok: bool, lines: list<string>}
-     */
-    private static function liveLine(array $manifest, array $fresh): array
-    {
-        $pairs = [
-            'routes' => [count($manifest['routes'] ?? []), count($fresh['routes'] ?? [])],
-            'entries' => [self::entryCount($manifest), self::entryCount($fresh)],
-            'media' => [count($manifest['media'] ?? []), count($fresh['media'] ?? [])],
-        ];
-
-        $divergences = [];
-        foreach ($pairs as $name => [$want, $got]) {
-            if ($want !== $got) {
-                $divergences[] = $name . ': manifest ' . $want . ', live ' . $got;
-            }
-        }
-
-        $lines = [sprintf(
-            '%s: %s — routes %d, entries %d, media %d (manifest vs. a fresh inventory)',
-            self::pad('live'),
-            $divergences === [] ? 'OK' : 'FAIL',
-            count($fresh['routes'] ?? []),
-            self::entryCount($fresh),
-            count($fresh['media'] ?? [])
-        )];
-        foreach ($divergences as $line) {
-            $lines[] = '  diverged: ' . $line;
-        }
-
-        return ['ok' => $divergences === [], 'lines' => $lines];
-    }
+    // ── the report lines ── formatting lives in ExportReportLines (FileCohesion 600 seam).
 
     // ── the probes ─────────────────────────────────────────────────────────
 
@@ -393,7 +290,7 @@ class ExportVerifier
      *
      * @param array<string, mixed> $manifest
      */
-    private static function isInScope(array $manifest, string $value, string $file): bool
+    private function isInScope(array $manifest, string $value, string $file): bool
     {
         $clean = (string) preg_replace('/[?#].*$/', '', $value);
         $target = self::resolveTarget($clean, $file);
@@ -406,7 +303,7 @@ class ExportVerifier
             if (isset($routeFiles[$candidate]) || isset($mediaPaths[$candidate])) {
                 return true;
             }
-            if ($candidate === 'index.html' || self::isThemeAsset($candidate)) {
+            if ($candidate === 'index.html' || $this->isThemeAsset($candidate)) {
                 return true;
             }
         }
@@ -417,9 +314,32 @@ class ExportVerifier
     /**
      * Is this root-relative path under one of the design's static asset roots?
      */
-    private static function isThemeAsset(string $file): bool
+    /**
+     * The design asset roots the freeze model carries — the bundled v1
+     * constant PLUS every ACTIVE design extension's declared roots (DES-05,
+     * Decision 0067 R3: packages declare, the verifier collects; export and
+     * verification read this one list, no second). An inactive package's
+     * roots are absent — R4's runtime truth, mirrored in the freeze.
+     *
+     * @return list<string> installation-root-relative
+     */
+    public function designAssetRoots(): array
     {
-        foreach (self::DESIGN_ASSET_ROOTS as $root) {
+        $roots = self::DESIGN_ASSET_ROOTS;
+
+        $manager = $this->manager ?? \gestalt\ExtensionManager::instance();
+        foreach ($manager->getActivated() as $extension) {
+            foreach ($extension->assetRoots() as $root) {
+                $roots[] = $root;
+            }
+        }
+
+        return $roots;
+    }
+
+    private function isThemeAsset(string $file): bool
+    {
+        foreach ($this->designAssetRoots() as $root) {
             if (str_starts_with($file, $root . '/')) {
                 return true;
             }
@@ -502,16 +422,8 @@ class ExportVerifier
     /**
      * @return list<string>
      */
-    private static function offenders(array $items): array
-    {
-        return array_slice($items, 0, self::MAX_OFFENDERS);
-    }
-
-    private static function pad(string $class): string
-    {
-        return str_pad($class, 8, ' ', STR_PAD_RIGHT);
-    }
-
+ 
+ 
     /**
      * One column of a manifest record list, as root-relative strings.
      *
@@ -554,16 +466,7 @@ class ExportVerifier
      *
      * @param array<string, mixed> $manifest
      */
-    private static function entryCount(array $manifest): int
-    {
-        $total = 0;
-        foreach ($manifest['collections'] ?? [] as $collection) {
-            $total += (int) ($collection['entries'] ?? 0);
-        }
-
-        return $total;
-    }
-
+ 
     /**
      * The export directory's files, root-relative, sorted — RecursiveDirectoryIterator,
      * the house's walk (no scandir, no glob).

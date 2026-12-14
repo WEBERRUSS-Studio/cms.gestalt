@@ -45,7 +45,12 @@ php cli/gestalt export:source   --out=<zip>     # the source bundle — the way 
   installation, and divergence is a failed export, not a warning.
 - **The static freeze** — rendered HTML, hosted without PHP. The maintenance
   obligation while content stays intact is approximately zero; re-freeze is the
-  update path (the export is generated, never patched).
+  update path (the export is generated, never patched). Its styling is
+  declared, not hardcoded (DES-05, Decision 0067 R3): the bundled design roots
+  ride, plus every ACTIVE design extension's declared `assets` roots — and a
+  package asset exports at the same root-relative path it serves online,
+  `extensions/<slug>/<root>/…`, so the slug namespaces the freeze and two
+  packages declaring the same relative root never overwrite each other.
 - **The source bundle** — the master copy: content, templates, design, the manifest
   — with an exclusion list (config, secrets, caches, locks). The way back is the
   bundle, not the HTML.

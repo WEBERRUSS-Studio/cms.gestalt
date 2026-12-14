@@ -138,6 +138,13 @@ matter when writing one:
   starter default, not yet the deliberate override — the pilot (DES-06)
   moves the starter templates into a default package and the two halves
   converge.
+- **…and `"assets": ["css"]`** (DES-05, Decision 0067 R3): the package-relative
+  roots the static export must carry. Packages declare, the verifier collects —
+  `export:static` copies the declared roots of ACTIVE packages and
+  `export:verify` accepts exactly the same list (one source, no second). A
+  package asset exports at the same root-relative path it serves online,
+  `extensions/<slug>/<root>/…` — the slug is the namespace, no rewrite, no
+  collision. `demo-design` declares `"css"` as the dogfood.
 - **The vocabulary is `core/events/hook-names.php`.** It is complete in both
   directions: every event the software dispatches is declared there, and every
   declared event is dispatched by something — a name nothing fires is not a
