@@ -65,8 +65,22 @@ class Router
             return $this->routePanel($path);
         }
 
-        // Frontend pages
-        return $this->routeFrontend($path);
+        // Frontend pages. The design preview (DES-07) is frontend state
+        // only — the API and the panel never preview. The token parameter
+        // is read at the one door that verifies it; a bad token is simply
+        // no preview.
+        DesignPreview::begin(is_string($_GET['design_preview'] ?? null) ? $_GET['design_preview'] : null);
+
+        $response = $this->routeFrontend($path);
+
+        // Guard two of the four (DES-07): a preview response must never be
+        // indexed — the protected-media header precedent, on every preview
+        // answer including a 404 under preview.
+        if (DesignPreview::active()) {
+            $response = $response->withHeader('X-Robots-Tag', 'noindex, nosnippet, noarchive, noimageindex');
+        }
+
+        return $response;
     }
 
     /**
@@ -476,16 +490,33 @@ class Router
             }
         }
 
-        // Design seam (v1.3 TASK-14, Decision 0066): the resolved path passes the generic
-        // `template.file` filter — an activated extension may override the
-        // template, by declaring a `templates` directory (config) or a hook
-        // file for this event (code). The filtered value is never trusted:
-        // it wins only as a real file inside the installation, otherwise
-        // the site default stands. A broken or hostile filter cannot name
-        // a file the audit finding 1 rule refuses.
+        // The design seam answers below; the site layer's own answer is
+        // built here and always stands as the seed.
+        return $this->filteredTemplateFile($resolved ?? DesignPreview::templateFile($name), $name);
+    }
+
+    /**
+     * Design seam (v1.3 TASK-14, Decision 0066): the resolved path passes
+     * the generic `template.file` filter — an activated extension may
+     * override the template, by declaring a `templates` directory (config)
+     * or a hook file for this event (code). The filtered value is never
+     * trusted: it wins only as a real file inside the installation,
+     * otherwise the seed stands. A broken or hostile filter cannot name
+     * a file the audit finding 1 rule refuses.
+     *
+     * R1 order (the DES-07 flip, measured on a live tree): the site
+     * answer stands — the directory half of a package now defers to any
+     * resolved answer. The design preview (DES-07) seeds the design slot:
+     * with the site layer silent and a preview active, the previewed
+     * package's file is the seed the chain starts from, and the active
+     * packages defer to it. The seed is built by the caller from
+     * containment-checked accessors, never from a request value.
+     */
+    private function filteredTemplateFile(?string $seed, string $name): ?string
+    {
         $filtered = ExtensionManager::instance()->filterEvent(
             HookNames::TEMPLATE_FILE,
-            $resolved,
+            $seed,
             ['name' => $name]
         );
         if (is_string($filtered) && $filtered !== '') {
@@ -497,7 +528,7 @@ class Router
             }
         }
 
-        return $resolved;
+        return $seed;
     }
 
     protected function renderNotFound(): string

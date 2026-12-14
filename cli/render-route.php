@@ -48,6 +48,17 @@ if ($routeUrl === '' || $target === '') {
     exit(64);
 }
 
+// DES-07 guard four, at the runner's own door: a route is a PATH — the
+// inventory's sentence — and a query string is refused before any
+// rendering. The one query the export must never act on is
+// `design_preview`: an exported site can never contain a frozen preview,
+// and the refusal is query-general (the route inventory never emits a
+// '?', so this costs nothing and covers every future parameter).
+if (str_contains($routeUrl, '?')) {
+    echo "FAIL 0 a route URL must be a bare path — the runner refuses a query string (no preview parameter ever reaches the freeze)\n";
+    exit(1);
+}
+
 $install = getenv('GESTALT_EXPORT_INSTALL');
 if (is_string($install) && $install !== '') {
     $decoded = json_decode($install, true);

@@ -9,6 +9,7 @@ The full technical history lives in Git history and the version history in the c
 The first public release is planned as `0.1.0`; it is not published yet, so this section stays `[Unreleased]` until the publish act.
 
 ### Added
+- **A design preview is one request's signed state — an inactive design package renders live content through an expiring URL, never indexed, never cached, never exported** (issue #337, Decision 0067 D3; `ext:preview`, `DesignPreview`, the R1 precedence fix).
 - **The product's starter design now ships as the `default-design` extension — 16 templates, 7 components and the stylesheet tree leave `site/`, and a shipped package may ask for activation with only the operator's trust list granting it** (issue #335, Decision 0071, 0067 pilot).
 - **The freeze carries what the design declares — manifest `assets` roots ride the static export and the verifier reads the same list** (issue #333, Decision 0067 R3).
 - **A package's templates and components are web-denied by the host, not by a per-file convention — one rule in both shipped configs plus the travelling layer guard, probed on Apache and nginx** (issue #331, Decision 0067 R2).

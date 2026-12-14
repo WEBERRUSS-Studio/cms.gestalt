@@ -29,6 +29,15 @@ final class ExtensionTemplateOverrideTest extends TestCase
 
     private string $slug = '';
 
+    /**
+     * Run-unique template name. A shared name ("news") would make these
+     * pins depend on which OTHER test class registered a live design
+     * listener into the process-global Events table first — under R1's
+     * defer order the first listener answering a name wins, so the probe
+     * must answer a name only it ships (the product tree ships "news").
+     */
+    private string $tpl = '';
+
     protected function setUp(): void
     {
         $uniq = substr(md5(uniqid('', true)), 0, 8);
@@ -36,10 +45,11 @@ final class ExtensionTemplateOverrideTest extends TestCase
         $this->instanceDir = sys_get_temp_dir() . '/gestalt-design-' . $uniq;
         $this->extensionsDir = $this->instanceDir . '/extensions';
         $this->slug = 'designprobe' . $uniq;
+        $this->tpl = 'zzprobetpl' . $uniq;
 
         mkdir($this->extensionsDir . '/' . $this->slug . '/templates', 0777, true);
         file_put_contents(
-            $this->extensionsDir . '/' . $this->slug . '/templates/news.php',
+            $this->extensionsDir . '/' . $this->slug . '/templates/' . $this->tpl . '.php',
             "<?php // design override\n"
         );
     }
@@ -84,18 +94,39 @@ final class ExtensionTemplateOverrideTest extends TestCase
         return $manager;
     }
 
-    public function testAnActivatedDesignOverridesTheSiteTemplate(): void
+    public function testAnAlreadyResolvedSiteAnswerBeatsThePackageDirectory(): void
+    {
+        // Decision 0067 R1, the sentence: "site/ override → active design
+        // extensions in activation order". The TASK-14-era version of this
+        // pin let the package directory overwrite an already-resolved site
+        // answer — the DES-07 probe measured it on a live tree (a planted
+        // site/templates override lost to the package). The flip is the
+        // rule, not the probe: the directory half answers only while the
+        // chain has answered nothing yet.
+        $this->writeManifest();
+        $this->writeActivated();
+
+        $default = '/some/site/templates/' . $this->tpl . '.php';
+        $filtered = $this->manager()->filterEvent(HookNames::TEMPLATE_FILE, $default, ['name' => $this->tpl]);
+
+        $this->assertSame(
+            $default,
+            $filtered,
+            'the site layer stands — a package never overwrites a resolved answer'
+        );
+    }
+
+    public function testThePackageDirectoryAnswersWhenNothingResolvedYet(): void
     {
         $this->writeManifest();
         $this->writeActivated();
 
-        $default = '/some/site/templates/news.php';
-        $filtered = $this->manager()->filterEvent(HookNames::TEMPLATE_FILE, $default, ['name' => 'news']);
+        $filtered = $this->manager()->filterEvent(HookNames::TEMPLATE_FILE, null, ['name' => $this->tpl]);
 
         $this->assertSame(
-            realpath($this->extensionsDir . '/' . $this->slug . '/templates/news.php'),
+            realpath($this->extensionsDir . '/' . $this->slug . '/templates/' . $this->tpl . '.php'),
             $filtered,
-            'the design file wins over the site template'
+            'with the site layer silent, the activated package answers'
         );
     }
 
@@ -104,8 +135,8 @@ final class ExtensionTemplateOverrideTest extends TestCase
         $this->writeManifest();
         // No .settings.json — the extension is installed but not activated.
 
-        $default = '/some/site/templates/news.php';
-        $filtered = $this->manager()->filterEvent(HookNames::TEMPLATE_FILE, $default, ['name' => 'news']);
+        $default = '/some/site/templates/' . $this->tpl . '.php';
+        $filtered = $this->manager()->filterEvent(HookNames::TEMPLATE_FILE, $default, ['name' => $this->tpl]);
 
         $this->assertSame($default, $filtered, 'inactive packages are inert (the switch contract)');
     }
@@ -115,8 +146,8 @@ final class ExtensionTemplateOverrideTest extends TestCase
         $this->writeManifest();
         $this->writeActivated();
 
-        $default = '/some/site/templates/about.php';
-        $filtered = $this->manager()->filterEvent(HookNames::TEMPLATE_FILE, $default, ['name' => 'about']);
+        $default = '/some/site/templates/' . $this->tpl . '-absent.php';
+        $filtered = $this->manager()->filterEvent(HookNames::TEMPLATE_FILE, $default, ['name' => $this->tpl . '-absent']);
 
         $this->assertSame($default, $filtered, 'a design extension that is silent about a template changes nothing');
     }
@@ -126,7 +157,7 @@ final class ExtensionTemplateOverrideTest extends TestCase
         $this->writeManifest();
         $this->writeActivated();
 
-        $default = '/some/site/templates/news.php';
+        $default = '/some/site/templates/' . $this->tpl . '.php';
         $filtered = $this->manager()->filterEvent(HookNames::TEMPLATE_FILE, $default, []);
 
         $this->assertSame($default, $filtered);
@@ -186,8 +217,8 @@ final class ExtensionTemplateOverrideTest extends TestCase
             json_encode([$slug => ['activated' => true]], JSON_PRETTY_PRINT)
         );
 
-        $default = '/some/site/templates/news.php';
-        $filtered = $this->manager()->filterEvent(HookNames::TEMPLATE_FILE, $default, ['name' => 'news']);
+        $default = '/some/site/templates/' . $this->tpl . '.php';
+        $filtered = $this->manager()->filterEvent(HookNames::TEMPLATE_FILE, $default, ['name' => $this->tpl]);
 
         $this->assertSame($default, $filtered, 'the resolved directory never leaves the package, symlink or not');
     }
@@ -198,16 +229,16 @@ final class ExtensionTemplateOverrideTest extends TestCase
         $this->writeActivated();
         $manager = $this->manager();
 
-        $design = realpath($this->extensionsDir . '/' . $this->slug . '/templates/news.php');
+        $default = realpath($this->extensionsDir . '/' . $this->slug . '/templates/' . $this->tpl . '.php');
         $before = count($this->designListeners());
 
-        $first = $manager->filterEvent(HookNames::TEMPLATE_FILE, 'a', ['name' => 'news']);
-        $second = $manager->filterEvent(HookNames::TEMPLATE_FILE, 'b', ['name' => 'news']);
+        $first = $manager->filterEvent(HookNames::TEMPLATE_FILE, null, ['name' => $this->tpl]);
+        $second = $manager->filterEvent(HookNames::TEMPLATE_FILE, null, ['name' => $this->tpl]);
 
         // C34 load-once discipline applies to this listener too: every
         // dispatch resolves, but one package registers one lookup.
-        $this->assertSame($design, $first);
-        $this->assertSame($design, $second);
+        $this->assertSame($default, $first);
+        $this->assertSame($default, $second);
         $this->assertSame($before + 1, count($this->designListeners()), 'one listener per package, not per dispatch');
     }
 

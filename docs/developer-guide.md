@@ -157,6 +157,25 @@ matter when writing one:
   `ext:deactivate` is final until `ext:activate`, and activation is resolved
   state everywhere (the template filter, the component chain and the field-group
   registry all gate on the resolved value, never on the raw settings file).
+- **A design preview is one request's state, signed and short-lived** (DES-07,
+  Decision 0067 D3): `ext:preview <slug>` prints a URL whose
+  `design_preview` parameter carries `<slug>.<expiry>.<hmac>` — the same
+  signing seam as the draft preview (v1.3), domain-separated so a design
+  token never passes the entry door and back. For that one request the
+  previewed package takes the design slot of R1's chain — `site/` override
+  still beats it, the active chain defers to it — and nothing else changes:
+  the package stays inactive, the settings store is never touched. Four
+  guards are the contract, one paragraph: the token's signature and expiry
+  are the door (a forged, expired or foreign token renders the live design
+  in silence); every preview response carries `X-Robots-Tag: noindex,
+  nosnippet, noarchive, noimageindex` so a shared link never enters search;
+  preview responses never enter the page cache, read or write; and the
+  static export cannot freeze a preview, because the export runner refuses
+  any route URL carrying a query string. Pinned by
+  `DesignPreviewTokenTest`, `DesignPreviewResolutionTest` and
+  `RenderRouteQueryTest`, and drilled on a live instance (signed URL
+  renders the variant with the robots header; forged and expired tokens
+  refused; the settings file never created).
 - **The vocabulary is `core/events/hook-names.php`.** It is complete in both
   directions: every event the software dispatches is declared there, and every
   declared event is dispatched by something — a name nothing fires is not a

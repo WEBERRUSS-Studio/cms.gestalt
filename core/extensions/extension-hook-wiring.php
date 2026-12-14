@@ -384,6 +384,15 @@ class ExtensionHookWiring
     private static function templateLookupCallback(string $templatesDir): callable
     {
         return static function (mixed $value, mixed $data) use ($templatesDir): ?string {
+            // Decision 0067 R1's order inside the filter: an already
+            // resolved answer — the site/ override, or a DES-07 preview
+            // seed — stands. The directory half of a package answers only
+            // while the chain has answered nothing; the hook-file half
+            // above it stays a code door (config vs code ordering).
+            if ($value !== null) {
+                return null;
+            }
+
             $name = is_array($data) ? (string) ($data['name'] ?? '') : '';
             if ($name === '' || !preg_match('/^[a-zA-Z0-9._-]+$/', $name) || strpos($name, '..') !== false) {
                 return null;

@@ -121,7 +121,12 @@ class Renderer
      */
     public function renderCached(ProviderPage $page, array $data = [], ?int $ttl = null): string
     {
-        if (!cache_enabled()) {
+        // DES-07 guard three: a preview response never enters the store —
+        // neither read nor write. A key built from a previewed template
+        // file would still be a variant's markup sitting in a shared
+        // cache behind a signed link's timing; the bypass is the honest
+        // sentence ("preview responses never enter the page cache").
+        if (!cache_enabled() || DesignPreview::active()) {
             return $this->render($page, $data);
         }
 
@@ -269,6 +274,14 @@ class Renderer
     protected function findComponent(string $name): ?string
     {
         $dirs = [$this->componentsDir];
+
+        // DES-07: the previewed package takes the design slot for the
+        // previewing request — after the installation's override (R1's
+        // site layer), before the active chain.
+        $previewDir = DesignPreview::componentsDir();
+        if ($previewDir !== '') {
+            $dirs[] = $previewDir;
+        }
 
         foreach (ExtensionManager::instance()->getActivated() as $extension) {
             $dir = $extension->componentsDir();
