@@ -9,6 +9,7 @@ The full technical history lives in Git history and the version history in the c
 The first public release is planned as `0.1.0`; it is not published yet, so this section stays `[Unreleased]` until the publish act.
 
 ### Added
+- **The public API surface gains a machine-readable contract — `docs/api/openapi.json`, generated from the endpoint files and pinned against drift, describing exactly Decision 0073's 18 named read endpoints and nothing else** (API-02; `tests/fixtures/api/build-openapi.php`).
 - **Scheduled publishing — a declared `publish_at` datetime and `scheduled` status, refused at the validate door when undeclared, with `cli/gestalt publish:scheduled` as the cron leg: due flips republish through the normal save path** (EDT-02, Decision 0075; `datetime` field type, panel badge + next-fire value).
 - **Editors see who else is editing — advisory edit claims: heartbeat, TTL expiry, a banner and an explicit takeover; saves stay untouched, the 0063 merge remains the collision authority** (EDT-01, Decision 0074; `EditClaims`, two claim endpoints, `editPresence.js`).
 - **A design preview is one request's signed state — an inactive design package renders live content through an expiring URL, never indexed, never cached, never exported** (issue #337, Decision 0067 D3; `ext:preview`, `DesignPreview`, the R1 precedence fix).
