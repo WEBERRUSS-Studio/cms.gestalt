@@ -14,6 +14,9 @@ is part of the site, so the address is your site's address plus `/panel/`.
 - **Forgotten password:** there is no self-service reset. The site administrator
   changes it — in the panel under **Users**, or in the site's configuration file
   if the account cannot be reached at all.
+- **Two-factor authentication:** there is none in v1 — accounts live in the site's
+  configuration and there is no per-user secret storage yet, so 2FA waits for that
+  design.
 - **Signed out on its own:** sessions expire after a period of inactivity; sign
   in again. Nothing is lost: a draft you had typed stays in the editor until you
   leave the page.
