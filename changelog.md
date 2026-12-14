@@ -9,6 +9,7 @@ The full technical history lives in Git history and the version history in the c
 The first public release is planned as `0.1.0`; it is not published yet, so this section stays `[Unreleased]` until the publish act.
 
 ### Added
+- **A package's templates and components are web-denied by the host, not by a per-file convention — one rule in both shipped configs plus the travelling layer guard, probed on Apache and nginx** (issue #331, Decision 0067 R2).
 - **Design packages can ship components — the manifest `components` key and the one-sentence resolution chain: site override → active packages in activation order, nested calls the same way** (issue #329, Decision 0067 R1).
 - **Save conflicts are visible — the per-field three-way rule on the wire, and the decided dialog** (QUALITY-55, Decision 0063; issues #277/#278, two PRs).
 - **Extensions are managed from the terminal — the operator channel installs, the panel configures** (EXTUX campaign, Decision 0059; issues #229–#233, #249, #251).

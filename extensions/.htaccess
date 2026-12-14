@@ -10,3 +10,8 @@
 # list in bin/check-public-paths.sh together.
 RewriteEngine On
 RewriteRule (^|/)runtime/ - [F,L]
+# DES-04 (Decision 0067 R2): presentation roots too — direct request
+# execution of a package template or component is refused by the host, so
+# no package needs a per-file guard to stay safe. Declared endpoints
+# (webhooks api.php and friends) sit outside these roots and keep answering.
+RewriteRule ^[^/]+/(templates|components)/ - [F,L]

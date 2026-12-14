@@ -117,7 +117,13 @@ matter when writing one:
   tree (`template.file` filter, re-validated: a real file inside the install
   only). No code required; a package may also hook `template.file` itself for
   logic a directory cannot express. Assets ride the same rule — everything in
-  the package except `runtime/` is web-servable. The shipped reference is
+  the package except `runtime/` is web-servable — but the PRESENTATION
+  roots (`templates/`, `components/`) are not URL doors: both shipped
+  configs and the `extensions/.htaccess` layer guard refuse direct PHP
+  execution there (DES-04, Decision 0067 R2), exactly as `site/` is
+  denied, and a package needs no per-file guard for its safety. Declared
+  endpoints (the webhooks `api.php` shape) sit outside the presentation
+  roots and keep answering. The shipped reference is
   `extensions/demo-design/` (v1.3 TASK-14; named "design extension" by
   Decision 0066 — a WordPress theme corresponds to a design extension in
   cms.gestalt).

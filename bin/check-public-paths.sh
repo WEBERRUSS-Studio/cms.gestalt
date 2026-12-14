@@ -127,6 +127,10 @@ PROTECTED_PATHS=(
     # password gate's argon2id hash on 2026-12-11).
     "/extensions/password/runtime/"
     "/extensions/password/runtime/config.json"
+    # DES-04 (Decision 0067 R2): presentation roots — a REAL shipped template
+    # file is the probe (the file-is-the-finding rule), directory + file.
+    "/extensions/demo-design/templates/"
+    "/extensions/demo-design/templates/news-item.php"
     # The generated published mirror (bin/publish-github.sh): a second copy of
     # the application inside the served root. /github/.git is the worktree
     # pointer — a dot file with no trailing slash, the shape the root-anchored

@@ -752,6 +752,8 @@ class HtaccessSyntaxTest extends TestCase
         '/package-lock.json',
         '/extensions/password/runtime/',
         '/extensions/password/runtime/config.json',
+        '/extensions/demo-design/templates/',
+        '/extensions/demo-design/templates/news-item.php',
         '/github/',
         '/github/panel/',
         '/github/.git',
@@ -1040,6 +1042,72 @@ class HtaccessSyntaxTest extends TestCase
                 'the probe must name ' . $path . ' — the directory alone is the vacuous half'
             );
         }
+    }
+
+    /**
+     * DES-04 — a package's PRESENTATION roots are web-denied by the host, not
+     * by a per-file convention inside the template.
+     *
+     * Measured exposure (Decision 0067's baseline): the shipped rules denied
+     * only each package's `runtime/` directory — every package template was
+     * directly
+     * URL-executable PHP (the answer was a fatal with the render scope absent,
+     * 200-status or a leaked warning trail depending on the display setting).
+     * The honest answer at the time lived inside each shipped template: the
+     * demo-design guard `if (!isset($entry, $collection)) { 403 }` — a rule
+     * every partner package can ship wrong or not at all.
+     *
+     * R2 replaces it with one host rule mirroring the `site/` denial: direct
+     * request execution is refused under `extensions/<slug>/templates|components/`,
+     * in the layer guard that travels with the installed layer AND in both
+     * shipped server configs. Declared endpoints stay reachable — the
+     * webhooks `api.php` precedent: the rule names presentation roots, not
+     * the package's api surfaces. The demo-design guard is gone as the
+     * dogfood proof that a package needs no self-protection.
+     */
+    public function testPackagePresentationRootsAreDeniedByBothConfigs(): void
+    {
+        $guardPath = dirname(__DIR__, 2) . '/extensions/.htaccess';
+        $guard = (string) file_get_contents($guardPath);
+        $this->assertMatchesRegularExpression(
+            '/RewriteRule \S*\(templates\|components\).*\[F/',
+            $guard,
+            'the layer guard must refuse the presentation roots'
+        );
+
+        $htaccess = (string) file_get_contents(dirname(__DIR__, 2) . '/.htaccess');
+        $this->assertStringContainsString(
+            'RewriteRule ^extensions/[^/]+/(templates|components)/ - [F,L]',
+            $htaccess,
+            'the root Apache config must name the presentation shape'
+        );
+
+        $nginx = (string) file_get_contents(dirname(__DIR__, 2) . '/nginx.conf');
+        $this->assertStringContainsString(
+            'location ~ ^/extensions/[^/]+/(templates|components)/ {',
+            $nginx,
+            'the nginx reference must carry the same shape'
+        );
+
+        // The probe names a REAL shipped file inside a presentation root —
+        // the file-is-the-finding rule, not a phantom path.
+        $source = (string) file_get_contents(dirname(__DIR__, 2) . '/bin/check-public-paths.sh');
+        foreach (['/extensions/demo-design/templates/', '/extensions/demo-design/templates/news-item.php'] as $path) {
+            $this->assertStringContainsString(
+                '"' . $path . '"',
+                $source,
+                'the probe must name ' . $path . ' — a real template, not a phantom'
+            );
+        }
+
+        // Dogfood: the shipped design template carries no self-guard anymore —
+        // the host rule is the protection.
+        $template = (string) file_get_contents(dirname(__DIR__, 2) . '/extensions/demo-design/templates/news-item.php');
+        $this->assertStringNotContainsString(
+            'http_response_code(403)',
+            $template,
+            'the per-file guard convention ends with the host rule (R2)'
+        );
     }
 
     /**
