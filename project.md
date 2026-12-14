@@ -79,6 +79,8 @@ Stability is ensured through a rigorous, predictable verification cycle that act
 ### Modular Extensibility
 The architecture is built for growth. Through the three-pillar model—self-contained Modules and hook-based Extensions—new functionality is added without modifying the Core. This ensures the system can scale from a simple site to a complex platform without losing its inherent simplicity.
 
+**One install per site is the multisite answer.** A site is a directory: code is shared, content and site configuration live per install, and the update channel and `doctor` keep N installs honest — a staging install is the sibling answer for verifying before production. Multisite inside a single install (per-site panels and users over install-level content constants) is a redesign, not a feature, and it is not on the roadmap.
+
 ## Roadmap
 
 The roadmap remains deliberately short: a capability earns its place only if it serves the core philosophy. One named companion is now scoped and planned, not built: a **Model Context Protocol (MCP)** editorial interface — draft writes and read-only analysis for editors, token per user bound to the panel role, publishing left to humans in the panel, templates and structure out of scope. The decision is recorded ([0056](.agents/decisions/0056-mcp-is-an-editorial-interface.md)) and the tool catalog normed ([docs/mcp-tool-catalog.md](docs/mcp-tool-catalog.md)) before any endpoint, because it widens the API surface the security rules bound to session, CSRF and tokens.

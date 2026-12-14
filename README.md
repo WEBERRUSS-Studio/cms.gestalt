@@ -117,6 +117,13 @@ attached through hooks, inert while deactivated.
 The separation is enforced by a test (`tests/core/CoreBoundaryTest.php`), not by
 prose; what is still open is named in the Roadmap section below.
 
+**One install per site is the multisite answer.** A site is a directory: code
+is shared, content and site configuration live per install, and the update
+channel and `doctor` keep N installs honest — a staging install is the sibling
+answer for verifying before production. Multisite inside a single install
+(per-site panels and users over install-level content constants) is a
+redesign, not a feature, and it is not on the roadmap.
+
 **The size ratchet is measured, and it still has debt on it.** The 600-lines-per-file
 ceiling (`tests/core/FileCohesionRuleTest.php`, which reads the ceiling from
 `AGENTS.md` so document and gate cannot drift) was armed on 2026-12-08, when the
