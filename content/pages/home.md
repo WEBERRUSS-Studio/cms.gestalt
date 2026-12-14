@@ -17,4 +17,4 @@ Dies ist eine Beispiel-Seite. Inhalte werden als **Markdown**-Dateien gespeicher
 
 ---
 
-*Erstellt von pi.dev*
+*Erstellt mit cms.gestalt*

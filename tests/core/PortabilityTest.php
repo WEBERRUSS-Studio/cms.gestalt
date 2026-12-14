@@ -54,7 +54,11 @@ final class PortabilityTest extends TestCase
         return [
             'internal forge DNS' => '/\bgit\.service\b/',
             'dev-machine chrome service' => '/\bpi-chrome\b/',
-            'dev-host marker' => '/\.pi\.dev\b/',
+            // Widened 2026-12-14 (Decision 0079): this pattern carried a leading
+            // dot, so the bare shape of the same marker — the one that reached
+            // the project's own start page — passed the gate. A marker is refused
+            // in every shape; the widening is pinned by its own test below.
+            'dev-host marker' => '/\bpi\.dev\b/',
             'developer home path' => '#/home/' . 'daniel' . '\b#',
             'container home path' => '#/home/' . 'docker' . '\b#',
             'worktree-root marker' => '#~/\.local/share\b#',
@@ -144,6 +148,40 @@ final class PortabilityTest extends TestCase
             $dead,
             'Dead allow entries are holes that stopped being reviewed: the value no '
             . 'longer occurs in the named file — remove the entry.'
+        );
+    }
+
+    /**
+     * Non-vacuity for the widened dev-host marker (Decision 0079). The dotted
+     * shape was the only one the pattern caught, and the bare shape of the same
+     * marker reached the project's own start page — a gate that depends on a dot
+     * is a gate that misses the common spelling. Assembled from fragments like
+     * the two home-path values: the scan reads this file like any other, so the
+     * source must not carry the complete value.
+     */
+    public function testDevHostMarkerRefusesEveryShapeOfTheMarker(): void
+    {
+        $marker = 'pi' . '.dev';
+        $pattern = self::internalValues()['dev-host marker'];
+
+        foreach (
+            [
+                '.' . $marker,
+                "the {$marker} harness",
+                "read {$marker}/docs",
+            ] as $sample
+        ) {
+            $this->assertSame(
+                1,
+                preg_match($pattern, $sample),
+                'the dev-host marker pattern missed a shape of its own value'
+            );
+        }
+
+        $this->assertSame(
+            0,
+            preg_match($pattern, 'cms.example.com'),
+            'the widened marker must stay a marker rule, not a match-anything rule'
         );
     }
 

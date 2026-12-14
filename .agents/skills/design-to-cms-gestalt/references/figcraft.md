@@ -1,0 +1,119 @@
+# FigCraft — reading a design into measured values
+
+The FigCraft half of the pipeline: how a value is read, what the tool answers,
+which traps turn a measured value into a wrong render. The pipeline itself
+(roles, mapping, implementation, verification, docs) is in `SKILL.md` and is
+source-agnostic — this file is what differs.
+
+> **Verified against:** measurements from 2026-11 (design-side read discipline and
+> binding mechanics) and the to-code passes of the same month (font metrics,
+> export→diff, verification). **Tool behaviour moves with app updates:** when a
+> rule below contradicts the current `list_commands`/schema output, re-measure and
+> update this line — do not trust the file blindly. The tool namespace is
+> discovered (`search` over the connected MCP tools), never hardcoded: the server
+> id has changed before.
+
+## Read discipline — project, never dump
+
+- Ask for a compact tree first (outline + depth), then detail per node with an
+  explicit field list. The readable field list is **strict** and differs from the
+  write keys: layout values (`gap`, `padding`, alignments, `reverseZ`, sizing) are
+  not readable fields — read the `layout` and `sizing` objects instead, and note
+  that an invalid field refuses the **whole** call.
+- Where a grouped or auto-laid-out child's x/y look inconsistent, the page-absolute
+  bounds are the truth.
+- **Text styles can hide in styled runs.** A layer's own family/size can be a plain
+  fallback while a run applies the real face (measured: a run at Mono 14 / −0.4 /
+  120 % / uppercase over a layer reading Inter 12). Read the runs before
+  recreating text, and remember that setting the font properties on the whole
+  text layer replaces the runs.
+- Children paint in order, last on top. A card whose information "is missing" is
+  usually a stacking or order problem, not a missing layer — compare the child
+  order against a card that works before changing anything.
+- Child entries can carry a null id (seen in deeply nested instances): filter them
+  before recursing, and guard every node in a recursive walk — asking a text layer
+  for children throws and would otherwise abort the whole walk.
+
+## The font-metrics trap — the biggest measured lesson
+
+- The design's text width is the **raw font advance sum**. A browser with hinting
+  enabled rounds every glyph advance to whole pixels: the same 22 px label read
+  212 on the board and 234 in the browser (**+10 %**), and a one-line CTA wrapped
+  into a second line the design never shows.
+- Diagnose from the file before guessing: sum the advance widths offline
+  (`Σ advanceWidth × pt / unitsPerEm`) and compare against the browser's measured
+  box. File ≈ board but browser ≠ file ⇒ hinting, not a wrong font file.
+- The fix is `text-rendering: geometricPrecision` on `body` — the engine then uses
+  the unhinted outline metrics, identical to the board, independent of the host's
+  font settings. Measured on the same span: 234 → 211.5 px. Put the why and the
+  numbers in a CSS comment, and prove it on hug labels (each must match its board
+  width within ~1 px).
+- Do **not** mutilate the font file: stripping the hinting tables changes nothing
+  (the autohinter rounds the metrics too) and costs real hinting on other
+  platforms.
+- `lineHeight` reads as an absolute px number per text node. `lh == fontSize` means
+  `line-height: 1` — not 1.05, not 1.25. Wrong by a few percent shifts every
+  baseline and the gaps measured below it (measured drift: 1.7 px per claim line,
+  8 px per pill).
+- Case: copy the string as it reads. Uppercase in the design *language* is not
+  uppercase in the labels; an eyebrow tier is a separate role, not a rule for all
+  caps. Hard line breaks in the design travel as breaks (`<br>` or
+  `white-space: pre-line`) — never re-derive them from width.
+
+## Board hug geometry → CSS
+
+- A hug row wider than its fixed column is the design letting a nowrap label
+  spill: model it as `white-space: nowrap` on the label — never by shrinking the
+  font or forcing a wrap the design does not have.
+- A 1 px border inside a fixed-height pill is an **inset** border
+  (`box-shadow: inset 0 0 0 1px`), or the pill lands 2 px too tall.
+- Absolutely placed decoration takes x/y/w/h relative to its section and ships as
+  a pseudo-element with negative z-index; bleed is a negative offset and the
+  section keeps `overflow: visible`.
+
+## Comparing render and source
+
+- Export the source as PNG at 0.5 scale for a readable, small reference. Layers
+  with no fill export **transparent** — flatten onto the paper colour before any
+  diff or montage, or dark text "disappears" in the comparison.
+- Two sources, one contract: assert the render's numbers (`getBoundingClientRect` +
+  `getComputedStyle`) against the extraction table — header height, section
+  offsets, card sizes, CTA widths, computed sizes. The numbers catch sub-pixel
+  drift a montage blurs; the montage catches what numbers miss (case, colour,
+  glyph presence, wrap positions).
+- Section start-Y may drift by a hundred px over a long page when the shipped copy
+  is longer than the mock copy — that is content, not layout. The contract is the
+  in-section numbers; say so instead of chasing offsets.
+- A mobile design is usually a **separate root frame** (its own width, its own
+  variable mode), not a resize of the desktop frame. Walk it the same way;
+  breakpoint typography is whatever the mobile text node reports, and the token
+  override list in the media query is exactly that set.
+
+## Bindings — the rules that hold
+
+- Number variables bind as **pixels**: a bound `0.9` at `lineHeight` means 0.9 px.
+  Line-height role variables are therefore stored per mode as px (ratio × size).
+- Bind the **component main**, not an instance child: binding a child succeeds and
+  silently becomes a per-instance override, leaving the main — and every future
+  instance — unbound.
+- A variant swap keeps the instance's old child overrides: after swapping a
+  desktop variant for a mobile one, stale size overrides still pin the old width
+  and text clips. Walk the instance and reset those override groups.
+- Groups are not flex children: an auto-layout parent ignores them for placement
+  and for height. Move the group under the last flex child and reserve its space
+  through the parent's padding.
+- Bulk creation can silently drop a variable that was reported as created, and a
+  bind by a wrong name that "succeeds" is a real mistake. After any bulk token
+  work: re-list the collection, diff against the intended name list, and verify
+  the **bound id**, not the absence of an error. On a suspicious bind-by-name,
+  bind by id — name resolution is the fragile leg.
+- Re-running a paint sweep is idempotent and cheap; after a crash, re-run and let
+  already-bound slots read as skipped.
+
+## Chrome the design does not model
+
+Any disclosure the design does not draw (a burger menu on a board that shows an
+open panel) must degrade: hiding styles apply only once scripting has marked the
+document, so without scripting the links stay reachable. Scripts driving global
+chrome load globally (`<head>` + `defer`), never per template — a nav toggle wired
+on one page is a broken menu on every other.
