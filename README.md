@@ -1,6 +1,6 @@
 # cms.gestalt
 
-*A design-driven, agent-oriented CMS foundation.*
+**A design-driven, agent-oriented CMS foundation.**
 
 cms.gestalt is an open-source, lightweight flat-file CMS developed by
 **WEBERRUSS Studio** — a design practice for progressive thinking, technology
