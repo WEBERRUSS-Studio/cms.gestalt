@@ -107,6 +107,16 @@ PROTECTED_PATHS=(
     # and the file itself refuses a non-CLI SAPI.
     "/cli/"
     "/cli/gestalt"
+    # SEC-01 (audit F3/F5) — the product's own code roots, denied by both
+    # shipped configs; probed inside too, the file-is-the-finding shape.
+    "/core/"
+    "/core/helpers.php"
+    "/bin/"
+    "/bin/secret-scan.sh"
+    "/modules/"
+    "/modules/content/"
+    "/coverage/"
+    "/dist/"
     "/composer.json"
     "/composer.lock"
     "/package.json"

@@ -613,6 +613,17 @@ class HtaccessSyntaxTest extends TestCase
         // so an ungoverned web read would serve it as text; the file also
         // refuses a non-CLI SAPI, and the URL layer does not rely on that.
         'cli/' => 'RewriteRule ^cli/ - [F,L]',
+        // The PHP internals of the product (SEC-01, audit F3/F5): the class the
+        // configs closed for tests/ and cli/ was left open for these roots —
+        // measured 2026-12-14: a stock Apache served core/helpers.php and
+        // bin/secret-scan.sh as plain text, and a built tree would serve
+        // modules/, coverage/ (test reports carry absolute paths) and dist/
+        // the same way the moment those directories exist on the served root.
+        'core/' => 'RewriteRule ^core/ - [F,L]',
+        'bin/' => 'RewriteRule ^bin/ - [F,L]',
+        'modules/' => 'RewriteRule ^modules/ - [F,L]',
+        'coverage/' => 'RewriteRule ^coverage/ - [F,L]',
+        'dist/' => 'RewriteRule ^dist/ - [F,L]',
         // bin/publish-github.sh attaches the published branch as a generated
         // worktree at ./github — a second, complete copy of the application
         // inside the served root. See the block in .htaccess.
@@ -656,7 +667,7 @@ class HtaccessSyntaxTest extends TestCase
 
         // Each of these blocks is written on one line, so one line must carry
         // both the location and the refusal.
-        foreach (['content/', 'site/', 'tests/', 'vendor/', 'node_modules/', 'github/', 'cli/', 'uploads/protected/'] as $path) {
+        foreach (['content/', 'site/', 'tests/', 'vendor/', 'node_modules/', 'github/', 'cli/', 'core/', 'bin/', 'modules/', 'coverage/', 'dist/', 'uploads/protected/'] as $path) {
             $this->assertMatchesRegularExpression(
                 '/^\s*location\s+\^~\s+\/' . preg_quote($path, '/') . '.*deny all.*$/m',
                 $nginx,
@@ -723,6 +734,18 @@ class HtaccessSyntaxTest extends TestCase
         '/tests/core/',
         '/cli/',
         '/cli/gestalt',
+        // SEC-01 — the product's own code roots, refused by both shipped configs
+        // and probed inside too (a rule that denies the directory but serves the
+        // file protects nothing — the shape this list already learned from
+        // .github/workflows and uploads/protected).
+        '/core/',
+        '/core/helpers.php',
+        '/bin/',
+        '/bin/secret-scan.sh',
+        '/modules/',
+        '/modules/content/',
+        '/coverage/',
+        '/dist/',
         '/composer.json',
         '/composer.lock',
         '/package.json',
