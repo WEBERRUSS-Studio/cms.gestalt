@@ -96,4 +96,40 @@ class Preview
 
         return hash_equals($expected, $m[2]);
     }
+
+    /**
+     * DES-07 — sign a DESIGN preview: slug + expiry, nothing else.
+     *
+     * The token reads "<slug>.<expiry>.<hmac-sha256>": the slug is plain
+     * data made authoritative by the signature over `d1|slug|expiry` —
+     * the `d1|` tag and the `|` separator put the payload out of reach of
+     * the entry token's slash shape (manifest slugs are kebab-case, the
+     * expiry is numeric), so one key file provably guards two doors.
+     * The board rule: a preview token is not an auth token and must not
+     * widen access.
+     */
+    public static function designToken(string $slug, int $ttl = self::TTL): string
+    {
+        $expires = time() + $ttl;
+        $sig = hash_hmac('sha256', 'd1|' . $slug . '|' . $expires, self::key());
+
+        return $slug . '.' . $expires . '.' . $sig;
+    }
+
+    /**
+     * Verify a design preview token; answers the slug it was signed for,
+     * null for anything else — expired, forged, or an entry token.
+     */
+    public static function validateDesignToken(?string $token): ?string
+    {
+        if (!is_string($token) || !preg_match('/^([a-z0-9]([a-z0-9-]*[a-z0-9])?)\.(\d+)\.([a-f0-9]{64})$/', $token, $m)) {
+            return null;
+        }
+        if ((int) $m[3] < time()) {
+            return null;
+        }
+        $expected = hash_hmac('sha256', 'd1|' . $m[1] . '|' . $m[3], self::key());
+
+        return hash_equals($expected, $m[4]) ? $m[1] : null;
+    }
 }
