@@ -20,12 +20,13 @@ permissions:
   contents: read
 
 concurrency:
-  # One run per ref, newest wins. Measured 2026-12-09: 9 of 24 active runs were
-  # queued for commit SHAs no PR points at any more — every amendment leaves a
-  # full 4-job run behind, and this Gitea build has **no cancel API**
-  # (`POST …/actions/runs/{id}/cancel` → 404 while the same path with `/rerun` →
-  # 400, so the route does not exist). The pile-up therefore has to be prevented
-  # declaratively instead of cleaned up by hand.
+  # One run per ref, newest wins. Measured 2026-12-09 (forge era): 9 of 24
+  # active runs were queued for commit SHAs no PR pointed at any more — every
+  # amendment left a full job set behind, and the forge's Actions build had
+  # **no cancel API** (`POST …/actions/runs/{id}/cancel` → 404 while the same
+  # path with `/rerun` → 400, so the route did not exist). The pile-up had to
+  # be prevented declaratively there; on GitHub-hosted runners the same block
+  # simply discards superseded pushes.
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
@@ -111,9 +112,9 @@ jobs:
             --coverage-html=coverage/html
 
       - name: Upload coverage artifact
-        # v4.4.0 — pinned by commit. v4 (not v3 as on the forge): the forge had to
-        # stay on v3 because its act_runner could not do the chunked upload API;
-        # GitHub-hosted runners can.
+        # v4.4.0 — pinned by commit. v4 because GitHub-hosted runners support
+        # the chunked upload API; the archived forge's runners could not, which
+        # is why its copy of this workflow stayed on v3.
         uses: actions/upload-artifact@50769540e7f4bd5e21e526ee35c689e35e0d6874
         with:
           name: phpunit-coverage
@@ -231,9 +232,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        # v4.2.2 — the same pin as every other job. Decision 0046 keeps the
-        # vendoring rule for the forge's runners; GitHub-hosted runners fetch
-        # the official actions cheaply, and that is where they stay.
+        # v4.2.2 — the same pin as every other job. Decision 0046's vendoring
+        # rule applied to the archived forge's runners; GitHub-hosted runners
+        # fetch the official actions cheaply, and that is where they stay.
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           # The scan's history scope walks the revisions the push carries; a

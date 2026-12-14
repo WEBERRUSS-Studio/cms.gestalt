@@ -110,7 +110,7 @@ php -d pcov.enabled=1 vendor/bin/phpunit \
     --coverage-html=coverage/html
 ```
 
-- CI (Gitea Actions, `.gitea/workflows/ci.yml`) runs a dedicated
+- CI (GitHub Actions, `.github/workflows/ci.yml`) runs a dedicated
   `phpunit-coverage` job with pcov enabled and uploads the report as the
   `phpunit-coverage` artifact (Clover XML + HTML).
 - **Scope (ARCH-10):** the `<source>` element includes `core/`, `modules/` and
@@ -175,14 +175,12 @@ npm run test:php  # = php vendor/bin/phpunit
 - Config: `jest.config.js` (jsdom environment, `tests/**/*.test.js`, aliases
   `@api`, `@store`, `@router`, `@i18n`, `@theme` → `panel/js/*.js`).
 - Setup file: `tests/setup.js` (jsdom globals, fetch stub).
-- CI: the `jest` job in `.gitea/workflows/ci.yml` runs `npm ci && npx jest --ci`
-  on the same CI image (it ships Node.js for `actions/checkout`); npm's registry
-  is reachable from the job networks, so nothing needs to be baked.
-- **Coverage caveat:** `jest.config.js` declares a 70 % global threshold, the
-  measured baseline is **23.9 %** (api 42 %, i18n 77 %, router 93 %, store 10 %,
-  theme 0 %). A `--coverage` run therefore fails on thresholds while the tests
-  pass — that is the open v1.2 target, not a broken suite. CI runs Jest
-  **without** `--coverage` so the gate reports test failures, not coverage.
+- CI: the `jest` job in `.github/workflows/ci.yml` runs `npm ci && npx jest
+  --ci --coverage` on a GitHub-hosted runner (Node 22, installed per job).
+- **Coverage:** `jest.config.js` enforces a 70 % global threshold — green on
+  the measured baseline since v1.2 TASK-07 closed 2026-12-11 (87.33 %
+  statements / 72.90 % branches). The floor may be raised to a measured
+  value, never lowered below one.
 
 ## End-to-end tests (Playwright)
 

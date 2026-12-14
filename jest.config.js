@@ -31,7 +31,7 @@ module.exports = {
 		"panel/js/i18n.js",
 		"panel/js/theme.js",
 	],
-	// Enforced in CI (`npx jest --ci --coverage`, .gitea/workflows/ci.yml) since
+	// Enforced in CI (`npx jest --ci --coverage`, .github/workflows/ci.yml) since
 	// v1.2 TASK-07 closed 2026-12-11. Measured that day: 87.33 % statements /
 	// 72.90 % branches / 92.63 % functions / 87.85 % lines. The floor sits
 	// under the branch number with room; it may be raised to a measured
