@@ -423,6 +423,15 @@ export function register(router, ctx) {
 					formSchema,
 				);
 
+				// EDT-01 (Decision 0074): the editor claims what it opens.
+				// Presence only — the save path does not know this call exists.
+				window.EditPresence?.open(
+					"entry",
+					entryId,
+					{ collection: name },
+					`#/collections/${encodeURIComponent(name)}/entries/${encodeURIComponent(entryId)}`,
+				);
+
 				// Slug auto-generation from title field.
 				// For an EXISTING entry the slug is already established and drives the
 				// filename (and the entry's URL/ID). Auto-regenerating it from the title

@@ -105,6 +105,13 @@ const FIXTURE_FILE = "e2e-faechchen.svg";
 const LOCALES = ["en", "de"];
 
 /**
+ * Edit-claim TTL of the instance (EDT-01) — seed.php writes this exact value
+ * into site/config.php as `editClaim.ttl`; a spec polling for TTL expiry reads
+ * it here, so seed and assertion cannot drift (the LOCALES precedent).
+ */
+const E2E_CLAIM_TTL = 15;
+
+/**
  * Identity marker of the instance: the readiness check does not settle for "port
  * answers" only, it verifies that OUR freshly built instance answers — a
  * foreign server on the same port would otherwise test the wrong content.
@@ -122,6 +129,7 @@ module.exports = {
 	pidFile,
 	FIXTURE_FILE,
 	LOCALES,
+	E2E_CLAIM_TTL,
 	PORT,
 	HOST,
 	BASE_URL,

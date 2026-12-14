@@ -188,7 +188,7 @@ panel/js/components/settings.js::renderLanguagesSettingsTab 99
 panel/js/components/imageLightbox.js::renderLightboxContent 57
 panel/js/components/panelChrome.js::renderLocaleDropdown 61
 # 2026-12-11 +6 lines: v1.3 TASK-06 — FieldConditions.enhance wiring in the page editor.
-panel/js/pageEditor.js::renderPageEditor 256
+panel/js/pageEditor.js::renderPageEditor 268
 panel/js/pageEditor.js::renderPageLocaleTabs 44
 panel/js/components/translationOverviews.js::renderPageTranslationOverview 99
 panel/js/components/panelChrome.js::renderSearchResults 32
@@ -253,7 +253,7 @@ panel/js/blockEditor.js::initBlockEditor 449
 # 2026-12-12 — GODFILE-22 stage 1 (issue #154): the page editor subsystem's
 # init functions carry the moved regions; listed at their measured counts,
 # the initBlockEditor 449 precedent.
-panel/js/pageEditor.js::initPageEditor 509
+panel/js/pageEditor.js::initPageEditor 521
 panel/js/pageLocale.js::initPageLocale 128
 # 2026-12-12 — GODFILE-22 stage 2 (issue #158): the keyboard shortcuts init
 # carries the moved region; listed at its measured count, the initPageEditor
@@ -302,7 +302,7 @@ panel/js/router.js::handleRoute 50
 panel/js/routes/admin.js::register 238
 # 2026-12-11 +10 lines: v1.3 TASK-06 — FieldConditions.enhance at the entry
 # form's two render sites.
-panel/js/routes/collections.js::register 553
+panel/js/routes/collections.js::register 562
 panel/js/routes/collections.js::renderEntriesTable 42
 panel/js/routes/collections.js::renderTranslationsBadges 37
 panel/js/routes/dashboard.js::register 32

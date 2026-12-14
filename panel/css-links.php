@@ -41,4 +41,5 @@ return [
     'translation-badges.css',
     'translation.css',
     'translation-fields.css',
+    'presence.css',
 ];

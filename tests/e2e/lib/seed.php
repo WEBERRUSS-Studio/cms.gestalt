@@ -130,6 +130,12 @@ $config['locale']['default_locale'] = $locales[0];
 // self-update, no marketplace lookups.
 $config['update_notifications'] = false;
 $config['update']['enabled'] = false;
+
+// Edit claims (EDT-01, Decision 0074): the TTL is shortened so the
+// "a closed tab's claim expires within the TTL" spec can actually finish
+// inside one TTL (the shipped default is 90 s). Single source with
+// tests/e2e/lib/config.js — E2E_CLAIM_TTL.
+$config['editClaim']['ttl'] = 15;
 $config['users'] = array_values(array_map('e2eUser', $users));
 
 $rendered = "<?php\n\n/**\n * gestalt site configuration — E2E TEST INSTANCE\n *\n"
