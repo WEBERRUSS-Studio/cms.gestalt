@@ -1115,4 +1115,62 @@ class HtaccessSyntaxTest extends TestCase
             );
         }
     }
+
+    // ==================================================================
+    // SEC-10 (Decision 0070): the static uploads/ tree answers CSP
+    // default-src 'none' + nosniff in BOTH shipped configs.
+    // ==================================================================
+
+    public function testTheApacheUploadsFileCarriesCspNoneAndNosniff(): void
+    {
+        $file = dirname(__DIR__, 2) . '/uploads/.htaccess';
+        $source = (string) file_get_contents($file);
+
+        // 'always' matters: without it mod_headers skips error statuses.
+        $this->assertStringContainsString(
+            'Header always set Content-Security-Policy "default-src \'none\'"',
+            $source,
+            'a direct-opened /uploads file must answer a CSP that lets it fetch nothing'
+        );
+        $this->assertStringContainsString(
+            'Header always set X-Content-Type-Options "nosniff"',
+            $source,
+            'the static tree gets the same nosniff posture the API Responses carry'
+        );
+        $this->assertMatchesRegularExpression(
+            '/<IfModule mod_headers\.c>.*Header always set Content-Security-Policy/s',
+            $source,
+            'the Header lines live inside <IfModule mod_headers.c> — a host without the module must not 500'
+        );
+    }
+
+    public function testTheNginxUploadsBlocksCarryCspNoneAndNosniff(): void
+    {
+        $nginx = (string) file_get_contents(dirname(__DIR__, 2) . '/nginx.conf');
+
+        // Three serving blocks in the uploads tree (Decision 0070 D2/D3); the
+        // deny blocks answer no files and need none.
+        $blocks = [
+            'location ^~ /uploads/.image-variants/',
+            'location ^~ /uploads/.thumbs/',
+            'location ^~ /uploads/',
+        ];
+        foreach ($blocks as $head) {
+            // One nesting level allowed (the general block nests the script
+            // deny). '#' delimiter throughout: preg_quote was told to spare
+            // '/', and the quoted heads carry it.
+            $pattern = '#' . preg_quote($head, '#') . ' \{(?:[^{}]|\{[^}]*\})*\}#s';
+            $this->assertSame(1, preg_match($pattern, $nginx, $m), 'the ' . $head . ' block must exist');
+            $this->assertStringContainsString(
+                'add_header Content-Security-Policy "default-src \'none\'" always;',
+                $m[0],
+                $head . ' must pin the CSP posture (always: error statuses carry it too)'
+            );
+            $this->assertStringContainsString(
+                'add_header X-Content-Type-Options "nosniff" always;',
+                $m[0],
+                $head . ' must pin the nosniff posture'
+            );
+        }
+    }
 }
