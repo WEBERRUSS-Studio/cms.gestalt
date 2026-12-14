@@ -44,7 +44,10 @@ test.describe("Collections", () => {
 		const settings = page.locator(
 			"#content-area [data-action='showCollectionSettings']",
 		);
-		expect(await settings.count()).toBeGreaterThanOrEqual(5);
+		// The shipped tree carries four content collections (events, news,
+		// portfolio, team); the products collection left with the shop example
+		// removal (issue #378). The overview must show every one of them.
+		expect(await settings.count()).toBeGreaterThanOrEqual(4);
 		await expect(page.locator("#content-area")).toContainText(NEWS);
 		await expect(page.locator("#content-area")).toContainText(/entries/i);
 	});
