@@ -122,6 +122,18 @@ class UpdateApplyCommand extends Command
             return 1;
         }
 
+        // The applier applies staged bytes; fetching them is this door's job
+        // (measured on the REL-03 rehearsal: a fresh install answered
+        // "Download it first" — and no other door hands the operator one).
+        // downloadUpdate re-checks the channel, fetches over the signed URL,
+        // and runs ArtifactVerifier before a byte is trusted.
+        $download = $updater->downloadUpdate($version);
+        if (!($download['success'] ?? false)) {
+            $console->error('Download failed: ' . ($download['message'] ?? 'unknown'));
+            return 1;
+        }
+        $console->info($download['message'] ?? ('Downloaded ' . $version . '.'));
+
         $result = $updater->applyUpdate($version);
         if (!($result['success'] ?? false)) {
             $console->error('Update failed: ' . ($result['message'] ?? 'unknown'));

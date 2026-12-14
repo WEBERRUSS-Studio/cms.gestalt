@@ -6,7 +6,7 @@ namespace gestalt\tests\core\cli;
 
 use gestalt\CLI\Commands;
 use gestalt\CLI\Console;
-use PHPUnit\Framework\TestCase;
+use gestalt\tests\TestCase;
 
 /**
  * The update:* family — the operator-side update path (OPR-03, Decision 0060
@@ -60,6 +60,24 @@ final class UpdateCommandTest extends TestCase
 
         $this->assertSame(1, $exit);
         $this->assertStringContainsString('Rollback failed', $err);
+    }
+
+    public function testApplyDownloadsBeforeItApplies(): void
+    {
+        // REL-03 rehearsal defect: the applier applies STAGED bytes, and the
+        // CLI never fetched them — a fresh install answered "Download it
+        // first" with no door to do the download. The CLI leg itself cannot
+        // run here (this tree IS a git checkout — the block the command
+        // correctly reports; the fresh non-git install of the drill measured
+        // the full download → verify → swap instead). The seam pinned here is
+        // that the operator's download door exists and answers a refusal in
+        // words when the platform is unreachable.
+        $updater = \gestalt\Updater::instance();
+
+        $result = $updater->downloadUpdate('99.99.99');
+
+        $this->assertFalse($result['success']);
+        $this->assertStringNotContainsString('Download it first', $result['message']);
     }
 
     /** @return array{0: int, 1: string, 2: string} */

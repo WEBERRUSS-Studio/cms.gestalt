@@ -220,6 +220,29 @@ if (!function_exists('site_managed_file')) {
     }
 }
 
+if (!function_exists('site_update_trust_file')) {
+    /**
+     * The one address of the operator trust anchor (Decision 0064).
+     *
+     * Same isolation pattern as site_managed_file(): SITE_UPDATE_TRUST_FILE
+     * lets the test suite point it at a scratch path, so the suite never reads
+     * or writes the real installation's anchor. ArtifactVerifier is the only
+     * reader in core/; the `update-trust:*` CLI commands are the only writers.
+     * The file returns a key_id => base64 ed25519 public key map; it is backed
+     * up by bin/backup.sh (OPR-02, 0064 §6).
+     */
+    function site_update_trust_file(): string
+    {
+        if (defined('SITE_UPDATE_TRUST_FILE')) {
+            return SITE_UPDATE_TRUST_FILE;
+        }
+        if (defined('SITE_DIR')) {
+            return SITE_DIR . '/update-trust.php';
+        }
+        return __DIR__ . '/../site/update-trust.php';
+    }
+}
+
 if (!function_exists('withSiteConfigLock')) {
     /**
      * Run a read-modify-write of site/config.php under an exclusive lock.

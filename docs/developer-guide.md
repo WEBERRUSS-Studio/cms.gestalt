@@ -563,7 +563,10 @@ hiding them:
   is not the path — `update:apply` reports the checkout and points at git
   (below). The signed channel is for non-git installs with a reachable, trusted
   release channel; its trust anchor is the union the operator owns (Decision
-  0064): the code pin plus `site/update-trust.php`.
+  0064): the code pin plus `site/update-trust.php`. The operator's door to the
+  anchor is the CLI — `cli/gestalt update-trust:list | add | remove`; the
+  panel has no write path to the file, and the union fails closed on a
+  key_id collision with different material.
 
 **Migrations are the load-bearing detail.** A core migration is a file in
 `core/migrations/<from>_to_<to>-<slug>.php`; the applier runs every pending

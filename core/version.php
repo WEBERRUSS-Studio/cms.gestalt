@@ -70,5 +70,10 @@ if (!defined('CMS_UPDATE_TRUSTED_KEYS')) {
     //
     // During a key rotation list the outgoing and the incoming key: an
     // installation cannot learn a new key from the very host it is verifying.
-    define('CMS_UPDATE_TRUSTED_KEYS', []);
+    // The operator may ADD keys without forking — `cli/gestalt update-trust:add`
+    // writes site/update-trust.php (Decision 0064); the union of both sources is
+    // what an update verifies against, failing closed on a key_id collision.
+    define('CMS_UPDATE_TRUSTED_KEYS', [
+        'ws-2026-12' => '/8L5LO4wVC2QFjcKAT97kwNenmsmkl3uhMY6BfNikng=',
+    ]);
 }

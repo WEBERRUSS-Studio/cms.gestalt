@@ -13,6 +13,9 @@ use gestalt\CLI\UpdateApplyCommand;
 use gestalt\CLI\UpdateCheckCommand;
 use gestalt\CLI\UpdateRollbackCommand;
 use gestalt\CLI\UpdateStatusCommand;
+use gestalt\CLI\UpdateTrustAddCommand;
+use gestalt\CLI\UpdateTrustListCommand;
+use gestalt\CLI\UpdateTrustRemoveCommand;
 use gestalt\CLI\CollectionDeleteCommand;
 use gestalt\CLI\Commands;
 use gestalt\CLI\ContentMigrateCommand;
@@ -73,6 +76,9 @@ if (!defined('SITE_CONFIG_FILE')) {
 if (!defined('SITE_MANAGED_FILE')) {
     define('SITE_MANAGED_FILE', SITE_DIR . '/managed.php');
 }
+if (!defined('SITE_UPDATE_TRUST_FILE')) {
+    define('SITE_UPDATE_TRUST_FILE', SITE_DIR . '/update-trust.php');
+}
 if (!defined('UPLOADS_DIR')) {
     define('UPLOADS_DIR', BASE_PATH . '/uploads');
 }
@@ -104,6 +110,7 @@ require_once __DIR__ . '/commands/blueprint-show-command.php';
 require_once __DIR__ . '/commands/blueprint-validate-command.php';
 require_once __DIR__ . '/commands/clear-cache-command.php';
 require_once __DIR__ . '/commands/update-command.php';
+require_once __DIR__ . '/commands/update-trust-command.php';
 require_once __DIR__ . '/commands/collection-delete-command.php';
 require_once __DIR__ . '/commands/collection-config-command.php';
 require_once __DIR__ . '/commands/content-migrate-command.php';
@@ -144,6 +151,9 @@ $commands->register(new UpdateStatusCommand());
 $commands->register(new UpdateCheckCommand());
 $commands->register(new UpdateApplyCommand());
 $commands->register(new UpdateRollbackCommand());
+$commands->register(new UpdateTrustListCommand());
+$commands->register(new UpdateTrustAddCommand());
+$commands->register(new UpdateTrustRemoveCommand());
 $commands->register(new CollectionDeleteCommand());
 $commands->register(new ContentMigrateCommand());
 $commands->register(new CreateAdminCommand());

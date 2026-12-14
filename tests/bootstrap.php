@@ -130,6 +130,14 @@ if (!defined('SITE_MANAGED_FILE')) {
         @unlink(SITE_MANAGED_FILE);
     }
 }
+if (!defined('SITE_UPDATE_TRUST_FILE')) {
+    // Decision 0064: the operator trust anchor gets the same scratch isolation
+    // as the managed flag — the suite never reads or writes the real anchor.
+    define('SITE_UPDATE_TRUST_FILE', TESTS_DIR . '/tmp/site/update-trust.php');
+    if (is_file(SITE_UPDATE_TRUST_FILE)) {
+        @unlink(SITE_UPDATE_TRUST_FILE);
+    }
+}
 if (!defined('PANEL_DIR')) {
     define('PANEL_DIR', BASE_PATH . '/panel');
 }
