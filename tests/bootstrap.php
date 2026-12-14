@@ -197,14 +197,17 @@ if (!defined('SITE_COMPONENTS_DIR')) {
     // keeps its own value, so "an installation that trusts nothing" stays
     // testable. Inline, not a Support class: the composer autoload map on
     // this host resolves Support classes to another checkout's copy.
+    // A checkout without a real site/config.php (CI, any fresh clone) gets
+    // the scratch file itself — a test installation made from the example
+    // always HAS a config, and render doors that read the trust list per
+    // process need one to read. Everything else stays a core default.
+    $example = is_file(SITE_DIR . '/config.example.php') ? (array) require SITE_DIR . '/config.example.php' : [];
+    $verified = $example['extensions']['verified'] ?? [];
     $scratchConfig = is_file($scratch) ? (array) require $scratch : null;
-    if ($scratchConfig !== null && ($scratchConfig['extensions']['verified'] ?? null) === null) {
-        $example = is_file(SITE_DIR . '/config.example.php') ? (array) require SITE_DIR . '/config.example.php' : [];
-        $verified = $example['extensions']['verified'] ?? [];
-        if ($verified !== []) {
-            $scratchConfig['extensions']['verified'] = $verified;
-            @file_put_contents($scratch, "<?php\n\nreturn " . var_export($scratchConfig, true) . ";\n");
-        }
+    if ($verified !== [] && ($scratchConfig === null || ($scratchConfig['extensions']['verified'] ?? null) === null)) {
+        $scratchConfig = $scratchConfig ?? [];
+        $scratchConfig['extensions']['verified'] = $verified;
+        @file_put_contents($scratch, "<?php\n\nreturn " . var_export($scratchConfig, true) . ";\n");
     }
 
     define('SITE_CONFIG_FILE', $scratch);
