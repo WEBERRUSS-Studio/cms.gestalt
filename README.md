@@ -1,6 +1,41 @@
 # cms.gestalt
 
-**Decoupled core. Agentic extension.**
+*A design-driven, agent-oriented CMS foundation.*
+
+cms.gestalt is an open-source, lightweight flat-file CMS developed by
+**WEBERRUSS Studio** — a design practice for progressive thinking, technology
+and open culture.
+
+Instead of adapting your design to the limitations of existing tools, develop
+the tools your design demands.
+
+Built around a decoupled core, modules and extensions, cms.gestalt provides a
+foundation for developing bespoke digital experiences — without the overhead
+of a comprehensive plugin ecosystem. Explicit architectural boundaries,
+automated tests and dedicated agent instructions keep project-specific
+extensions structured and maintainable.
+
+A key focus is the workflow from design to code. By connecting design
+environments such as Penpot, Figma and FigCraft with agentic development
+workflows, cms.gestalt explores a more direct path from design intent to
+implementation — including iterative refinement through design feedback and
+comments.
+
+Designed for developers and designers comfortable working with coding agents
+and harnesses such as OpenCode and pi.dev, the project also explores local
+open-weight models as part of a more flexible and independent development
+setup.
+
+The project is under active development and is being tested through the
+implementation of the WEBERRUSS Studio website.
+
+Rather than treating technology as a fixed toolset, cms.gestalt approaches it
+as a material for design: something to understand, develop and shape around
+the needs of each project.
+
+**Open source · MIT License · Work in progress**
+
+---
 
 cms.gestalt is a content management system without a database. Content is plain
 Markdown and YAML, the engine is plain PHP, and the path from URL to rendered
@@ -49,9 +84,9 @@ architecture takes it as an extension hook rather than as a core dependency.
 
 ## Architecture: three pillars
 
-The structure enforces the open-closed principle: the system is open for
-expansion through new modules and extensions, and closed to modification inside
-the foundation.
+**Decoupled core. Agentic extension.** The structure enforces the open-closed
+principle: the system is open for expansion through new modules and extensions,
+and closed to modification inside the foundation.
 
 | Pillar | Directory | Role |
 | --- | --- | --- |
