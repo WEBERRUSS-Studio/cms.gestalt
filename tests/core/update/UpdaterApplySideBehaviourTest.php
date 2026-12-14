@@ -200,6 +200,48 @@ final class UpdaterApplySideBehaviourTest extends TestCase
         $this->assertFileDoesNotExist($this->fixture . '/core/fine.php', 'a refused package swaps nothing');
     }
 
+    /**
+     * QUALITY-66 — the audit hook that has been waiting since it was declared.
+     * The event bootstrap subscribes UPDATE_FAILED to log failed updates, and
+     * the tree never dispatched it (measured: the one declared name that no
+     * verb fires). A failed apply attempt must fire it once, version and
+     * answer in hand.
+     */
+    public function testAFailedApplyAttemptFiresUpdateFailed(): void
+    {
+        $this->buildFixture();
+        $this->buildZip('99.0.0', [
+            'core/fine.php' => "<?php // fine\n",
+            '../evil.php' => "<?php // evil\n",
+        ]);
+
+        $report = $this->runScenario(
+            "\$result = \$updater->applyUpdate('99.0.0');",
+            "\\gestalt\\Events::on(\\gestalt\\HookNames::UPDATE_FAILED, static function (\$e) use (&\$events): void { \$events[] = \$e; });"
+        );
+
+        $this->assertCount(1, $report['events'], 'the refused attempt fires the audit hook exactly once');
+        $this->assertSame(
+            ['version' => '99.0.0', 'message' => 'Invalid update package (path traversal detected).'],
+            $report['events'][0]
+        );
+    }
+
+    public function testAnInputRefusalBeforeAnyAttemptFiresNothing(): void
+    {
+        // The line the dispatch takes: a refused input (invalid version) is an
+        // answer, not a failed update — the attempt never opened.
+        $this->buildFixture();
+        $report = $this->runScenario(
+            "\$result = \$updater->applyUpdate('../evil');",
+            "\\gestalt\\Events::on(\\gestalt\\HookNames::UPDATE_FAILED, static function (\$e) use (&\$events): void { \$events[] = \$e; });",
+            requireZip: false
+        );
+
+        $this->assertFalse($report['result']['success']);
+        $this->assertSame([], $report['events'], 'the gate stays silent on input refusals');
+    }
+
     public function testApplyUpdateRefusesAnAbsolutePath(): void
     {
         $this->buildFixture();
@@ -455,6 +497,7 @@ final class UpdaterApplySideBehaviourTest extends TestCase
             if (!defined('DEBUG')) { define('DEBUG', false); }
 
             \$updater = \\gestalt\\Updater::instance();
+            \$events = [];
             {$pre}
             {$body}
 
@@ -464,6 +507,7 @@ final class UpdaterApplySideBehaviourTest extends TestCase
             \$backups = glob(BASE_PATH . '/.backups/backup_*') ?: [];
             echo json_encode([
                 'result' => \$result,
+                'events' => \$events,
                 'log' => \$updater->getUpdateLog(),
                 'backups' => \$backups,
                 'backupHasPreMarker' => \$backups !== []
