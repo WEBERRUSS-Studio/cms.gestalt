@@ -9,6 +9,7 @@ The full technical history lives in Git history and the version history in the c
 The first public release is planned as `0.1.0`; it is not published yet, so this section stays `[Unreleased]` until the publish act.
 
 ### Added
+- **Select and multiselect fields name their admin door — a read-only hint under the field, and a validation error that points at the collection's blueprint instead of a raw "invalid value", in the editor's locale (en + de)** (issue #397).
 - **Asset variants — size presets in site config, generated lazily into `uploads/.image-variants/` and named by the source's content hash; an image field gains an optional focus point, clicked into the panel preview** (EDT-03, Decision 0077; `image_variant()`, `ImageVariants`, `doctor` names the GD skip).
 - **The public API surface gains a machine-readable contract — `docs/api/openapi.json`, generated from the endpoint files and pinned against drift, describing exactly Decision 0073's 18 named read endpoints and nothing else** (API-02; `tests/fixtures/api/build-openapi.php`).
 - **Scheduled publishing — a declared `publish_at` datetime and `scheduled` status, refused at the validate door when undeclared, with `cli/gestalt publish:scheduled` as the cron leg: due flips republish through the normal save path** (EDT-02, Decision 0075; `datetime` field type, panel badge + next-fire value).

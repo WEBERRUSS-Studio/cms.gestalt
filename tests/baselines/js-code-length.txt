@@ -127,7 +127,7 @@ panel/js/components/fileArea.js::deleteFolder 32
 # to components/eventDelegation.js; the row re-paths into the module (count
 # identical, body verbatim).
 panel/js/components/eventDelegation.js::dispatchAction 64
-panel/js/blueprintForm.js::generateFieldHtml 244
+panel/js/blueprintForm.js::generateFieldHtml 249
 panel/js/blueprintForm.js::generateFieldsHtml 33
 panel/js/blueprintForm.js::generateFieldsHtmlSplit 47
 # 2026-12-12 — GODFILE-22 stage 3 (issue #160): the three over-limit functions

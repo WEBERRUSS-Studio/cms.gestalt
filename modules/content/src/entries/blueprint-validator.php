@@ -525,7 +525,7 @@ class BlueprintValidator
     protected function validateSelect(string $label, mixed $value, array $field, array &$errors): void
     {
         if (!empty($field['options']) && !array_key_exists($value, $field['options'])) {
-            $errors[] = "{$label} has an invalid value.";
+            $errors[] = self::optionDoorMessage($label);
         }
     }
 
@@ -545,9 +545,29 @@ class BlueprintValidator
 
         foreach ($value as $item) {
             if (!array_key_exists($item, $field['options'])) {
-                $errors[] = "{$label} contains an invalid value: {$item}.";
+                $errors[] = self::optionDoorMessage($label, $item);
                 break;
             }
         }
+    }
+
+    /**
+     * The select/multiselect rejection names the door: the option set lives in
+     * the collection's blueprint, an admin act — not a raw "invalid value"
+     * (EDT-08, Decision 0083). Two languages, picked by the editor's locale;
+     * these are the only server-side validation messages that carry a table —
+     * the house shape keeps every other one English-by-default.
+     */
+    private static function optionDoorMessage(string $label, ?string $item = null): string
+    {
+        $de = Locale::current() === 'de';
+        if ($item !== null) {
+            return $de
+                ? "{$label} enthält {$item}, das nicht zu den erlaubten Optionen gehört — der Options-Satz lebt in der Collection-Blueprint; bitte den Site-Admin, ihn zu ergänzen."
+                : "{$label} contains {$item}, which is not one of the allowed options — the option set lives in the collection's blueprint; ask the site admin to add it.";
+        }
+        return $de
+            ? "{$label} ist keine der erlaubten Optionen — der Options-Satz lebt in der Collection-Blueprint; bitte den Site-Admin, ihn zu ergänzen."
+            : "{$label} is not one of the allowed options — the option set lives in the collection's blueprint; ask the site admin to add it.";
     }
 }
