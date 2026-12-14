@@ -172,7 +172,7 @@ final class ParserRoundTripPropertyTest extends TestCase
         $configs = [
             ['name' => 'journal', 'softDeletes' => true, 'revisions' => false],
             [
-                'name' => 'shop',
+                'name' => 'workshop',
                 'blueprint' => ['fields' => [
                     'title' => ['type' => 'text', 'label' => 'Title', 'required' => true],
                     'status' => ['type' => 'select', 'options' => [

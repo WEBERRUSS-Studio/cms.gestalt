@@ -108,7 +108,7 @@ and a token change propagates through the whole visual language.
 shipped. The Core (`core/`) carries the mechanics — parsing, routing, discovery,
 the event and hook registry with its `{domain}.{action}` naming — plus the runtime
 of both package layers, and names no package. `modules/` holds the feature domains
-(`content`, `shop`); `extensions/` holds the hook behaviour and the shipped
+(`content`); `extensions/` holds the hook behaviour and the shipped
 design packages (`default-design`, `demo-design`, `hello-world`, `img-alt`,
 `mcp`, `password`, `protected-media`, `webhooks`) —
 installed by ZIP upload or at the command line (`cli/gestalt ext:install`,

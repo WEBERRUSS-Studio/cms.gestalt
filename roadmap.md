@@ -16,8 +16,8 @@ The "traditional API/Core split → three pillars" migration described by earlie
 versions of this page is **complete in its structural part**:
 
 - **Modules** — `modules/content` (entries, pages, blueprints, collections,
-  revisions, search — moved out of `core/entries`, `core/collections`, …) and
-  `modules/shop` (products). Discovery is manifest-driven
+  revisions, search — moved out of `core/entries`, `core/collections`, …).
+  Discovery is manifest-driven
   (`modules/<slug>/module.json`) through `core/modules/module-registry.php`;
   no registration code. Program rows: PILLAR-04 (content domain out of Core),
   PILLAR-07 waves 1–3 (16 endpoints moved behind module services), PILLAR-08

@@ -34,7 +34,10 @@ class CollectionDiscovery
     {
         if (self::$moduleCollections === null) {
             try {
-                self::$moduleCollections = (new ModuleRegistry())->collections();
+                // The shared registry (PILLAR-08): production code has one
+                // module tree and one answer; tests install a registry over a
+                // fixture module tree through ModuleRegistry::setInstance().
+                self::$moduleCollections = ModuleRegistry::instance()->collections();
             } catch (\Throwable $e) {
                 self::$moduleCollections = [];
             }

@@ -17,7 +17,7 @@ All three exist and are shipped.
 | Layer | Directory | Owns | Never |
 | --- | --- | --- | --- |
 | **Core** | `core/` | Mechanics: request, routing, template rendering, cache, events, security, file IO, and the *runtime* of both package layers (`core/modules/`, `core/extensions/`) | a content model, a package name, a package's storage layout |
-| **Module** | `modules/<slug>/` | A domain: its data model, its collections, its services. Installed: `content` (entries, pages, blueprints, collections, revisions, search), `shop` (products) | – |
+| **Module** | `modules/<slug>/` | A domain: its data model, its collections, its services. Installed: `content` (entries, pages, blueprints, collections, revisions, search) — any module directory of your own follows the same contract | – |
 | **Extension** | `extensions/<slug>/` | Behavior through hooks and lifecycle: `hello-world`, `img-alt`, `password`, `webhooks` | a data domain; a marketplace (decided against, and its machinery is deleted) |
 
 The boundary is not prose: `tests/core/CoreBoundaryTest.php` fails when Core
@@ -35,19 +35,20 @@ wrong class.
 
 ### How a module is discovered
 
-`modules/<slug>/module.json` is the whole contract — no registration code. The
-shipped `shop` manifest, verbatim:
+`modules/<slug>/module.json` is the whole contract — no registration code. A
+module manifest, shaped like this (a hypothetical `events` domain — the tree
+ships the `content` module, nothing else):
 
 ```json
 {
-  "name": "Shop",
-  "slug": "shop",
+  "name": "Events",
+  "slug": "events",
   "version": "1.0.0",
   "license": "MIT",
-  "description": "First-party module: the Editions & Services domain. ...",
-  "author": "WEBERRUSS Studio",
+  "description": "First-party module: the Events domain. Its collection, blueprint and entries live co-located inside this directory; Core discovers it by manifest and never by name.",
+  "author": "Your Studio",
   "gestalt_min_version": "0.1.0",
-  "collections": { "products": "content" }
+  "collections": { "events": "content" }
 }
 ```
 

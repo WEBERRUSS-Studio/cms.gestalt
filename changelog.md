@@ -78,6 +78,13 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - Security layer: CSRF, rate limiting, CSP headers, path validation, and input sanitization.
 
 - **The dependency-audit gate exists** (QUALITY-09).
+
+### Removed
+- **The bundled `shop` example module leaves the tree — `modules/` ships the
+  `content` domain only** (issue #378). Discovery, the co-location rule and
+  the manifest contract are unchanged; the wiring proof moved to a fixture
+  module tree, and the developer guide carries a hypothetical manifest.
+
 ### Changed
 - **A theme is now called a design extension — the shipped reference is renamed `demo-theme` → `demo-design`** (Decision 0066 — category `design`, slug renamed pre-release, no migration).
 - **One API response path — the wave series closes: every folder converted, the baseline ends at the four named exceptions** (QUALITY-41, wave PRs #35–#47 + the import residual #48, issue #33).

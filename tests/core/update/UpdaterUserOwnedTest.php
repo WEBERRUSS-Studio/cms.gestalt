@@ -49,7 +49,7 @@ class UpdaterUserOwnedTest extends TestCase
             // PILLAR-06 subtask 3, Decision 0025 in one sentence: an update never
             // writes an installation's state — into extensions OR into modules.
             // A module may keep merged runtime config exactly like the gate does.
-            'module runtime config' => ['modules/shop/runtime/config.json'],
+            'module runtime config' => ['modules/content/runtime/config.json'],
             // the same path written by a Windows-side packer: the predicate
             // normalizes separators before it compares
             'backslash separators' => ['site\\config.php'],
@@ -78,8 +78,8 @@ class UpdaterUserOwnedTest extends TestCase
             // first-party modules ship inside the release (Decision 0025, 0031 § 4),
             // so their tracked files update like any release file — only a module's
             // own runtime/ is the installation's
-            'bundled module manifest' => ['modules/shop/module.json'],
-            'bundled module blueprint' => ['modules/shop/content/_config.yml'],
+            'bundled module manifest' => ['modules/content/module.json'],
+            'bundled module source' => ['modules/content/src/entries/collection.php'],
             'uploads guard file' => ['uploads/.htaccess'],
         ];
     }

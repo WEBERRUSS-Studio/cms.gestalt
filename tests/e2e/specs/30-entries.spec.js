@@ -354,7 +354,7 @@ test.describe("Entries", () => {
 		// softDeletesEnabled() returned false whatever the blueprint declared, and
 		// Collection::trashed() returned an empty list, so the Trash screen stayed
 		// empty even for entries that were in it. Collections declaring
-		// `softDeletes: true` are recoverable again; products/team (false) still
+		// `softDeletes: true` are recoverable again; team (false) still
 		// delete outright.
 		const title = panel.unique("E2E Korb");
 		await createEntry(page, NEWS, title);
