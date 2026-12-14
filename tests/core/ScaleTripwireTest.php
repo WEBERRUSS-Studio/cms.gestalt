@@ -80,6 +80,38 @@ use gestalt\tests\TestCase;
  * breaks, the database-hook promise is reopened by decision — the row above
  * is the record, not a threshold to nudge.
  *
+ * ## Bound re-derivation — 2026-12-14, QUALITY-68 (assessment F35)
+ *
+ * The 5–8× headroom factors above were dev-host guesses about a machine that
+ * never enforces anything. The bounds are now derived from the enforcing
+ * machine: five CI runs of `bin/perf-report.php --json` + this test on the
+ * GitHub-hosted runner (2026-12-14, logs on the QUALITY-68 sampling branch)
+ * and the dev host the same day. The factor rule, stated once:
+ *
+ * **Each bound is the two-significant-figure value at or above twice the
+ * median of the five CI-runner runs — the smallest factor that stayed green
+ * across all five runs, with a regression that doubles any path pushing the
+ * median past the bound. Runner noise (the five observed medians, worst case
+ * included) stays under it.** The runner medians, maxima and the dev-host
+ * same-day table travel in `docs/performance.md`.
+ *
+ * | Path                       | Runner median | Runner max | Bound (was) |
+ * | -------------------------- | ------------- | ---------- | ----------- |
+ * | Page-list scan, uncached   |     1.63 ms   |   3.21 ms  | 3.5 (8)     |
+ * | Page-list, cached          |     1.45 ms   |   1.82 ms  | 3.0 (2)     |
+ * | Page render, cached        |     0.48 ms   |   0.77 ms  | 1.0 (4)     |
+ * | Search, cold               |   160.7 ms    | 184.2 ms   | 330 (400)   |
+ * | Search, warm               |     7.51 ms   |  10.7 ms   | 16 (35)     |
+ * | Entry list, cold           |   159.0 ms    | 189.3 ms   | 320 (400)   |
+ * | Entry list, warm           |     5.70 ms   |   7.95 ms  | 12 (25)     |
+ * | Revision history 30 × 8    |     2.49 ms   |   3.47 ms  | 5.0 (15)    |
+ *
+ * The page-list bound moved UP (2 → 3.0): the runner's cached scan is slower
+ * than the dev host's, and a bound under the noise floor would trip on noise.
+ * That is the rule working, not failing. A planted 3× regression on the
+ * entry-list-warm path (usleep inside the fixture's listEntries) reddens the
+ * warm bound locally — measured, then reverted.
+ *
  * Structural gate: the cached page-list path must stay at least 2× faster than the
  * uncached path (measured best-of-5 ratio: 3.3×). This is what makes "disabling the
  * page-list cache" fail the test — without the cache, every frontend request pays
@@ -104,14 +136,17 @@ final class ScaleTripwireTest extends TestCase
 
     // Public so bin/perf-report.php (QUALITY-49) reports the medians against
     // the gate's own bounds — one source, no drift between gate and report.
-    public const BOUND_PAGE_SCAN_UNCACHED_MS = 8.0;
-    public const BOUND_PAGE_LIST_CACHED_MS = 2.0;
-    public const BOUND_PAGE_RENDER_CACHED_MS = 4.0;
-    public const BOUND_SEARCH_COLD_MS = 400.0;
-    public const BOUND_SEARCH_WARM_MS = 35.0;
-    public const BOUND_ENTRY_LIST_COLD_MS = 400.0;
-    public const BOUND_ENTRY_LIST_WARM_MS = 25.0;
-    public const BOUND_REVISION_HISTORY_MS = 15.0;
+    // QUALITY-68 (2026-12-14): re-derived from five CI-runner runs — the
+    // factor rule and the measurement tables are in the header above and in
+    // docs/performance.md.
+    public const BOUND_PAGE_SCAN_UNCACHED_MS = 3.5;
+    public const BOUND_PAGE_LIST_CACHED_MS = 3.0;
+    public const BOUND_PAGE_RENDER_CACHED_MS = 1.0;
+    public const BOUND_SEARCH_COLD_MS = 330.0;
+    public const BOUND_SEARCH_WARM_MS = 16.0;
+    public const BOUND_ENTRY_LIST_COLD_MS = 320.0;
+    public const BOUND_ENTRY_LIST_WARM_MS = 12.0;
+    public const BOUND_REVISION_HISTORY_MS = 5.0;
 
     private const BASELINE_PAGE_SCAN_UNCACHED_MS = 0.97;
     private const BASELINE_PAGE_LIST_CACHED_MS = 0.27;
