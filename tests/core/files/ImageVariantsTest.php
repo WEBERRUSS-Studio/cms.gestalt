@@ -23,11 +23,19 @@ use gestalt\Application;
  *    lands and is answered. Both branches are asserted, so neither host
  *    silently skips the arm.
  *
- * The image fixture is an 11-byte GIF (header + screen descriptor +
- * trailer): getimagesize parses its 4×4 without GD, and the generator's
- * gate reads real dimensions before any GD call. A 4×4 source is bigger
- * than the tiny presets, so the never-upscale guard and the generation
- * path are both reachable with test-sized bytes.
+ * The image fixture is size-dependent (measured 2026-12-14: this host has
+ * no GD, the CI runners do — one assumption can't serve both):
+ *
+ *  - GD present: real `imagegif` bytes. The 11-byte forged GIF parses in
+ *    `getimagesize` but a FULL decoder refuses it, and the generator's
+ *    correct graceful fallback then hides the generation arm — so the GD
+ *    branch only means anything over decodable bytes;
+ *  - GD absent: the 11-byte forged GIF (header + screen descriptor +
+ *    trailer) — getimagesize parses its size without GD, and the
+ *    generator's gate reads real dimensions before any GD call.
+ *
+ * A 4×4 source is bigger than the tiny presets, so the never-upscale
+ * guard and the generation path are both reachable with test-sized bytes.
  *
  * Config injection follows ClientIpTest: one ReflectionProperty on
  * Application::$config, the original restored in tearDown.
@@ -47,7 +55,7 @@ final class ImageVariantsTest extends TestCase
 
         $this->scratch = '.edt03-' . bin2hex(random_bytes(6));
         mkdir(UPLOADS_DIR . '/' . $this->scratch, 0775, true);
-        file_put_contents($this->sourceFs(), "GIF89a" . chr(4) . chr(0) . chr(4) . chr(0) . chr(0) . chr(0) . "\x3b");
+        file_put_contents($this->sourceFs(), $this->gifBytes(4));
     }
 
     protected function tearDown(): void
@@ -67,6 +75,27 @@ final class ImageVariantsTest extends TestCase
     private function sourcePortable(): string
     {
         return '/uploads/' . $this->scratch . '/photo.gif';
+    }
+
+    /**
+     * Fixture bytes for an N×N GIF — real when this process has GD (the
+     * generation leg's decoder refuses the forged shape, and the correct
+     * graceful fallback would hide the arm), forged when it has none.
+     */
+    private function gifBytes(int $px): string
+    {
+        if (function_exists('imagegif')) {
+            $im = imagecreatetruecolor($px, $px);
+            imagefill($im, 0, 0, imagecolorallocate($im, 37, 99, 235));
+            ob_start();
+            imagegif($im);
+            $bytes = (string) ob_get_clean();
+            imagedestroy($im);
+            return $bytes;
+        }
+        // header + screen descriptor + trailer — getimagesize reads the
+        // size without any GD.
+        return "GIF89a" . chr($px) . chr(0) . chr($px) . chr(0) . chr(0) . chr(0) . "\x3b";
     }
 
     /** @param array<string,array<int,int>|int> $presets */
@@ -261,7 +290,7 @@ final class ImageVariantsTest extends TestCase
 
         if (function_exists('imagejpeg')) {
             $this->assertNotSame($this->sourcePortable(), $url, 'GD is present: the variant must be answered');
-            $this->assertFileExists(UPLOADS_DIR . substr($url, strlen('/uploads/')));
+            $this->assertFileExists(UPLOADS_DIR . '/' . substr($url, strlen('/uploads/')));
         } else {
             // GD absent is the supported skip: the answer stays the original
             // and nothing is written into the variant directory.
@@ -281,7 +310,7 @@ final class ImageVariantsTest extends TestCase
         mkdir($variantDir, 0775, true);
         file_put_contents($variantDir . '/photo@' . $oldHash . '-card-w.jpg', 'stale');
 
-        file_put_contents($this->sourceFs(), "GIF89a" . chr(6) . chr(0) . chr(6) . chr(0) . chr(0) . chr(0) . "\x3b");
+        file_put_contents($this->sourceFs(), $this->gifBytes(6));
         $newHash = substr(hash('xxh128', (string) file_get_contents($this->sourceFs())), 0, 8);
         $this->assertNotSame($oldHash, $newHash);
 
