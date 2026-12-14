@@ -15,7 +15,7 @@
  */
 (() => {
 
-	function dispatchAction(action, params = {}, el = null) {
+	function dispatchAction(action, params = {}, el = null, event = null) {
 		try {
 			// Handle manual: prefix for special actions
 			if (action.startsWith("manual:")) {
@@ -60,15 +60,17 @@
 				// Extract params: single "raw" key → pass value directly
 				// Multi-key object → spread as individual arguments
 				// The clicked element is always appended last, for handlers that need
-				// a DOM reference (e.g. to toggle a class or read a sibling element).
-				// Handlers that don't declare that trailing parameter simply ignore it.
+				// a DOM reference (e.g. to toggle a class or read a sibling element);
+				// the originating click event rides behind it, optional, for handlers
+				// that need the pointer position (the image-field focus click).
+				// Handlers that don't declare the trailing parameters simply ignore them.
 				const keys = Object.keys(params);
 				if (keys.length === 1 && keys[0] === "raw") {
-					handler(params.raw, el);
+					handler(params.raw, el, event);
 				} else if (keys.length > 0) {
-					handler(...keys.map((k) => params[k]), el);
+					handler(...keys.map((k) => params[k]), el, event);
 				} else {
-					handler(el);
+					handler(el, event);
 				}
 			} else {
 				console.warn(`[app] Unknown or unregistered action: ${action}`);
@@ -94,7 +96,7 @@
 			params = {};
 		}
 
-		dispatchAction(action, params, target);
+		dispatchAction(action, params, target, e);
 	});
 
 	// Global change/input delegation — the nonce CSP kills inline on*=

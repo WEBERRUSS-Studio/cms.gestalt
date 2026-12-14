@@ -89,6 +89,10 @@ Each item is an **entry**, and the form an entry fills in is its collection's
   expect, check its status before anything else.
 - **Dates matter.** Listings sort and filter by the entry's date. An entry with
   a future date will not appear among the recent ones.
+- **Image focus.** When a site defines sized image presets, an image field's
+  preview is clickable: one click marks the crop centre — the point kept when
+  the site renders a cropped size of that image. Click again to move it;
+  replacing the image clears it.
 
 ### Globals
 

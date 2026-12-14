@@ -47,6 +47,27 @@ window.escapeHtml = (s) =>
 	);
 window.icon = (name, size) => `<svg data-icon="${name}" data-size="${size}"></svg>`;
 window.imagePreviewSrc = (v) => `/preview/${v}`;
+// The EDT-03 value-shape reader (real one ships in utilities.js). The stub
+// mirrors its contract — {path, focus} — so the assertions pin the field
+// renderer's wiring (marker markup, the click action), not the parser.
+window.parseImageFieldValue = (v) => {
+	if (typeof v === "string" && v.trim().startsWith("{")) {
+		try {
+			const o = JSON.parse(v);
+			if (o && typeof o.path === "string") {
+				return {
+					path: o.path,
+					focus: Array.isArray(o.focus) && o.focus.length === 2
+						? { x: o.focus[0], y: o.focus[1] }
+						: null,
+				};
+			}
+		} catch (err) {
+			// fall through: the string stands as the path
+		}
+	}
+	return { path: typeof v === "string" ? v : "", focus: null };
+};
 window.renderStructureBlock = (name, fields, block, i) =>
 	`<div data-structure-block="${name}:${i}">${JSON.stringify(block)}</div>`;
 window.i18n = { t: (key) => `t:${key}` };
@@ -173,6 +194,28 @@ describe("generateFieldHtml — evaluated for real", () => {
 		);
 		expect(html).toContain('/preview/hero.jpg');
 		expect(html).toContain("image-field-preview");
+	});
+
+	test("a bare image value renders a click surface with a hidden marker", () => {
+		const html = window.generateFieldHtml(
+			"hero",
+			{ type: "image", label: "Hero", fieldType: "image" },
+			{ hero: "hero.jpg" },
+		);
+		expect(html).toContain('data-action="setImageFieldFocus"');
+		expect(html).toContain('class="focus-marker is-hidden"');
+	});
+
+	test("a JSON image value renders its focus marker at the coordinates", () => {
+		const html = window.generateFieldHtml(
+			"hero",
+			{ type: "image", label: "Hero", fieldType: "image" },
+			{ hero: '{"path":"hero.jpg","focus":[0.25,0.75]}' },
+		);
+		expect(html).toContain('<span class="focus-marker"');
+		expect(html).toContain("left:25.0%;top:75.0%");
+		// the preview src is resolved through the parser, not the raw JSON
+		expect(html).toContain("/preview/hero.jpg");
 	});
 
 	test("the structure branch renders its blocks through renderStructureBlock", () => {

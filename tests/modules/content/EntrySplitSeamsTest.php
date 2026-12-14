@@ -115,8 +115,21 @@ final class EntrySplitSeamsTest extends TestCase
         );
     }
 
-    public function testToArrayBlueprintFieldMapReadsRawNotFallback(): void
+    public function testTheViewAnswersThePathOfAFocusImageValue(): void
     {
+        // EDT-03 (Decision 0077 rule 5): an image value may be the JSON
+        // {"path", "focus"} shape — the top-level wire field stays the
+        // path/URL string, the raw fields map carries what was stored.
+        $this->write(
+            '2024-06-15.focused.md',
+            "---\ntitle: Focused\nimage: '{\"path\":\"/uploads/x.jpg\",\"focus\":[0.25,0.75]}'\n---\nBody."
+        );
+
+        $data = (new Entry($this->dir, '2024-06-15.focused.md'))->toArray();
+        $this->assertSame('/uploads/x.jpg', $data['image']);
+    }
+
+    public function testToArrayBlueprintFieldMapReadsRawNotFallback(): void    {
         $collection = $this->collection([
             'fields' => [
                 'title' => ['type' => 'text', 'required' => true],

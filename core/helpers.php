@@ -20,6 +20,7 @@ use gestalt\Updater;
 // requiring helpers.php alone. Function hosts: no classes, no autoloader role.
 require_once __DIR__ . '/helpers-files.php';
 require_once __DIR__ . '/helpers-api.php';
+require_once __DIR__ . '/helpers-images.php';
 
 /**
  * gestalt - Helper Functions

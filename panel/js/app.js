@@ -375,7 +375,41 @@
 			img.removeAttribute("src");
 			preview.classList.add("is-hidden");
 		}
+		renderImageFieldFocus(preview, parseImageFieldValue(el.value).focus);
 	});
+
+	// EDT-03 (Decision 0077): the whole crop UI of phase 1 is one click on
+	// the preview. The click point becomes the focus of the value — the
+	// path stays, the focus rides the additive JSON shape
+	// {"path": …, "focus": [x, y]} with 0..1 coordinates. The input event
+	// below re-enters the normal dirty-tracking and preview plumbing.
+	registerAction("setImageFieldFocus", (fieldName, preview, event) => {
+		const input = document.getElementById(`field-${fieldName}`);
+		if (!input || !preview || !event) return;
+		const img = preview.querySelector("img");
+		const parsed = parseImageFieldValue(input.value);
+		if (!img || !parsed.path) return;
+		const rect = img.getBoundingClientRect();
+		if (rect.width === 0 || rect.height === 0) return;
+		const round2 = (n) => Math.round(Math.min(1, Math.max(0, n)) * 100) / 100;
+		const x = round2((event.clientX - rect.left) / rect.width);
+		const y = round2((event.clientY - rect.top) / rect.height);
+		input.value = JSON.stringify({ path: parsed.path, focus: [x, y] });
+		input.dispatchEvent(new Event("input", { bubbles: true }));
+		renderImageFieldFocus(preview, { x, y });
+	});
+
+	function renderImageFieldFocus(preview, focus) {
+		const marker = preview.querySelector(".focus-marker");
+		if (!marker) return;
+		if (!focus) {
+			marker.classList.add("is-hidden");
+			return;
+		}
+		marker.style.left = `${focus.x * 100}%`;
+		marker.style.top = `${focus.y * 100}%`;
+		marker.classList.remove("is-hidden");
+	}
 
 	// Hide preview thumbnails whose image fails to load (error events don't
 	// bubble, so this needs the capture phase — inline onerror is CSP-blocked).

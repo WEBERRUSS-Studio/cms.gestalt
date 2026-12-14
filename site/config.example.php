@@ -138,6 +138,24 @@ return [
         'ttl' => 3600,
     ],
 
+    // Asset variants (EDT-03, Decision 0077). A preset maps a name to a
+    // size; a bare integer is a WIDTH (fit, no crop), { width, height } is a
+    // cover crop anchored at the image's focus point (centre when the value
+    // carries none). Presets generate lazily at first request into the
+    // already-served uploads/.image-variants/, named by the source's content
+    // hash so a re-upload self-heals. Absent or empty means the feature is
+    // off — the image helper returns the original URL, a supported
+    // configuration. Without GD the generator is skipped and presets answer
+    // the original; `php cli/gestalt doctor` says so in the open.
+    'assets' => [
+        'variants' => [
+            'presets' => [
+                // 'card' => 800,
+                // 'hero' => [ 'width' => 1600, 'height' => 900 ],
+            ],
+        ],
+    ],
+
     'revisions' => [
         'maxVersions' => 50,
     ],

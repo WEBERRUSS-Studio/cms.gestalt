@@ -48,7 +48,7 @@ use gestalt\Str; ?>
 
         <?php if ($entry->get('image', '')): ?>
             <div class="entry-featured-image">
-                <img src="<?= e(url($entry->get('image'))) ?>" alt="<?= e($entry->title()) ?>">
+                <img src="<?= e(url(image_variant($entry->get('image'), 'hero'))) ?>" alt="<?= e($entry->title()) ?>">
             </div>
         <?php endif; ?>
 

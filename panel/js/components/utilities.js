@@ -230,11 +230,49 @@
 	window.fileDisplaySrc = fileDisplaySrc;
 
 	/**
+	 * One image field value as its parts (EDT-03, Decision 0077): the value
+	 * is the bare path or the JSON shape {"path": …, "focus": [x, y]} with
+	 * 0..1 coordinates — both arrive here as the string the text input
+	 * holds. Anything that is not our JSON stands as its own path; the
+	 * server-side validator gives the verdict, the panel only renders.
+	 */
+	function parseImageFieldValue(value) {
+		if (typeof value !== "string") return { path: "", focus: null };
+		const s = value.trim();
+		if (s.startsWith("{")) {
+			try {
+				const obj = JSON.parse(s);
+				if (obj && typeof obj.path === "string") {
+					let focus = null;
+					if (
+						Array.isArray(obj.focus) &&
+						obj.focus.length === 2 &&
+						typeof obj.focus[0] === "number" &&
+						typeof obj.focus[1] === "number"
+					) {
+						focus = {
+							x: Math.min(1, Math.max(0, obj.focus[0])),
+							y: Math.min(1, Math.max(0, obj.focus[1])),
+						};
+					}
+					return { path: obj.path.trim(), focus };
+				}
+			} catch (err) {
+				// Not our shape — the string stands as the path.
+			}
+		}
+		return { path: s, focus: null };
+	}
+	window.parseImageFieldValue = parseImageFieldValue;
+
+	/**
 	 * Resolve an image field value (URL, absolute path, or bare filename)
 	 * to a displayable src for preview thumbnails.
 	 */
 	function imagePreviewSrc(value) {
 		if (!value || typeof value !== "string") return "";
+		value = parseImageFieldValue(value).path;
+		if (!value) return "";
 		if (/^(https?:)?\/\//.test(value)) return value;
 		const base = window.BASE_URL || "";
 		if (value.startsWith("/")) {

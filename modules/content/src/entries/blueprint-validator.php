@@ -222,8 +222,30 @@ class BlueprintValidator
             return;
         }
 
-        $isUrl = filter_var($value, FILTER_VALIDATE_URL) !== false;
-        $isFilename = preg_match('/^[a-zA-Z0-9_\-\/.]+\.(jpg|jpeg|png|gif|svg|webp|avif)$/i', $value);
+        // EDT-03 (Decision 0077): the value may be the bare path or the
+        // additive JSON shape {"path": …, "focus": [x, y]} — the path is
+        // validated as before, the focus as normalized 0..1 coordinates.
+        $path = $value;
+        if (str_starts_with(trim($value), '{')) {
+            $decoded = json_decode(trim($value), true);
+            if (!is_array($decoded) || !isset($decoded['path']) || !is_string($decoded['path'])) {
+                $errors[] = "{$label} must be a valid image URL or filename.";
+                return;
+            }
+            $path = trim($decoded['path']);
+            if (isset($decoded['focus'])) {
+                $focus = $decoded['focus'];
+                if (!is_array($focus) || count($focus) !== 2
+                    || !is_numeric($focus[0]) || !is_numeric($focus[1])
+                    || (float) $focus[0] < 0 || (float) $focus[0] > 1
+                    || (float) $focus[1] < 0 || (float) $focus[1] > 1) {
+                    $errors[] = "{$label} focus must be two numbers between 0 and 1.";
+                }
+            }
+        }
+
+        $isUrl = filter_var($path, FILTER_VALIDATE_URL) !== false;
+        $isFilename = preg_match('/^[a-zA-Z0-9_\-\/.]+\.(jpg|jpeg|png|gif|svg|webp|avif)$/i', $path);
 
         if (!$isUrl && !$isFilename) {
             $errors[] = "{$label} must be a valid image URL or filename.";
@@ -231,7 +253,7 @@ class BlueprintValidator
         }
 
         $accept = trim((string) ($field['accept'] ?? ''));
-        if ($accept !== '' && !$this->acceptAllows($accept, $value, 'image')) {
+        if ($accept !== '' && !$this->acceptAllows($accept, $path, 'image')) {
             $errors[] = "{$label} must match the accepted types: {$accept}.";
         }
     }

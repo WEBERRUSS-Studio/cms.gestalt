@@ -444,6 +444,13 @@ describe("file/image src helpers — evaluated for real (GODFILE-22 stage 2)", (
 			expect(window.imagePreviewSrc(undefined)).toBe("");
 		});
 
+		test("the JSON focus shape previews its path, not the wrapper (EDT-03)", () => {
+			window.BASE_URL = "";
+			expect(
+				window.imagePreviewSrc('{"path":"/uploads/x.jpg","focus":[0.5,0.5]}'),
+			).toBe("/uploads/x.jpg");
+		});
+
 		test("external URLs pass through (http, https, protocol-relative)", () => {
 			window.BASE_URL = "/gestalt";
 			expect(window.imagePreviewSrc("http://x.io/a.jpg")).toBe(
@@ -483,6 +490,47 @@ describe("file/image src helpers — evaluated for real (GODFILE-22 stage 2)", (
 			);
 			window.BASE_URL = "";
 			expect(window.imagePreviewSrc("avatar.png")).toBe("/uploads/avatar.png");
+		});
+	});
+
+	describe("parseImageFieldValue — the EDT-03 shape reader, evaluated for real", () => {
+		test("a bare path stands as itself", () => {
+			expect(window.parseImageFieldValue("/uploads/x.jpg")).toEqual({
+				path: "/uploads/x.jpg",
+				focus: null,
+			});
+		});
+
+		test("the JSON shape splits into path and focus", () => {
+			expect(
+				window.parseImageFieldValue(
+					'{"path":"/uploads/x.jpg","focus":[0.25,0.75]}',
+				),
+			).toEqual({ path: "/uploads/x.jpg", focus: { x: 0.25, y: 0.75 } });
+		});
+
+		test("focus coordinates clamp into 0..1", () => {
+			const parsed = window.parseImageFieldValue(
+				'{"path":"/uploads/x.jpg","focus":[1.4,-0.5]}',
+			);
+			expect(parsed.focus).toEqual({ x: 1, y: 0 });
+		});
+
+		test("garbage JSON stands as the path — validators give the verdict", () => {
+			expect(window.parseImageFieldValue("{not json")).toEqual({
+				path: "{not json",
+				focus: null,
+			});
+			expect(
+				window.parseImageFieldValue('{"nope":true}'),
+			).toEqual({ path: '{"nope":true}', focus: null });
+		});
+
+		test("non-strings parse to the empty value", () => {
+			expect(window.parseImageFieldValue(null)).toEqual({
+				path: "",
+				focus: null,
+			});
 		});
 	});
 });

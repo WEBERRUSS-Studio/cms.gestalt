@@ -611,6 +611,7 @@
     "field.multiselect": "Mehrfachauswahl",
     "field.multiselect_desc": "Mehrfach-Auswahlliste",
     "field.image": "Bild",
+    "field.image_focus_hint": "Vorschau klicken, um den Zuschnitt-Fokuspunkt zu setzen",
     "field.image_desc": "aus der Dateibibliothek wählen",
     "field.file": "Datei",
     "field.file_desc": "Datei aus der Bibliothek wählen",

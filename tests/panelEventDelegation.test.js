@@ -90,7 +90,7 @@ describe("the seam — the behavior moved, the seam stayed", () => {
 		expect(appSource).toContain("components/eventDelegation.js");
 		expect(indexPhp).toContain("glob(__DIR__ . '/js/components/*.js')");
 		expect(delegationSource).toContain(
-			"function dispatchAction(action, params = {}, el = null) {",
+			"function dispatchAction(action, params = {}, el = null, event = null) {",
 		);
 		expect(delegationSource).toContain('delegateFormEvent("change", "data-action-change");');
 		expect(delegationSource).toContain('delegateFormEvent("input", "data-action-input");');
