@@ -4,8 +4,10 @@ This page is the short version of where the architecture is going. The settled
 choices are [`.agents/decisions/`](.agents/decisions/); what shipped is
 `changelog.md`. When this page and those disagree, they win.
 
-Current as of main `5ab70f5d`, 2026-12-12. Version `0.1.0` is the first public
-release and is not published yet (decision
+Current as of main `81f0bd09`, 2026-12-14 — every number and every "open" label
+below was re-measured against that commit; the four statements that no longer
+described the tree are corrected here (issue #372). Version `0.1.0` is the first
+public release and is not published yet (decision
 [0023](.agents/decisions/0023-first-public-release-is-0-1-0.md)).
 
 ## Done — the three pillars exist and are enforced
@@ -22,14 +24,20 @@ versions of this page is **complete in its structural part**:
   groups A–C (collection declaration in the manifest, no content classes in
   `core/classes.php`, `ContentProvider` seam + event bootstrap instead of a
   runtime glob).
-- **Extensions** — `extensions/hello-world`, `img-alt`, `password`; runtime in
-  `core/extensions/` (manifest validation, install pipeline, manager). ZIP
-  upload only; the marketplace and its machinery are deleted, not disabled
+- **Extensions** — eight packages ship: `default-design`, `demo-design`,
+  `hello-world`, `img-alt`, `mcp`, `password`, `protected-media`, `webhooks`;
+  runtime in `core/extensions/` (manifest validation, install pipeline, manager).
+  Two install doors, both behind the same gates: ZIP upload, and the command line
+  (`cli/gestalt ext:install`, `ext:list`, `ext:activate`, `ext:deactivate`,
+  `ext:preview`, `ext:remove`) — the terminal-management campaign, closed
+  2026-12-13. The marketplace and its machinery are deleted, not disabled
   (decision [0031](.agents/decisions/0031-name-the-layers-core-modules-extensions.md)
   § 5, changing [0006](.agents/decisions/0006-no-plugin-marketplace.md)).
 - **Core separation is a test, not a promise** — `tests/core/CoreBoundaryTest.php`
-  fails when Core names a package (including, since PR #52, a package's cache-key
-  roots).
+  fails when Core names a package at the token level: no class defined under
+  `modules/`/`extensions/`, no package by path, no package cache key in a string
+  (its rules 1 and 2); modules never name each other, and an extension reaches
+  into no module's internals.
 - **Core hardening** — the update channel verifies a sodium **Ed25519 signature over
   the artifact's hex SHA-256** against keys the installation pins (`CMS_UPDATE_TRUSTED_KEYS`,
   decision
@@ -60,8 +68,10 @@ versions of this page is **complete in its structural part**:
   finally the panel-bootstrap skeleton — the architecture act. **It landed:**
   five stages (issues #186–#194) took `app.js` from 8 989 to **414** lines,
   inside the ceiling for the first time, and the debt list ended empty at the
-  landing. It has regrown since — measured 2026-12-13 the baseline carries
-  two entries again (`page.php` 626, `entryActions.js` 642, each with a dated
+  landing. It has moved since — measured 2026-12-14, `app.js` reading 448 lines (back under
+   the ceiling, unlisted), the baseline carries
+  two entries again (`modules/content/src/pages/page.php` 640,
+   `panel/js/components/entryActions.js` 642, each with a dated
   reason); the ratchet works in both directions and the list is never "done"
   as a state, only as a measurement.
 - **Full panel keyboard operability — shipped 2026-12-12** (QUALITY-52,
@@ -78,17 +88,22 @@ versions of this page is **complete in its structural part**:
 
 ## In flight
 
-- **PR #52, `fix/pillar-08-review-findings`** — the six defects a multi-role
-  review of PILLAR-08 found: provider collision, silent no-provider
-  degradation, a contract that returned `object` and constrained nothing, two
-  doc blocks claiming behavior the code does not have, two namespace-relative
-  global-class references, and the 50-line rule turned into a measured ratchet.
-- **PILLAR-07 wave 4** — the panel-facing endpoints into module services, the
-  same move one endpoint at a time.
-- **Quality passes** (`quality-01` and successors) — coverage and rule gates
-  rather than features. The godfile campaign closed 2026-12-12 (the record
-  below); the method/function-length ratchets (`code-length.txt` 36 rows,
-  `js-code-length.txt` 134) stay separate campaigns.
+- **The PILLAR-08 review findings** — the six defects a multi-role review of
+  PILLAR-08 found: provider collision, silent no-provider degradation, a contract
+  that returned `object` and constrained nothing, two doc blocks claiming behavior
+  the code does not have, two namespace-relative global-class references, and the
+  50-line rule turned into a measured ratchet. The ratchet ships
+  (`tests/core/CodeLengthRuleTest.php`); the other five are not re-verified in this
+  pass. The row used to carry its fix as "PR #52" — a number of the forge retired
+  2026-12-11, resolving nowhere on this host — so it is named by its subject now,
+  not by a dead address.
+- **PILLAR-07 wave 4** — the panel-facing endpoints into module services, the same
+  move one endpoint at a time. Not re-counted in this pass; what the split still
+  owes is what `tests/baselines/api-emission-idioms.txt` freezes and lets shrink.
+- **Quality passes** (`quality-01` and successors) — coverage and rule gates rather
+  than features. The godfile campaign closed 2026-12-12 (its record above); the
+  length ratchets stay separate campaigns, measured 2026-12-14 at **35 rows** in
+  `code-length.txt` and **138 rows** in `js-code-length.txt`.
 - **MCP editorial interface** — decided 2026-12-11 and closed 2026-12-12: an
   editor-facing MCP companion scoped to draft writes and read-only analysis
   (find, edit, revise, check the corpus), authenticated by a token per user
@@ -102,26 +117,38 @@ versions of this page is **complete in its structural part**:
 
 ## Open decisions, with the cost of each
 
-- **Static analysis.** Two of #52's six defects are what PHPStan/psalm report
-  mechanically (a wrong class name in a type position, an unresolvable `catch`).
-  Recommendation: adopt it for `core/` + `modules/` only, at a level that
-  reports the bug class without demanding full type coverage. Cost: 43 baseline
-  entries and CI time; the alternative (tests as the only gate) keeps paying per
-  defect found by hand.
-- **Core still owns the page-directory convention** — `core/router.php` scans
-  `CONTENT_DIR`, parses `NN.slug`, caches `content_directories`. Moving it
-  behind the provider contract is one contained change; leaving it means Core
-  keeps a piece of the content model while the boundary test cannot see it.
-- **Method-length debt.** 43 bodies over the limit in
-  `tests/baselines/code-length.txt`, largest `core/update/updater.php::applyUpdate`
-  (228); 44 were found at first measurement and the branch that introduced the
-  ratchet already paid one off — it had grown `module-registry.php::contentProvider()`
-  past the limit itself, and the stale-entry check reported its own author.
-  Recommendation: one entry per change, largest first — a sweep in one PR
-  is churn without review value.
-- **The panel rule "max 30 lines per function" is unmeasured**, the same failure
-  mode the PHP rule had. Cost of fixing: a baseline of its own and new red
-  findings; cost of not fixing: the rule stays decorative.
+- **Method-length debt.** 35 bodies over the limit in
+  `tests/baselines/code-length.txt` (measured 2026-12-14), largest
+  `modules/content/src/entries/search-relevance.php::score` at 119; the panel's
+  analogue carries 138 rows in `tests/baselines/js-code-length.txt`, largest
+  `panel/js/routes/collections.js::register` at 568. Recommendation: one entry per
+  change, largest first — a sweep in one PR is churn without review value.
+- **The `NN.slug` name shape is still Core's routing knowledge.** The scan moved
+  (recorded below); what remains is `core/router.php` matching `NN.slug` page
+  directory names against the request — its own comments at lines ~236 and ~254
+  say so. Cost of moving it: one contract question, whether the route asks the
+  content module what a page directory is or the numbering scheme stays a routing
+  convention Core is allowed to know. Cost of leaving it: the boundary test keeps
+  passing while a piece of the content model's vocabulary sits in the foundation.
+
+## Closed since the last measurement (stated so they stop being open questions)
+
+- **Static analysis ships.** The CI job `PHPStan (static analysis)` runs
+  `phpstan.neon.dist` at **level 5** with `phpstan-baseline.neon` carrying **0**
+  entries, and `tests/core/StaticAnalysisGateTest.php` runs the analyser inside the
+  suite: a new error fails the run, and a paid-off error fails until its baseline
+  line is deleted. The previous version of this page named "43 baseline entries"
+  as the cost of adopting it; the adoption happened and the bill came in at zero.
+- **Core no longer scans the content tree.** Measured 2026-12-14: `core/router.php`
+  carries no `CONTENT_DIR` reference and no `scandir`; the page-directory scan, its
+  TTL cache and the `content_directories` key live with the content module
+  (`modules/content/src/pages/page-discovery.php`), and Core naming a package's
+  cache key is what `CoreBoundaryTest`'s rule 2c refuses — with its own vacuity
+  guard, so the rule cannot pass by having nothing to look at.
+- **The panel rule "max 30 lines per function" is measured.** Since 2026-12-10, by
+  `tests/panelFunctionLength.test.js` over `tests/baselines/js-code-length.txt`
+  (138 rows today), using the same body-span measure the PHP ratchet states. What
+  is left is paying rows, not building the gate.
 
 ## Not on the roadmap (stated so it stops being assumed)
 
