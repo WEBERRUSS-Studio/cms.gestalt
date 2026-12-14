@@ -144,10 +144,57 @@ trait AuthSession
             self::$user = $_SESSION['auth_user'];
         }
 
+        // Decision 0069 (D1/D2): the session must carry the user's CURRENT
+        // password stamp — a rotation ends every session of that user that
+        // predates it, not only the caller's (F11: a stolen session survived
+        // the incident response). Null on either side is the bounded legacy
+        // seam: login always writes the field, and the absolute 24 h timeout
+        // ages such sessions out. One compare, at the one door.
+        if (!self::sessionCarriesCurrentPasswordStamp()) {
+            self::logout();
+            self::$user = null;
+            return false;
+        }
+
         // Update last activity timestamp
         $_SESSION['auth_user']['last_activity'] = time();
 
         return true;
+    }
+
+    /**
+     * The D1 compare: session stamp against the stored user's current one.
+     * A missing config or unknown user answers true — the timeout gates and
+     * the endpoint's own lookups stand; this function only kills sessions
+     * that provably predate a password rotation.
+     */
+    protected static function sessionCarriesCurrentPasswordStamp(): bool
+    {
+        $username = (string) ($_SESSION['auth_user']['username'] ?? '');
+        $configFile = self::configFile();
+        if ($username === '' || !is_file($configFile)) {
+            return true;
+        }
+
+        $config = include $configFile;
+        $stored = null;
+        foreach ((is_array($config) ? ($config['users'] ?? []) : []) as $storedUser) {
+            if (is_array($storedUser) && ($storedUser['username'] ?? '') === $username) {
+                $stored = $storedUser['password_changed_at'] ?? null;
+                break;
+            }
+        }
+
+        $session = $_SESSION['auth_user']['password_changed_at'] ?? null;
+        if ($stored === null || $session === null) {
+            return true; // D2: the legacy seam, bounded by the 24 h timeout
+        }
+
+        // The session dies when it predates the current stamp — "changed
+        // after your session was stamped". Equality survives (the actor's own
+        // session carries the new stamp), and a newer session than the config
+        // can only mean a harness or a clock, never a rotation.
+        return (int) $session >= (int) $stored;
     }
     
     /**

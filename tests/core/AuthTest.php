@@ -486,6 +486,49 @@ class AuthTest extends TestCase
     }
 
     // ========================
+    // SEC-07 — rotation kills stale sessions (Decision 0069)
+    // ========================
+
+    public function testASessionCarryingAnOldPasswordStampDiesAtTheDoor(): void
+    {
+        $hashedPassword = Auth::hash('testpassword');
+        $this->createTestConfig([
+            ['username' => 'testuser', 'password' => $hashedPassword, 'role' => 'admin', 'password_changed_at' => 1000],
+        ]);
+
+        $this->assertTrue(Auth::attempt('testuser', 'testpassword'));
+        $this->assertSame(1000, $_SESSION['auth_user']['password_changed_at'] ?? null,
+            'login carries the stamp — the compare has both sides from the start');
+
+        // The rotation: the field changePassword stamps moves under the session.
+        $this->createTestConfig([
+            ['username' => 'testuser', 'password' => $hashedPassword, 'role' => 'admin', 'password_changed_at' => 2000],
+        ]);
+
+        $this->assertFalse(Auth::check(),
+            'Decision 0069: the session must carry the CURRENT password stamp');
+        $this->assertArrayNotHasKey('auth_user', $_SESSION, 'the stale session is destroyed, not ignored');
+    }
+
+    public function testNullStampsAreTheBoundedLegacySeam(): void
+    {
+        // D2: a config without a stamp and a session without one (issued before
+        // the field existed) must not fire the compare — the absolute session
+        // timeout is what ages this seam out, not a mass logout at deploy.
+        $hashedPassword = Auth::hash('testpassword');
+        $this->createTestConfig([
+            ['username' => 'testuser', 'password' => $hashedPassword, 'role' => 'admin'],
+        ]);
+        $this->startTestSession();
+        $_SESSION['auth_user'] = [
+            'username' => 'testuser', 'role' => 'admin',
+            'logged_in_at' => time(), 'last_activity' => time(),
+        ];
+
+        $this->assertTrue(Auth::check(), 'the legacy null seam stays open — bounded by the 24 h timeout');
+    }
+
+    // ========================
     // Test: logout()
     // ========================
 

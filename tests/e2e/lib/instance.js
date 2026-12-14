@@ -68,6 +68,10 @@ function emptyDir(dir) {
 
 /** Reset the instance's login and API rate limits. */
 function resetRateLimits() {
+	// SEC-02 moved the store under the refused cache root — a stale path
+	// here empties nothing and the login budget silently stays spent.
+	emptyDir(path.join(cfg.INSTANCE_DIR, ".cache", "rate_limits"));
+	// Pre-SEC-02 location, kept until no seeded instance carries it:
 	emptyDir(path.join(cfg.INSTANCE_DIR, "core", "cache", "rate_limits"));
 }
 

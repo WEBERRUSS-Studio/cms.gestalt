@@ -71,6 +71,15 @@ const USERS = {
 		role: "autor",
 		stalePassword: true,
 	},
+
+	// — Rotation kills stale credentials (SEC-07) — own account, the test
+	// rotates this password; nobody else logs in with it. admin role: the
+	// test also mints an API token, and token management is user.manage.
+	rotator: {
+		username: "e2e_rotation",
+		password: "E2eRotation!Passwort1",
+		role: "admin",
+	},
 };
 
 /** Roles the permission spec runs against. */
