@@ -34,8 +34,10 @@ final class McpPanelAuditTest extends TestCase
         mkdir($this->dir . '/content', 0777, true);
         $repo = dirname(__DIR__, 3);
         foreach (scandir($repo) ?: [] as $entry) {
-            if ($entry === '.' || $entry === '..' || $entry === 'extensions' || $entry === 'content') {
-                continue;
+            if ($entry === '.' || $entry === '..' || $entry === 'extensions' || $entry === 'content' || $entry === '.cache') {
+                    // .cache (SEC-02): the rate-limit store lives here — a symlinked
+                    // .cache shares one bucket between every sandbox in the suite.
+                    continue;
             }
             if ($entry === 'core') {
                 mkdir($this->dir . '/core', 0777, true);

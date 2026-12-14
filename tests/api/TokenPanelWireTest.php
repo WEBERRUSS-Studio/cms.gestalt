@@ -34,12 +34,14 @@ final class TokenPanelWireTest extends TestCase
         mkdir($this->dir . '/content', 0777, true);
         $repo = dirname(__DIR__, 2);
         foreach (scandir($repo) ?: [] as $entry) {
-            if ($entry === '.' || $entry === '..' || $entry === 'content') {
+            if ($entry === '.' || $entry === '..' || $entry === 'content' || $entry === '.cache') {
+                // .cache (SEC-02): the rate-limit store lives here — a symlinked
+                // .cache shares one bucket between every sandbox in the suite.
                 continue;
             }
             if ($entry === 'core') {
                 // core/ mirrors entry by entry WITHOUT cache: the rate
-                // limiter's window lives under BASE_PATH/core/cache/rate_limits
+                // limiter's window lives under the sandbox's own .cache (SEC-02)
                 // — a symlinked core would share the repo's buckets (and the
                 // endpoint's own token-create bucket stays on:
                 // RATE_LIMITING_DISABLED gates only the bootstrap's global

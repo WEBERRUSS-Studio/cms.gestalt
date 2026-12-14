@@ -52,8 +52,10 @@ final class ExtensionSettingsEndpointTest extends TestCase
         mkdir($this->extensionsDir, 0777, true);
         $repo = dirname(__DIR__, 2);
         foreach (scandir($repo) ?: [] as $entry) {
-            if ($entry === '.' || $entry === '..' || $entry === 'extensions') {
-                continue;
+            if ($entry === '.' || $entry === '..' || $entry === 'extensions' || $entry === '.cache') {
+                    // .cache (SEC-02): the rate-limit store lives here — a symlinked
+                    // .cache shares one bucket between every sandbox in the suite.
+                    continue;
             }
             symlink($repo . '/' . $entry, $this->dir . '/' . $entry);
         }

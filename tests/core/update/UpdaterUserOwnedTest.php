@@ -43,7 +43,7 @@ class UpdaterUserOwnedTest extends TestCase
             'environment overrides' => ['.env'],
             'runtime cache' => ['.cache/entry_cases.cache'],
             'log files' => ['.logs/2026-11.log'],
-            'rate limit state' => ['core/cache/rate_limits/.cleanup'],
+            'rate limit state' => ['.cache/rate_limits/.cleanup'],
             'extension activation state' => ['extensions/.settings.json'],
             'extension runtime config' => ['extensions/password/runtime/config.json'],
             // PILLAR-06 subtask 3, Decision 0025 in one sentence: an update never
