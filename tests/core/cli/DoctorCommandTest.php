@@ -252,6 +252,40 @@ final class DoctorCommandTest extends TestCase
     // Helpers
     // ========================
 
+    // ========================
+    // SEC-03 — the proxy posture
+    // ========================
+
+    public function testEmptyTrustedProxiesWarnsNamingTheConsequence(): void
+    {
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+
+        // The fixture config carries no security block — the assessment's F1
+        // shape. A warning naming the consequence, not a failure: behind a
+        // direct Apache an empty list is the right answer.
+        $this->assertSame(0, $exit, $out);
+        $this->assertStringContainsString('security.trusted_proxies', $out);
+        $this->assertStringContainsString('WARN', $out);
+        $this->assertStringContainsString('ONE login bucket', $out,
+            'the warning must name the consequence, not just the key');
+        $this->assertStringNotContainsString('FAIL', $out);
+    }
+
+    public function testDeclaredTrustedProxiesAnswerSilently(): void
+    {
+        file_put_contents(
+            $this->root . '/site/config.php',
+            "<?php\n\nreturn ['security' => ['trusted_proxies' => ['127.0.0.1', '192.0.2.0/24']]];\n"
+        );
+
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+
+        $this->assertSame(0, $exit, $out);
+        $this->assertStringContainsString('security.trusted_proxies declares 2', $out);
+        $this->assertStringNotContainsString('ONE login bucket', $out,
+            'a declared posture must not repeat the warning');
+    }
+
     private function removeDir(string $dir): void
     {
         if (!is_dir($dir)) {

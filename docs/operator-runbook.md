@@ -38,6 +38,33 @@ php cli/gestalt managed:status --json    # the same shape, for automation
 loud, named failure when it is not — the expectation is yours, not a marker
 the install keeps.
 
+## Proxy posture (rate-limit buckets)
+
+If PHP sits behind a reverse proxy you operate — a TLS-terminating hop, a
+container network hop — the client address every rate limiter uses comes from
+`X-Forwarded-For`, believed only from peers listed in `site/config.php`:
+
+```php
+'security' => [
+    'trusted_proxies' => ['<the address or CIDR your proxy speaks from>'],
+],
+```
+
+- **Empty (the default):** the header is never believed. Behind a proxy that
+  means every visitor shares ONE login bucket — the first five failed attempts
+  anywhere lock the panel login out for everyone. `php cli/gestalt doctor`
+  warns (it does not fail) when the list is empty, because behind a direct
+  Apache an empty list is exactly right.
+- **Set correctly:** each client address gets its own bucket; doctor answers
+  silently.
+- **Too wide (a public network):** any client can send the header and pick its
+  own bucket — attribution becomes spoofable. Only addresses you operate
+  belong here; the chain is read right to left, skipping the declared hops.
+
+The consequence in both directions is measured: per-address buckets behind a
+declared proxy, and the shared-bucket lockout with the list empty
+(`tests/core/cli/DoctorCommandTest.php`, `tests/core/ClientIpTest.php`).
+
 ## Managed mode
 
 Managed mode is the installation-level promise: **the panel cannot change the

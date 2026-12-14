@@ -181,4 +181,49 @@ final class DoctorChecks
 
         return ['ok' => $ok, 'lines' => $lines];
     }
+
+    /**
+     * SEC-03 — the proxy posture. The shipped .htaccess documents TLS
+     * terminating at a reverse proxy in front of the install; behind one,
+     * REMOTE_ADDR is the proxy and `security.trusted_proxies: []` makes the
+     * limiter believe nothing — every visitor then shares ONE login bucket
+     * (the failure class Decision 0020 exists to prevent, defeated by config
+     * silence). A warning, not a failure: behind a direct Apache an empty
+     * list is the right answer. What a too-wide value costs — spoofable
+     * attribution, every client its own bucket — is the other half of the
+     * sentence. Read from the ROOT's config, not the running process's:
+     * doctor answers about the installation it is pointed at.
+     *
+     * @return array{ok: bool, lines: list<string>}
+     */
+    public static function trustedProxies(string $root): array
+    {
+        $config = is_file($root . '/site/config.php') ? @include $root . '/site/config.php' : [];
+        $raw = is_array($config) ? ($config['security']['trusted_proxies'] ?? []) : [];
+        if (is_string($raw)) {
+            $raw = explode(',', $raw); // the accepted one-line spelling
+        }
+        if (!is_array($raw)) {
+            $raw = [];
+        }
+        $entries = array_values(array_filter(array_map(
+            static fn($v): string => trim((string) $v),
+            $raw
+        ), static fn(string $v): bool => $v !== ''));
+
+        if ($entries !== []) {
+            return ['ok' => true, 'lines' => [
+                'OK — security.trusted_proxies declares ' . count($entries)
+                    . ' entry/entries (' . implode(', ', $entries)
+                    . '); XFF is believed from those peers only, read right to left',
+            ]];
+        }
+
+        return ['ok' => true, 'lines' => [
+            'WARN — security.trusted_proxies is empty: the X-Forwarded-For header is never believed.',
+            'WARN — if this site is served behind a reverse proxy (the shipped .htaccess documents TLS terminating at one), '
+                . 'every visitor shares ONE login bucket — declare the proxy addresses in site/config.php under security.trusted_proxies.',
+            'WARN — behind a direct Apache an empty list is correct; a too-wide value costs spoofable attribution (any client picks its own bucket).',
+        ]];
+    }
 }
