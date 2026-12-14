@@ -85,13 +85,16 @@ PHP 8.5.13 CLI, median of 5) and the enforcing machine — the GitHub-hosted CI
 runner — sampled with five separate CI runs of the same command
 (`bin/perf-report.php --json`, one run per push to the sampling branch). The
 bounds in `ScaleTripwireTest` are derived from the runner column: each is
-the two-significant-figure value at or above **2.5× the median of the runner
-runs**. The first re-derivation used 2× the median; the first post-merge run
-(issue #380's CI) reddened two bounds on a slow runner whose median sat at
-~2.2× the healthy median, proving 2× sat under the enforcing machine's noise
-floor. The factor is now 2.5× — the observed noise floor with margin — and the
-regression sensitivity it leaves (a path must grow past its bound, >2.5×) is
-the magnitude this tripwire was built for. The factor rule travels in the
+the two-significant-figure value at or above **the greater of 2.5× the median
+of the runner runs, or the median plus a 2.0 ms absolute noise floor**. The
+first re-derivation used 2× the median; post-merge runs (issue #380's CI)
+reddened bounds on a slow runner — search-warm to 16.4 ms (~2.2× healthy),
+then page-render to 1.24 ms on a rerun. The fastest path is the noisiest (a
+shared runner's fixed scheduling noise dominates at 0.48 ms, invisible at
+160 ms), so no single factor covers every path: the 2.5× factor carries the
+slower paths, the 2.0 ms floor carries page-render (its bound is 0.48 + 2.0 =
+2.5). Regression sensitivity is what the rule leaves (>2.5× slower paths, >5×
+the fastest) — the scale this tripwire was built for. The rule travels in the
 test's header.
 
 ### In-process (N = 300) — dev host vs CI runner
@@ -100,7 +103,7 @@ test's header.
 | --- | --- | --- | --- | --- |
 | Page-list scan (uncached) | 1.43 | 1.63 | 3.21 | 4.1 (Q68 3.5) |
 | Page-list (cached) | 1.09 | 1.45 | 1.82 | 3.7 (Q68 3.0) |
-| Page render (cached list) | 0.45 | 0.48 | 0.77 | 1.2 (Q68 1.0) |
+| Page render (cached list) | 0.45 | 0.48 | 0.77 | 2.5 (Q68 1.0) |
 | Search (cold: scan + parse) | 87.0 | 160.7 | 184.2 | 410 (Q68 330) |
 | Search (warm: cached + score) | 7.97 | 7.51 | 10.7 | 19 (Q68 16) |
 | Entry list (cold) | 84.5 | 159.0 | 189.3 | 400 (Q68 320) |
@@ -115,13 +118,15 @@ test's header.
 | Panel document (`/panel/`) | 3.5 (first load) | 1.5 |
 
 Notes the tables carry. The runner is slower on the cold paths (its filesystem
-and the fixture generation). And the noise floor is real: the first post-merge
-run (issue #380's CI) landed on a slow runner whose search-warm median hit
-16.4 ms — ~2.2× the healthy 7.51 ms — reddening the old 16 ms bound. That is
-why the factor is 2.5× and not 2×: a bound under the enforcing machine's noise
-floor trips on noise. A planted 3× regression on the entry-list-warm path
-reddens the new bound locally (measured, then reverted); every observed runner
-sample, the slow one included, stays under every bound.
+and the fixture generation). And the noise floor is real and path-dependent:
+post-merge runs (issue #380's CI) reddened search-warm at 16.4 ms (~2.2× the
+healthy 7.51 ms) and, on a rerun, page-render at 1.24 ms — the fastest path is
+the noisiest, because a shared runner's fixed scheduling noise is proportionally
+dominant at 0.48 ms. That is why the rule pairs a 2.5× factor (slower paths)
+with a 2.0 ms absolute floor (page-render's bound is set by the floor). A
+planted 3× regression on the entry-list-warm path reddens its bound locally
+(measured, then reverted); every observed runner sample, the slow ones
+included, stays under every bound.
 
 The two HTTP environments disagree — Apache serving a real content tree is
 slower than loopback `php -S` on a fresh install — and that is the point of
