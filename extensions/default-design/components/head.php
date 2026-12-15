@@ -12,15 +12,71 @@ use gestalt\Locale;
  * @var \gestalt\Site $site The installation's site surface — always present.
  * @var \gestalt\Page|null $page The page being rendered, for page doors.
  * @var \gestalt\Collection|null $collection The collection, for entry doors.
+ * @var \gestalt\Entry|null $entry The entry being rendered, for entry doors (DES-08 reads the SEO groups from it).
  * @var string|null $locale Current locale, defaulted below.
  */
 
 $locale = $locale ?? $site->option('site.language', 'en');
-$pageTitle = isset($page) ? e($page->title()) : (isset($collection) ? e($collection->name()) : '');
-$siteTitle = e($site->option('site.title', 'gestalt'));
-$description = isset($collection)
-    ? e($collection->name() . ' — ' . $site->option('site.description', ''))
-    : e($site->option('site.description', ''));
+// Raw until the echo: the attribute gate (AttributeContextEscapingTest)
+// measures what reaches an attribute — every sink wraps with e() at the
+// echo, the values stay raw here (double-escaping would show &amp;).
+$pageTitle = isset($page) ? (string) $page->title() : (isset($collection) ? $collection->name() : '');
+$siteTitle = (string) $site->option('site.title', 'gestalt');
+
+// DES-08 — the SEO field groups reach the head. The decision, named in the
+// row: WIRE (the groups are advertised in the designer guide and pulled into
+// blueprints — decorative fields are not kept). The entry door reads the
+// entry's fields; the page door reads the page's front matter; both fall
+// back to the values this head carried before. JSON-LD is the natural
+// sibling and stays a separate ticket (the row's decision: the row exists
+// for the filled-but-unread contradiction).
+$seoFields = [];
+if (isset($entry)) {
+    // The @var contract above IS the guard: the scope's entry is a
+    // gestalt\Entry (the router injects it), method_exists would be a
+    // second source of truth that PHPStan rightly refuses.
+    $seoFields = [
+        'seo_title' => (string) ($entry->get('seo_title') ?? ''),
+        'seo_description' => (string) ($entry->get('seo_description') ?? ''),
+        'seo_image' => (string) ($entry->get('seo_image') ?? ''),
+    ];
+} elseif (isset($page)) {
+    // The page door reads the SAME fields through Page::content($field) —
+    // the shipped accessor. The Content class itself is a module internal
+    // (Decision 0031 § 2: extensions reach modules through hooks and the
+    // public model surface, never internals) — the boundary gate measures
+    // it, and the accessor keeps the reading inside the designed door.
+    $seoFields = [
+        'seo_title' => (string) $page->content('seo_title'),
+        'seo_description' => (string) $page->content('seo_description'),
+        'seo_image' => (string) $page->content('seo_image'),
+    ];
+}
+$seoTitle = trim((string) ($seoFields['seo_title'] ?? ''));
+$seoDescription = trim((string) ($seoFields['seo_description'] ?? ''));
+$seoImage = trim((string) ($seoFields['seo_image'] ?? ''));
+
+// The title: seo_title replaces the page/collection title inside the
+// shipped shape ("X — site"), falling back to the old value when unset.
+// Raw — every echo wraps with e() (the attribute gate's measurement).
+$titlePart = $seoTitle !== '' ? $seoTitle : $pageTitle;
+$title = $titlePart !== '' ? "$titlePart — $siteTitle" : $siteTitle;
+
+// The description: seo_description first, then the old fallback; EMPTY
+// omits the tag (the starter config ships no description — the acceptance's
+// second half: no empty meta noise).
+$description = $seoDescription !== ''
+    ? $seoDescription
+    : (isset($collection)
+        ? $collection->name() . ' — ' . $site->option('site.description', '')
+        : (string) $site->option('site.description', ''));
+$description = trim($description);
+
+// The image: portable references (/uploads/...) made absolute — og:image
+// must be crawlable. Already-absolute values ride as written.
+$imageUrl = $seoImage === ''
+    ? ''
+    : (preg_match('#^https?://#', $seoImage) === 1 ? $seoImage : absolute_url($seoImage));
 
 // Build the current URL path for hreflang alternates
 $currentPath = rtrim(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/');
@@ -41,15 +97,34 @@ $isRtl = Locale::isRtl($locale);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="<?= $description ?>">
-    <title><?= $pageTitle ? "$pageTitle — $siteTitle" : $siteTitle ?></title>
+    <?php if ($description !== ''): ?>
+    <meta name="description" content="<?= e($description) ?>">
+    <?php endif; ?>
+    <title><?= e($title) ?></title>
+    <meta property="og:title" content="<?= e($title) ?>">
+    <meta property="og:type" content="website">
+    <?php if ($description !== ''): ?>
+    <meta property="og:description" content="<?= e($description) ?>">
+    <?php endif; ?>
+    <?php if ($imageUrl !== ''): ?>
+    <meta property="og:image" content="<?= e($imageUrl) ?>">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="<?= e($imageUrl) ?>">
+    <?php endif; ?>
+    <meta name="twitter:title" content="<?= e($title) ?>">
+    <?php /* DES-08 — the duplicate-content guard the locale prefixes need:
+       absolute, following the site's own prefix rule (Locale::urlFor — the
+       same door the hreflang alternates ride). */ ?>
+    <link rel="canonical" href="<?= e(absolute_url(Locale::urlFor($relativePath, $locale))) ?>">
     <?php if (count($availableLocales) > 1): ?>
+        <?php /* DES-08 — self-referencing: the page lists ITSELF (Google's
+       expectation; main's loop skipped the active locale) and every href is
+       absolute. The prefix rule is Locale::urlFor's: the default locale
+       carries none. */ ?>
         <?php foreach ($availableLocales as $altLocale): ?>
-            <?php if ($altLocale !== $locale): ?>
-                <link rel="alternate" hreflang="<?= $altLocale ?>" href="<?= url("/{$altLocale}{$relativePath}") ?>">
-            <?php endif; ?>
+            <link rel="alternate" hreflang="<?= $altLocale ?>" href="<?= e(absolute_url(Locale::urlFor($relativePath, $altLocale))) ?>">
         <?php endforeach; ?>
-        <link rel="alternate" hreflang="x-default" href="<?= url("/{$defaultLocale}{$relativePath}") ?>">
+        <link rel="alternate" hreflang="x-default" href="<?= e(absolute_url(Locale::urlFor($relativePath, $defaultLocale))) ?>">
     <?php endif; ?>
     <?php /* GODFILE-18: the frontend stylesheets, in cascade order — the
        order IS the contract (tests/core/SiteHeadStylesheetOrderTest pins
