@@ -173,28 +173,4 @@ class JsonResponse
         echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
-    /**
-     * Send a paginated response.
-     *
-     * @param array $items List of items for the current page.
-     * @param int $currentPage Current page number.
-     * @param int $perPage Items per page.
-     * @param int $total Total items across all pages.
-     * @param string $message Optional message.
-     */
-    public static function paginated(array $items, int $currentPage, int $perPage, int $total, string $message = ''): void
-    {
-        $lastPage = max(1, (int) ceil($total / $perPage));
-        $data = [
-            'items' => $items,
-            'pagination' => [
-                'currentPage' => $currentPage,
-                'perPage' => $perPage,
-                'total' => $total,
-                'lastPage' => $lastPage,
-                'hasMore' => $currentPage < $lastPage,
-            ],
-        ];
-        self::sendJson(ResponseType::SUCCESS, $data, $message);
-    }
 }
