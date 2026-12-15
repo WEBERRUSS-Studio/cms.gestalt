@@ -128,6 +128,7 @@ class DoctorCommand extends Command
             DoctorChecks::mbstring(),
             DoctorChecks::gd(),
             DoctorChecks::zipExtension(),
+            DoctorChecks::opcachePosture(),
         DoctorChecks::assetVariants($root),
             DoctorChecks::writableDirs($root),
             DoctorChecks::curlExtension(self::webhooksActive()),
