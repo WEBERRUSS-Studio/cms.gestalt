@@ -37,10 +37,85 @@ final class ContentDirectoryListingTest extends TestCase
     protected function tearDown(): void
     {
         foreach ($this->createdDirs as $dir) {
-            @rmdir($dir);
+            if (is_dir($dir)) {
+                foreach (scandir($dir) as $f) {
+                    if ($f !== '.' && $f !== '..') {
+                        @unlink($dir . '/' . $f);
+                    }
+                }
+                @rmdir($dir);
+            }
         }
         Cache::instance()->forget('content_directories');
         parent::tearDown();
+    }
+
+    public function testAPageWrittenForTheFirstTimeEntersTheRoutersDirectoryMap(): void
+    {
+        // QUALITY-73 (assessment N8), red first: the router resolves pages
+        // through this map — one hour of cache. An editor creates a page in
+        // the panel and the public site answers 404 until someone runs
+        // clear:cache. Neither create nor delete touched the key.
+        $slug = 'q73-first-' . substr(md5((string) mt_rand()), 0, 6);
+        $dir = $this->scratchDir . '/95.' . $slug;
+        $this->createdDirs[] = $dir;
+
+        Page::contentDirectories(); // the live site's map, cached BEFORE the page exists
+
+        mkdir($dir, 0755, true);
+        $page = (new \gestalt\Site())->newPage($dir, $slug);
+        $saved = $page->save(['title' => 'Q73', 'content' => 'First save.']);
+        $this->assertIsNotArray($saved, 'fixture save hit the conflict door: ' . json_encode($saved));
+        $this->assertTrue((bool) $saved);
+
+        $names = array_map('basename', Page::contentDirectories());
+        $this->assertContains(
+            '95.' . $slug,
+            $names,
+            'the first write of a page must enter the directory map the router resolves through'
+        );
+
+        @unlink($dir . '/index.md');
+    }
+
+    public function testADeletedPageLeavesTheRoutersDirectoryMap(): void
+    {
+        // The other face: the map keeps a deleted page's directory for its
+        // TTL — the router carries a ghost path (404 by content absence,
+        // but the inventory, export and verifier read the same map).
+        $slug = 'q73-gone-' . substr(md5((string) mt_rand()), 0, 6);
+        $dir = $this->scratchDir . '/94.' . $slug;
+        mkdir($dir, 0755, true);
+        file_put_contents($dir . '/index.md', "---\ntitle: Ghost\n---\n\nBody.\n");
+
+        Page::contentDirectories(); // cached WHILE the page exists
+
+        $page = (new \gestalt\Site())->newPage($dir, $slug);
+        $this->assertTrue($page->delete());
+
+        $names = array_map('basename', Page::contentDirectories());
+        $this->assertNotContains('94.' . $slug, $names, 'the delete must leave the map, not age out for an hour');
+    }
+
+    public function testTheRemovedPagesContentCacheEntryIsReallyForgotten(): void
+    {
+        // The rot found in the same grep (N8): PageFileRemover forgot
+        // 'page:content:<slug>' — a key form the page cache NEVER writes.
+        // The real form is 'page_content:<md5(directory)>:<locale>'
+        // (Page::loadContent). Pin the real one: after the delete, the
+        // entry is gone; the dead forget line provided only false comfort.
+        $slug = 'q73-key-' . substr(md5((string) mt_rand()), 0, 6);
+        $dir = $this->scratchDir . '/93.' . $slug;
+        mkdir($dir, 0755, true);
+        file_put_contents($dir . '/index.md', "---\ntitle: Cached\n---\n\nBody.\n");
+
+        $page = (new \gestalt\Site())->newPage($dir, $slug);
+        $key = 'page_content:' . md5($dir) . ':' . config('locale.default_locale', 'en');
+        cache()->set($key, ['data' => ['title' => 'ghost'], 'v' => 'whatever'], 3600);
+        $this->assertNotNull(cache()->get($key), 'the fixture entry must exist before the delete');
+
+        $this->assertTrue($page->delete());
+        $this->assertNull(cache()->get($key), "the removed page's content entry ({$key}) survives the delete");
     }
 
     public function testTheListingIsAbsoluteOrderedAndSkipsDotDirectories(): void
