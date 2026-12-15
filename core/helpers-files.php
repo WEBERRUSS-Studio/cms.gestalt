@@ -14,18 +14,56 @@ declare(strict_types=1);
  * notice. Signatures unchanged.
  */
 
+if (!function_exists('writeContentsToHandle')) {
+    /**
+     * Write the whole payload to an open handle — and accept ONLY the
+     * complete write (QUALITY-72).
+     *
+     * Under disk pressure `fwrite()` commonly SUCCEEDS SHORT: it returns a
+     * count below `strlen($data)`, not false. Treating that as success
+     * renames a truncated buffer over the real content file while the
+     * caller reads the count as written — the measured heart of the
+     * atomic-write promise broken. A short write, a failed write and a
+     * failed flush are all failure here; the caller closes the handle and
+     * removes the temp file.
+     *
+     * @param resource $handle A handle opened for writing.
+     * @param string $data The payload.
+     * @return int|false Bytes written on a complete write, false otherwise.
+     */
+    function writeContentsToHandle($handle, string $data): int|false
+    {
+        $bytes = @fwrite($handle, $data);
+        if ($bytes === false || $bytes !== strlen($data)) {
+            return false;
+        }
+        if (@fflush($handle) === false) {
+            return false;
+        }
+        return $bytes;
+    }
+}
+
 if (!function_exists('atomicFilePutContents')) {
     /**
      * Atomically write data to a file using a temp file and rename.
      *
      * Writes to a temporary file in the same directory, then atomically
-     * renames it to the target filename to prevent partial writes.
+     * renames it to the target filename to prevent partial writes. A short
+     * write at the handle seam aborts before the rename
+     * (writeContentsToHandle, QUALITY-72) — the target keeps its bytes.
      * There is deliberately no lock flag: a lock taken on the temporary file
      * this function is about to rename excludes nobody - no other process ever
      * opens that path, and rename() is not blocked by a lock on the destination.
      * A caller that must serialise a read-modify-write wraps it in
      * withContentWriteLock(); the rename here guarantees only that no partial
      * file is ever visible.
+     *
+     * The rename's `copy()` fallback is NOT atomic — it exists for the
+     * cross-filesystem case (a temp that cannot rename onto the target). The
+     * temp is created in the target's own directory, so no shipped hosting
+     * has taken that path in measurement; it stays as the refusal-last
+     * resort, and a caller must not assume atomicity when it does.
      *
      * @param string $filename The target file path.
      * @param string $data The data to write.
@@ -53,15 +91,18 @@ if (!function_exists('atomicFilePutContents')) {
             return false;
         }
 
-        $bytes = @fwrite($handle, $data);
+        $bytes = writeContentsToHandle($handle, $data);
         if ($bytes === false) {
             fclose($handle);
             @unlink($tmpFile);
             return false;
         }
-
-        fflush($handle);
-        fclose($handle);
+        if (@fclose($handle) === false) {
+            // An fclose error must not reach the rename path either —
+            // buffered bytes can still be lost after a good fwrite.
+            @unlink($tmpFile);
+            return false;
+        }
 
         // Atomic rename to target
         if (!@rename($tmpFile, $filename)) {
