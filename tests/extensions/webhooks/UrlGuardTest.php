@@ -230,7 +230,7 @@ final class UrlGuardTest extends TestCase
     {
         return [
             'loopback v4' => ['http://127.0.0.1/hook'],
-            'RFC1918 10/8' => ['http://10.0.0.1/hook'],
+            'RFC1918 10/8' => ['http://10.10.0.1/hook'],
             'RFC1918 172.16/12' => ['http://172.16.0.1/hook'],
             'RFC1918 192.168/16' => ['http://192.168.1.1/hook'],
             'link-local metadata hop' => ['http://169.254.169.254/latest/meta-data/'],
