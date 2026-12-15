@@ -98,4 +98,100 @@ final class CspPolicyTest extends TestCase
         $policy = Headers::buildCspPolicy('abc123', 'app');
         $this->assertStringContainsString("script-src 'self' 'nonce-abc123';", $policy);
     }
+
+    // ── SEC-12 / Decision 0089: frame-src — default-deny stays ──────────────
+
+    /**
+     * The shipped video block renders youtube-nocookie/vimeo iframes while
+     * the policy had no frame-src at all — the CSP fallback refused every
+     * cross-origin frame, so the block loaded empty on any real page. The
+     * declared hosts ride frame-src; every other frame origin stays refused
+     * (the directive names the allowlist and nothing else).
+     */
+    public function testFrameSrcAdmitsTheDeclaredEmbedOrigins(): void
+    {
+        $policy = Headers::buildCspPolicy(null, 'frontend', ['www.youtube-nocookie.com', 'player.vimeo.com']);
+        $this->assertMatchesRegularExpression(
+            '/frame-src\s+[^;]*\bwww\.youtube-nocookie\.com\b[^;]*;/',
+            $policy,
+            'frame-src must admit the declared embed origins, got: ' . $policy
+        );
+        $this->assertMatchesRegularExpression(
+            '/frame-src\s+[^;]*\bplayer\.vimeo\.com\b[^;]*;/',
+            $policy,
+            'frame-src must admit the declared embed origins, got: ' . $policy
+        );
+        $this->assertMatchesRegularExpression('/frame-src[^;]*\x27self\x27/', $policy,
+            'same-origin frames stay admitted (the default-deny floor)');
+    }
+
+    /**
+     * A package that declares no embed host gets the default-deny answer,
+     * made explicit: `frame-src 'self'` — the effective behavior of today,
+     * named as a directive instead of riding the default-src fallback.
+     */
+    public function testFrameSrcWithoutDeclarationsIsSelfOnly(): void
+    {
+        $policy = Headers::buildCspPolicy(null, 'frontend');
+        $this->assertStringContainsString('frame-src \'self\';', $policy,
+            'the directive must appear even with no declarations — the policy learned frame-src');
+        $this->assertDoesNotMatchRegularExpression('/frame-src\s+[^;]*\S+\.\S+[^;]*;/', $policy,
+            'no declarations means no admitted origins');
+    }
+
+    /**
+     * The manifest is package data: the policy builder never breaks on it,
+     * it simply does not admit what it cannot parse. Bare origins (and the
+     * `*.` subdomain wildcard — a CSP source expression, not a scheme or a
+     * path) ride; scheme, path, port and whitespace do not.
+     */
+    public function testFrameSrcIgnoresMalformedHosts(): void
+    {
+        $policy = Headers::buildCspPolicy(null, 'frontend', [
+            'https://evil.example',        // scheme — not a bare origin
+            'sneaky.example/path',         // path — not a bare origin
+            'bad.example:8443',            // port — not a bare origin
+            'ok.example',                  // a bare origin
+            '*.cdn.example',               // the subdomain wildcard — a CSP source expression
+        ]);
+        $this->assertStringContainsString('ok.example', $policy);
+        $this->assertStringContainsString('*.cdn.example', $policy);
+        $this->assertStringNotContainsString('evil.example', $policy, 'a scheme-carrying entry must not ride');
+        $this->assertStringNotContainsString('sneaky.example', $policy, 'a path-carrying entry must not ride');
+        $this->assertStringNotContainsString('bad.example', $policy, 'a port-carrying entry must not ride');
+    }
+
+    /**
+     * The declaration surface: the starter design's manifest names the hosts
+     * its video block actually renders (Decision 0089). State-free read —
+     * the manifest is the declaration, the builder is the admission.
+     */
+    public function testTheStarterDesignDeclaresItsEmbedHosts(): void
+    {
+        $manifest = json_decode(
+            (string) file_get_contents(BASE_PATH . '/extensions/default-design/extension.json'),
+            true
+        );
+        $this->assertIsArray($manifest);
+        $this->assertSame(
+            ['www.youtube-nocookie.com', 'player.vimeo.com'],
+            $manifest['embed_hosts'] ?? null,
+            'the starter design declares the two hosts its video block renders'
+        );
+    }
+
+    /**
+     * The aggregation loop: activated design extensions contribute their
+     * declared hosts. The suite's state activates default-design
+     * (default_activated — measured), so the two hosts ride; the contract
+     * holds for any activated design package.
+     */
+    public function testDeclaredEmbedHostsRideTheActivatedDesignPackages(): void
+    {
+        $hosts = Headers::declaredEmbedHosts();
+        $this->assertIsArray($hosts);
+        $this->assertContains('www.youtube-nocookie.com', $hosts,
+            'the activated starter design contributes its declared embed hosts');
+        $this->assertContains('player.vimeo.com', $hosts);
+    }
 }

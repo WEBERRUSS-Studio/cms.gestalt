@@ -223,15 +223,52 @@ for path in "${PROTECTED_PATHS[@]}"; do
     fi
 done
 
+# SEC-12 (Decision 0089) — the embed CSP posture joins the drill set: the
+# policy must have learned frame-src, and the activated design package's
+# declared embed hosts must ride it. The shipped video block renders
+# youtube-nocookie/vimeo iframes; with no frame-src the fallback refused
+# every cross-origin frame and the block loaded empty — the probe's FAIL is
+# that bug's shape on a running server. Keep in sync with
+# extensions/default-design/extension.json's embed_hosts and the pins in
+# tests/core/security/CspPolicyTest.php. The assertion holds on installs
+# running the starter design (the documented install posture); an install
+# running no design package declares no embed hosts — its frame-src carries
+# 'self' only, and this script's EMBED_ORIGINS list is the operator's knob.
+EMBED_ORIGINS=(
+    "www.youtube-nocookie.com"
+    "player.vimeo.com"
+)
+
+csp_header=$(curl -L --max-time 15 -s -D - -o /dev/null "${CURL_ARGS[@]+"${CURL_ARGS[@]}"}" "$BASE/" 2>/dev/null \
+    | grep -i '^content-security-policy:' | head -1 | cut -d: -f2-)
+
+csp_ok=1
+if [ -z "$csp_header" ]; then
+    echo "FAIL — no Content-Security-Policy header at $BASE/ (the policy door is silent)"
+    csp_ok=0
+elif ! printf '%s' "$csp_header" | grep -q 'frame-src'; then
+    echo "FAIL — the CSP carries no frame-src: the policy never learned the directive (SEC-12's bug shape)"
+    csp_ok=0
+else
+    for origin in "${EMBED_ORIGINS[@]}"; do
+        if ! printf '%s' "$csp_header" | grep -q "frame-src[^;]*${origin}"; then
+            echo "FAIL — frame-src does not admit ${origin} (the declared embed host is missing from the policy)"
+            csp_ok=0
+        fi
+    done
+fi
+
 echo
-if [ "$exposed" -eq 0 ]; then
-    echo "OK — $probed protected paths refused at $BASE (site serves: root $root_status)"
+if [ "$exposed" -eq 0 ] && [ "$csp_ok" -eq 1 ]; then
+    echo "OK — $probed protected paths refused at $BASE (site serves: root $root_status); the embed CSP posture holds"
     exit 0
 fi
 
-echo "FAIL — $exposed of $probed protected paths are reachable at $BASE"
-echo
-echo "The server in front of this install is not applying the shipped rules."
-echo "Apache: the directory's own .htaccess decides (a parent guard is not final)."
-echo "nginx:  copy the deny block from nginx.conf into the server block."
+if [ "$exposed" -gt 0 ]; then
+    echo "FAIL — $exposed of $probed protected paths are reachable at $BASE"
+    echo
+    echo "The server in front of this install is not applying the shipped rules."
+    echo "Apache: the directory's own .htaccess decides (a parent guard is not final)."
+    echo "nginx:  copy the deny block from nginx.conf into the server block."
+fi
 exit 1
