@@ -16,11 +16,19 @@ This runbook is the procedural layer; the guide is the explanatory one.
 - **Shell access** to the host, as a user who can read and write the
   installation directory.
 - **PHP 8.3 or newer** — the floor; CI holds 8.3 and 8.4. Check with `php -v`.
+- **The `zip` extension** for the signed-channel update path — `update:apply`
+  unpacks the release package with it; the git-deploy path does not need it.
+  `doctor` reports its absence (a NOTE, or a WARN when `update.enabled` is on).
 - **The shipped server configs.** The webserver denies `.backups/`, `site/`
   and the other state directories at the server level; those deny rules are
   part of what `doctor` checks.
-- **Writable directories.** `content/`, `uploads/`, `site/` and the runtime
-  cache must be writable by the PHP user. `doctor` reports what is not.
+- **Writable directories.** `content/`, `uploads/`, `site/`, `.backups/`,
+  `.cache/` and `.logs/` must be writable by the PHP user — `doctor` reports
+  each one by name, and the two whose loss is quiet (`site/`, `.logs/`) name
+  the consequence: settings and the managed flag stop writing, the product log
+  falls back to `error_log`. **The curl extension** is checked too: without it
+  the webhooks dispatcher fatals on the first dispatch (an inactive webhooks
+  extension downgrades that to a warning).
 - **The CLI.** Every command below runs as `php cli/gestalt <command>` from
   the installation root.
 
@@ -94,17 +102,20 @@ Structural acts, from the terminal. The panel refuses them on a managed
 install (Decision 0060), so these are the operator's door:
 
 ```
-php cli/gestalt blueprint:show --collection=NAME      # the blueprint as JSON (--page=SLUG too)
-php cli/gestalt blueprint:validate --file=JSON        # the panel's rules + orphan report — no write
+php cli/gestalt blueprint:show --collection=NAME      # the stored fields, as a bare map (--page=SLUG too)
+php cli/gestalt blueprint:validate --file=JSON --collection=NAME   # the panel's rules + orphan report — no write
 php cli/gestalt blueprint:set --file=JSON --collection=NAME [--dry-run]
-php cli/gestalt collection:config --collection=NAME   # show / write _config.yml (--file= / --set=) [--dry-run]
+php cli/gestalt collection:config --collection=NAME   # show / write _config.yml (--file=<json> / --set=<json>) [--dry-run]
 php cli/gestalt collection:delete --name=NAME         # archives to .backups/ first [--yes]
 php cli/gestalt make:collection --name=NAME [--title=] [--fields=]
 php cli/gestalt make:entry COLLECTION --title=...
 ```
 
 `blueprint:validate` and `blueprint:set` carry the panel's own rules — the CLI
-is never the weakest write path. `blueprint:set` writes a backup to
+is never the weakest write path. Both need a scope — exactly one of `--page=SLUG`
+or `--collection=NAME`. One file shape to know: `blueprint:show` prints the bare
+fields map, while the file `validate` and `set` read must carry that map under a
+top-level `fields` object. `blueprint:set` writes a backup to
 `.backups/blueprints/` before the write and logs the act; `--dry-run` plans
 without writing. `collection:delete` asks for the name to be retyped unless
 `--yes`, so a pipe gets a refusal that points at the flag, never a hang.
@@ -198,11 +209,14 @@ which is why the flag rides along (Decision 0064).
 
 ```
 php cli/gestalt backup /path/to/backup-target                                   # create an archive (daily/weekly rotation)
-php cli/gestalt restore --archive=/path/to/gestalt-YYYY-MM-DD.tar.gz            # verify only
-php cli/gestalt restore --archive=/path/to/gestalt-YYYY-MM-DD.tar.gz --yes [--into=DIR]  # extract
+php cli/gestalt restore --archive=/path/to/backup-target/daily/gestalt-YYYY-MM-DD.tar.gz   # verify only
+php cli/gestalt restore --archive=/path/to/backup-target/daily/gestalt-YYYY-MM-DD.tar.gz --yes [--into=DIR]  # extract
 ```
 
-`restore` verifies the archive by default and extracts only with `--yes`.
+`restore` verifies the archive by default and extracts only with `--yes`. The
+archive lives under the target's rotation directory — `daily/` (or `weekly/`) —
+that is where `backup` just wrote it. `--into=DIR` extracts into a directory
+that **already exists**: create the scratch target first.
 **Test your restore.** A backup you have never restored is a hope, not a plan.
 
 ### The `.backups/` directory
