@@ -12,9 +12,10 @@ use gestalt\Site;
  *
  * The panel keeps the blueprint reads; this is the same view for the operator
  * channel: the stored fields of a page (--page=) or a collection
- * (--collection=) as JSON. The shapes mirror the panel's reads — a page's raw
- * stored fields, a collection's exported blueprint — so what the terminal
- * prints is what the editor shows.
+ * (--collection=) as JSON. Both scopes print the STORED raw map — the drill
+ * measured (OPR-12) that printing the collection's normalized export instead
+ * made the documented show → edit → set lifecycle write a bloated file while
+ * the dry run answered phantom diffs against the stored raw.
  */
 class BlueprintShowCommand extends Command
 {
@@ -54,7 +55,7 @@ class BlueprintShowCommand extends Command
                 $console->error("Collection '{$collection}' not found.");
                 return 1;
             }
-            $fields = $found->blueprint()->export();
+            $fields = $found->rawBlueprintFields();
         }
 
         $json = json_encode($fields, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);

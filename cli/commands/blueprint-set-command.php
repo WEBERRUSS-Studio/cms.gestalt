@@ -7,14 +7,18 @@ namespace gestalt\CLI;
 use gestalt\Collection;
 use gestalt\Log;
 use gestalt\Site;
+use gestalt\utils\YamlParser;
 
 /**
  * blueprint:set — the structure write on the terminal (Decision 0060, E5).
  *
  * The operator channel's write path: validate (the panel's rules, shared
- * with blueprint:validate) → back up the target `_fields.yml` to
- * `.backups/blueprints/<scope>/<target>/<ts>_fields.yml` → write through the
- * module surface (Page::saveBlueprintFields(), Collection::saveBlueprint()) →
+ * with blueprint:validate) → back up the previous blueprint to
+ * `.backups/blueprints/<scope>/<target>/<ts>_fields.yml` (the `_fields.yml`
+ * file when it exists, the stored `_config.yml` fields when that is where
+ * the blueprint lives — OPR-12: the file-only copy silently no-oped on the
+ * shipped collections) → write through the module surface
+ * (Page::saveBlueprintFields(), Collection::saveBlueprint()) →
  * the same cache invalidation the endpoints do → one log line. `--dry-run`
  * prints exactly what would change and exits 0 without touching anything.
  *
@@ -58,7 +62,7 @@ class BlueprintSetCommand extends Command
             return 1;
         }
 
-        $errors = BlueprintValidateCommand::validateFieldMap($fields);
+        $errors = BlueprintValidateCommand::validateFieldMap($fields, $collection !== '' ? 'collection' : 'page');
         if ($errors !== []) {
             foreach ($errors as $field => $message) {
                 $console->error("{$field}: {$message}");
@@ -73,7 +77,7 @@ class BlueprintSetCommand extends Command
                 $console->error("Collection '{$collection}' not found.");
                 return 1;
             }
-            $current = self::storedCollectionBlueprint($target);
+            $current = $target->rawBlueprintFields();
             $fieldsFile = $target->directory() . '/_fields.yml';
         } else {
             $target = (new Site())->find($page);
@@ -100,9 +104,25 @@ class BlueprintSetCommand extends Command
             return 1;
         }
         $backup = $backupDir . '/' . date('Y-m-d_His') . '_fields.yml';
-        if (is_file($fieldsFile) && !@copy($fieldsFile, $backup)) {
-            $console->error("Could not back up {$fieldsFile} — nothing written.");
-            return 1;
+        if (is_file($fieldsFile)) {
+            if (!@copy($fieldsFile, $backup)) {
+                $console->error("Could not back up {$fieldsFile} — nothing written.");
+                return 1;
+            }
+        } elseif ($current !== []) {
+            // The backup captures what the previous blueprint IS, not one
+            // file path (OPR-12, drill F5): the shipped collections carry
+            // their fields inside `_config.yml` and have no `_fields.yml` —
+            // copying the absent file silently no-oped while the write went
+            // through unbacked. The stored fields are written out in the
+            // `_fields.yml` format the backup directory speaks. After the
+            // write the new `_fields.yml` wins for blueprint.fields —
+            // loadConfig's documented precedence, the same rule the panel's
+            // editor writes under.
+            if (atomicFilePutContents($backup, YamlParser::dumpFields($current)) === false) {
+                $console->error('Could not write the backup — nothing written.');
+                return 1;
+            }
         }
 
         // The module surface writes + invalidates: Page::saveBlueprintFields()
@@ -137,16 +157,6 @@ class BlueprintSetCommand extends Command
     // ==================================================================
     // Helpers
     // ==================================================================
-
-    /** The stored `_fields.yml` map of a collection (empty when no file). */
-    private static function storedCollectionBlueprint(Collection $collection): array
-    {
-        $blueprint = $collection->get('blueprint');
-        if (is_array($blueprint) && isset($blueprint['fields']) && is_array($blueprint['fields'])) {
-            return $blueprint['fields'];
-        }
-        return [];
-    }
 
     /** The dry-run report: exactly what would change. */
     private static function reportDiff(Console $console, string $scope, string $slug, array $current, array $fields): void
