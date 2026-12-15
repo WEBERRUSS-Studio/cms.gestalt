@@ -50,12 +50,20 @@ class PageBlueprint
     /**
      * Validate a field map from the simple editor.
      *
+     * The type list is per scope: the page editor ships its own
+     * (ALLOWED_TYPES), and the CLI passes the entry/field-type table for a
+     * collection (OPR-12 — the shipped `news` blueprint carries `datetime`,
+     * which only the entry surface offers, and validating it against the
+     * page list made the shipped collection fail its own check).
+     *
      * @param array<string,mixed> $fields
+     * @param list<string>|null $allowedTypes null keeps the page editor's list
      * @return array<string,string> field name => message; empty when valid
      */
-    public static function validate(array $fields): array
+    public static function validate(array $fields, ?array $allowedTypes = null): array
     {
         $errors = [];
+        $allowedTypes ??= self::ALLOWED_TYPES;
 
         if (!isset($fields['title'])) {
             $errors['title'] = 'The title field is required and cannot be removed.';
@@ -71,7 +79,7 @@ class PageBlueprint
                 continue;
             }
             $type = $config['type'] ?? 'text';
-            if (!in_array($type, self::ALLOWED_TYPES, true)) {
+            if (!in_array($type, $allowedTypes, true)) {
                 $errors[$name] = "Unknown field type: {$type}";
             }
         }
