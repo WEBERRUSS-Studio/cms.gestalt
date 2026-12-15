@@ -68,7 +68,7 @@ panel strip it; losing it means re-creating the webhook.
 
 | File | Method | Gate status |
 | --- | --- | --- |
-| `extensions/webhooks/api.php` | `GET ?action=list`, `POST action=create\|delete` | Authenticated session + `file.edit` permission + CSRF on writes + rate limit. Not in any `public_paths` — refused during a Password-Gate lockdown, which is correct for managing outbound integrations. |
+| `extensions/webhooks/api.php` | `GET ?action=list`, `POST action=create\|delete` | Authenticated session + `admin` permission + CSRF on writes + rate limit. Destination wiring is operator work (SEC-11, Decision 0090 §3 — the gate was `file.edit`, wider than the admin plumbing). Not in any `public_paths` — refused during a Password-Gate lockdown, which is correct for managing outbound integrations. |
 | `extensions/webhooks/panel.php` | GET | Same permission; standalone page or `?fragment=1` for the extension card. |
 
 ## CLI
@@ -81,8 +81,12 @@ None. This package has no batch commands.
   `delivery_timeout` and `delivery_budget_ms`. A product without a queue
   cannot defer: subscribers skipped at the budget are **dropped for that
   event**, logged with their id. The receiver's fix is a fast endpoint.
-- The SSRF check reads the host literal at create time; DNS rebinding after
-  create is not re-resolved. Production: subscribe HTTPS endpoints you own.
+- The SSRF check resolves the host at create AND at dispatch (SEC-11,
+  Decision 0090 §2 — resolve-then-check, fail-closed); obfuscated IP
+  literals (decimal, octal, hex) are refused at the door. The named
+  residual: DNS rebinding between the dispatch-time resolution and the
+  connect — bounded by `FOLLOWLOCATION=false`, the HMAC-signed delivery
+  and the budget wall. Production: subscribe HTTPS endpoints you own.
 - `X-Webhook-Delivery` is a per-attempt id, not a queue guarantee: retries
   (up to `max_retries`) get new delivery ids, receivers should dedupe on
   `(event, data, webhook_id)` if that matters to them.

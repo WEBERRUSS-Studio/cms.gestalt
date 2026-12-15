@@ -7,6 +7,7 @@ namespace gestalt\tests\extensions\webhooks;
 use gestalt\ManifestValidator;
 use PHPUnit\Framework\TestCase;
 use Webhooks\Store;
+use Webhooks\UrlGuard;
 
 require_once __DIR__ . '/../../../extensions/webhooks/lib/bootstrap.php';
 
@@ -33,6 +34,15 @@ final class WebhookManifestTest extends TestCase
             (string) file_get_contents(dirname(__DIR__, 3) . '/extensions/webhooks/extension.json'),
             true
         );
+        // SEC-11 / Decision 0090 §2: the listener-firing test below creates
+        // a subscription — hostnames resolve-then-check, and the suite never
+        // opens a socket, so the resolver seam answers a public address.
+        UrlGuard::useResolverForTests(static fn(string $host): array => ['93.184.216.34']);
+    }
+
+    protected function tearDown(): void
+    {
+        UrlGuard::useResolverForTests(null);
     }
 
     public function testTheManifestPassesTheInstallerGate(): void

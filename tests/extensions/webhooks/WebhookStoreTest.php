@@ -7,6 +7,7 @@ namespace gestalt\tests\extensions\webhooks;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Webhooks\Store;
+use Webhooks\UrlGuard;
 
 require_once __DIR__ . '/../../../extensions/webhooks/lib/bootstrap.php';
 
@@ -38,12 +39,17 @@ final class WebhookStoreTest extends TestCase
         $this->stateFile = $dir . '/webhooks.json';
         Store::useStateFileForTests($this->stateFile);
         Store::useConfigForTests(null); // portable defaults
+        // SEC-11 / Decision 0090 §2: hostnames resolve-then-check — the
+        // suite never opens a socket either, so the resolver seam answers
+        // a public address for every create in this file.
+        UrlGuard::useResolverForTests(static fn(string $host): array => ['93.184.216.34']);
     }
 
     protected function tearDown(): void
     {
         Store::useStateFileForTests(null);
         Store::useConfigForTests(null);
+        UrlGuard::useResolverForTests(null);
     }
 
     public function testCreateStoresAndAnswersTheSecretOnce(): void

@@ -217,6 +217,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 
 ### Security
 
+- **Webhook destinations can no longer point the server at itself — obfuscated IP literals (decimal/octal/hex) are refused at the door, hostnames resolve-then-check at the create AND the dispatch door (fail-closed), and the wiring door moved from `file.edit` to `admin`** (SEC-11, Decision 0090; issue #467).
 - **The ordinary log path strips CR/LF too — `Log::write` rides the alarm channel's escape: a submitted identity carrying a break (the failed-login first character) can no longer forge a monthly-log line, the payload stays visible as its escape; JSON-escaped context pinned safe** (SEC-14, #452)
 
 - **Static `uploads/` responses answer `Content-Security-Policy: default-src 'none'` + `X-Content-Type-Options: nosniff` in both shipped server configs — a direct-opened SVG can fetch nothing, while its external references and every `<img>` embed stay legal** (Decision 0070, #322).

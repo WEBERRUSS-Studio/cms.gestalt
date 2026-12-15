@@ -50,7 +50,7 @@ final class WebhookApiEndpointTest extends TestCase
      * @param array<string,string> $server extra $_SERVER lines
      * @return array{status:int, body: mixed}
      */
-    private function spawn(string $method, bool $authed, ?array $post, array $server = []): array
+    private function spawn(string $method, bool $authed, ?array $post, array $server = [], string $role = 'admin'): array
     {
         $child = $this->dir . '/child.php';
         $serverLines = '';
@@ -58,7 +58,7 @@ final class WebhookApiEndpointTest extends TestCase
             $serverLines .= "\$_SERVER[" . var_export($key, true) . "] = " . var_export($value, true) . ";\n";
         }
         $authLines = $authed
-            ? "\$_SESSION['auth_user'] = ['username' => 'tester', 'role' => 'admin', 'logged_in_at' => time(), 'last_activity' => time(), 'password_changed_at' => time()];\n"
+            ? "\$_SESSION['auth_user'] = ['username' => 'tester', 'role' => '" . $role . "', 'logged_in_at' => time(), 'last_activity' => time(), 'password_changed_at' => time()];\n"
               . "\$_SESSION['_csrf_token_pool'] = ['testtoken'];\n"
             : '';
         file_put_contents(
@@ -75,6 +75,11 @@ final class WebhookApiEndpointTest extends TestCase
             . $serverLines
             . "\$_POST = json_decode(\$argv[4], true) ?: [];\n"
             . "register_shutdown_function(function () { echo \"\\nSTATUS:\" . (http_response_code() ?: 200); });\n"
+            // SEC-11 / Decision 0090 §2: hostnames resolve-then-check — the
+            // child injects the resolver seam BEFORE the endpoint loads (its
+            // require_once then dedupes), so the suite never opens a socket.
+            . "require \$argv[2] . '/extensions/webhooks/lib/bootstrap.php';\n"
+            . "\Webhooks\UrlGuard::useResolverForTests(static fn(string \$host): array => ['93.184.216.34']);\n"
             . "require \$argv[2] . '/extensions/webhooks/api.php';\n"
         );
 
@@ -127,5 +132,26 @@ final class WebhookApiEndpointTest extends TestCase
         $this->assertSame(200, $list['status']);
         $this->assertCount(1, $list['body']['webhooks'] ?? []);
         $this->assertArrayNotHasKey('secret', $list['body']['webhooks'][0]);
+    }
+
+    /**
+     * SEC-11 / Decision 0090 §3: the wiring door moved from `file.edit` to
+     * `admin` — destination wiring is operator work. A redakteur (who held
+     * file.edit) is refused at both the write and the read door.
+     */
+    public function testTheWiringDoorIsAdminOnly(): void
+    {
+        $write = $this->spawn('POST', true, [
+            'action' => 'create',
+            'url' => 'https://example.com/hook',
+            'event' => 'entry.updated',
+        ], ['HTTP_X_CSRF_TOKEN' => 'testtoken'], role: 'redakteur');
+        $this->assertSame(403, $write['status'], json_encode($write['body']));
+
+        $list = $this->spawn('GET', true, null, [
+            'QUERY_STRING' => 'action=list',
+            'HTTP_X_CSRF_TOKEN' => 'testtoken',
+        ], role: 'redakteur');
+        $this->assertSame(403, $list['status']);
     }
 }
