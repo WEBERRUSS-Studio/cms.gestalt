@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace gestalt\CLI;
 
+use gestalt\Collection;
 use gestalt\ExtensionManager;
 use gestalt\ManagedMode;
 
@@ -46,6 +47,9 @@ class DoctorCommand extends Command
         // unauthenticated /health endpoint; doctor --json IS the health
         // story, and backup-status.json's age joins these checks.
         $results = array_merge(self::installChecks($root), self::managedExpectation($flags));
+        // The cron leg (OPR-08) rides the collected list too — the dead
+        // scheduler reddens both doors, console and --json alike.
+        $results[] = self::scheduledLegCheck();
         $results[] = $url !== ''
             ? $this->probeResult($root, $url)
             : DoctorChecks::shippedConfigs($root);
@@ -133,6 +137,70 @@ class DoctorCommand extends Command
             DoctorChecks::logRetention($root),
             DoctorChecks::backupStatusAge($root),
         ];
+    }
+
+    /**
+     * The staleness gate of the scheduled-publishing leg (OPR-08): entries
+     * due more than the grace ago answer a named FAIL — collection/slug and
+     * the overdue seconds, never the entry bodies (0068's alarm discipline;
+     * the list is capped at eight and counted). The heartbeat reads as the
+     * diagnosis: never-written says the cron line never ran, stale says it
+     * stopped.
+     *
+     * @return array{ok: bool, lines: list<string>}
+     */
+    private static function scheduledLegCheck(): array
+    {
+        PublishScheduledCommand::applyConfiguredTimezone();
+        $now = time();
+        $grace = PublishScheduledCommand::OVERDUE_GRACE_SECONDS;
+
+        $scheduled = 0;
+        $overdue = [];
+        $oldest = 0;
+
+        foreach (Collection::all() as $collection) {
+            foreach ($collection->getEntries() as $entry) {
+                if (strtolower((string) $entry->status()) !== 'scheduled') {
+                    continue;
+                }
+                $scheduled++;
+
+                $at = PublishScheduledCommand::parseDueAt((string) $entry->get('publish_at', ''));
+                if ($at === null || $at > $now) {
+                    continue;
+                }
+                if ($now - $at > $grace) {
+                    $overdue[] = sprintf('%s/%s (%ds past publish_at)', $collection->name(), $entry->slug(), $now - $at);
+                    $oldest = max($oldest, $now - $at);
+                }
+            }
+        }
+
+        if ($overdue === []) {
+            return ['ok' => true, 'lines' => ['Scheduled publishing: OK — '
+                . ($scheduled === 0
+                    ? 'no scheduled entries (the cron leg has nothing to run)'
+                    : "{$scheduled} scheduled entr" . ($scheduled === 1 ? 'y' : 'ies') . ", none more than {$grace}s overdue")]];
+        }
+
+        $hb = json_decode((string) @file_get_contents(PublishScheduledCommand::heartbeatPath()), true);
+        $last = is_array($hb) ? (int) ($hb['last_run'] ?? 0) : 0;
+
+        return ['ok' => false, 'lines' => [
+            sprintf(
+                'FAIL — publish:scheduled leg is not keeping up: %d entr%s more than %ds overdue (oldest %ds): %s%s',
+                count($overdue),
+                count($overdue) === 1 ? 'y' : 'ies',
+                $grace,
+                $oldest,
+                implode(', ', array_slice($overdue, 0, 8)),
+                count($overdue) > 8 ? ' (+more)' : ''
+            ),
+            $last === 0
+                ? '  no heartbeat on record (' . PublishScheduledCommand::heartbeatPath() . '): the cron line has never run'
+                : sprintf('  heartbeat: last run %ds ago — the cron line is missing, disabled, or failing', $now - $last),
+        ]];
     }
 
     /**
