@@ -82,4 +82,28 @@ interface ContentProvider
      * @return list<string>
      */
     public function pageDirectories(): array;
+
+    /**
+     * The discovery path's URL set (DES-09): every URL the sitemap may list
+     * — the pages (the homepage first, as the router serves it) and the
+     * published entries of every non-globals collection. A draft, a trashed
+     * entry or a globals singleton never rides: the protected-content
+     * posture is the provider's to keep, Core only serialises.
+     *
+     * `lastmod` is the module's own content knowledge — the file's mtime,
+     * null when the answer cannot be measured.
+     *
+     * @return list<array{path: string, lastmod: int|null}> root-relative paths, '' for the homepage
+     */
+    public function sitemapUrls(): array;
+
+    /**
+     * One collection's feed items (DES-09), newest first, published only —
+     * the same protected-content posture the sitemap keeps. The excerpt is
+     * the entry's own excerpt field, verbatim; escaping is the serializer's
+     * job, not the provider's.
+     *
+     * @return list<array{slug: string, title: string, date: string, excerpt: string}>
+     */
+    public function feedItems(string $collectionSlug, ?string $locale): array;
 }

@@ -110,6 +110,13 @@ extension package may also declare its own groups (`field_groups` in its
 manifest, same YAML shape); a package can add a group but never override one
 that lives in the project's `site/fields/`.
 
+The default design's head reads the `seo` group on every rendered page:
+`seo_title` rides the `<title>` (and `og:title`), `seo_description` the meta
+description (and `og:description`), `seo_image` the `og:image`/`twitter:image`
+— unset fields fall back to the page's own title and the site description.
+The `author`/`social` groups are yours to read (DES-08 wired the SEO trio;
+the rest stays operator surface).
+
 ### When a field only sometimes applies
 
 A field can carry an `if:` condition; the panel then shows it only when the
