@@ -222,6 +222,18 @@ class Log
      * @param string $message The log message.
      * @param array<string, mixed> $context Optional contextual data.
      */
+    /**
+     * The logs directory by door (OPR-08): the heartbeat pattern of
+     * bin/backup.sh places its status file under the install's logs dir, and
+     * the scheduled-publishing heartbeat follows it. A public door beats a
+     * second derivation of BASE_PATH/.logs — two sources drift (QUALITY-37's
+     * class), one door cannot.
+     */
+    public static function dir(): string
+    {
+        return self::getLogDir();
+    }
+
     public static function debug(string $message, array $context = []): void
     {
         self::write(self::DEBUG, $message, $context);
@@ -266,8 +278,7 @@ class Log
      * @param string $message The log message.
      * @param array<string, mixed> $context Optional contextual data.
      */
-    public static function critical(string $message, array $context = []): void
-    {
+    public static function critical(string $message, array $context = []): void    {
         self::write(self::CRITICAL, $message, $context);
     }
 }
