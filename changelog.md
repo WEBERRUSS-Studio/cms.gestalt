@@ -9,6 +9,7 @@ The full technical history lives in Git history and the version history in the c
 The first public release is planned as `0.1.0`; it is not published yet, so this section stays `[Unreleased]` until the publish act.
 
 ### Added
+- **The git-deploy path grows its migration door — `migrate:run` converges the migration record to the pulled tree, `doctor` fails an install whose record lags, `update:status` names the pending ids before the act** (UPDATE-03, Decision 0086; issue #460).
 - **The site gains a discovery path — `/robots.txt` (always, disallowing `/panel/` and `/api/`), `/sitemap.xml` (published pages and entries, lastmod, hreflang alternates, bounded paging) and one Atom feed per collection (`/{collection}/feed.xml`) — router routes, toggleable per install** (DES-09; issue #448).
 - **The generated API contract learns the gates' own refusals — every endpoint carries `401` (auth) and `429` (rate limit, limiter headers included), permission-gated endpoints `403` naming the permission — injected from the middleware facts, not hand-written per path** (API-03; issue #446).
 - **The update trust anchor meets a live key — the operator door `cli/gestalt update-trust:list | add | remove`, the union resolution refusing a key_id collision, and the product signing key pinned in `CMS_UPDATE_TRUSTED_KEYS`; the release tooling now guards the real artifact** (REL-03, Decision 0064; PR #406).

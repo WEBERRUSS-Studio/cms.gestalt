@@ -575,9 +575,14 @@ hiding them:
 `core/migrations/<from>_to_<to>-<slug>.php`; the applier runs every pending
 migration in the version gap after the file swap, and records each in
 `content/.migrations.json` (user-owned). `update:apply` drives that run and
-prints what it applied. On the git path the same `Migrator` runs after the
-pull — there is no separate migration command because the applier and the
-git runbook both call the one `Migrator::run()`.
+prints what it applied. On the git path the migration door is
+`cli/gestalt migrate:run` (Decision 0086): after the pull it converges the
+record to the tree — every migration whose target sits at-or-below the
+installed version and which the record never ran, oldest first. Idempotence
+is the convention that makes re-runs safe; a failed migration stays
+unrecorded, so the retry is honest. `update:status` names the pending ids
+before the act and `doctor` fails an install whose record lags its tree —
+the debt is visible, never silent.
 
 **The git-deploy runbook (the vendor-free fallback).** A managed install that
 is a git checkout updates with git — no platform, no studio key, no signed
@@ -589,14 +594,16 @@ php cli/gestalt backup
 # 2. pull the new version
 #    (the operator's git remote of choice; the public repo is the vendor-free source)
 git pull
-# 3. run the core migrations the new version carries — the one Migrator the
-#    applier uses brings content/.migrations.json up to the pulled version
-# 4. smoke: the site renders, the panel loads, update:status reports the new version
+# 3. run the migration door — the same Migrator the applier uses, converging
+#    content/.migrations.json to the pulled tree
+php cli/gestalt migrate:run
+# 4. smoke: the site renders, the panel loads, update:status reports the new
+#    version and no pending migrations
 ```
 
 The git path needs no studio-only credential, host, or knowledge: the source
 is the public repository, and the migration run is the one `Migrator` the
-applier uses. **The panel door stays closed throughout** — the update happens
+applier uses — behind the named `migrate:run` door. **The panel door stays closed throughout** — the update happens
 on the filesystem and the terminal; the panel's update endpoints keep
 returning 403 on a managed install, and nothing here reopens them.
 
