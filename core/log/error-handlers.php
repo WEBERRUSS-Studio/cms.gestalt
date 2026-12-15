@@ -48,7 +48,11 @@ final class ErrorHandlers
      */
     public static function respond(\Throwable $e): void
     {
-        error_log('[HANDLED THROWABLE] ' . $e->getMessage() . ' in ' . $e->getFile() . ' on line ' . $e->getLine());
+        $msg = $e->getMessage() . ' in ' . $e->getFile() . ' on line ' . $e->getLine();
+        error_log('[HANDLED THROWABLE] ' . $msg);
+        // OPR-07: the fatal-path companion — the product log is ONE named
+        // place for operator-visible errors; the server log keeps the raw copy.
+        Log::channel('[HANDLED THROWABLE]', $msg);
 
         if (headers_sent()) {
             return; // bytes already out — appending an envelope would be the half-sent defect
@@ -87,6 +91,7 @@ final class ErrorHandlers
         };
 
         error_log("[$levelName] $errstr in $errfile on line $errline");
+        Log::channel(strtoupper($levelName), "$errstr in $errfile on line $errline"); // OPR-07 companion
 
         if ($errno !== E_USER_ERROR && $errno !== E_RECOVERABLE_ERROR) {
             return true; // logged and swallowed — an incidental warning never replaces a healthy response
@@ -117,7 +122,9 @@ final class ErrorHandlers
             return;
         }
 
-        error_log("[FATAL] {$error['message']} in {$error['file']} on line {$error['line']}");
+        $msg = "{$error['message']} in {$error['file']} on line {$error['line']}";
+        error_log("[FATAL] $msg");
+        Log::channel('[FATAL]', $msg); // OPR-07 companion
 
         if (!headers_sent()) {
             self::discardBuffers();
@@ -138,7 +145,9 @@ final class ErrorHandlers
     {
         $debug = defined('DEBUG') && DEBUG;
 
-        error_log("[UNCAUGHT EXCEPTION] {$e->getMessage()} in {$e->getFile()} on line {$e->getLine()}");
+        $msg = "{$e->getMessage()} in {$e->getFile()} on line {$e->getLine()}";
+        error_log("[UNCAUGHT EXCEPTION] $msg");
+        Log::channel('[UNCAUGHT EXCEPTION]', $msg); // OPR-07 companion
 
         if (!headers_sent()) {
             self::discardBuffers();

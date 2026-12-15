@@ -76,7 +76,9 @@ class Events
                 }
             } catch (\Throwable $e) {
                 // Log but do not abort — one bad listener shouldn't break the request
-                error_log('[gestalt] Event listener failed: ' . $event . ' — ' . $e->getMessage());
+                $detail = 'Event listener failed: ' . $event . ' — ' . $e->getMessage();
+                error_log('[gestalt] ' . $detail);
+                Log::channel('[LISTENER]', $detail); // OPR-07 companion
             }
         }
 

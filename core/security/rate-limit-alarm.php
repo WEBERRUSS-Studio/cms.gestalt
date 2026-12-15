@@ -45,8 +45,12 @@ class RateLimitAlarm
             : '';
         self::$suppressed = 0;
         self::$lastAlarm = $now;
-        error_log('[RATE-LIMIT] fail-open — ' . $reason . ': ' . $file
-            . $carried . ' — allowing request');
+        $msg = 'fail-open — ' . $reason . ': ' . $file . $carried . ' — allowing request';
+        error_log('[RATE-LIMIT] ' . $msg);
+        // OPR-07 companion: Decision 0068's own signal used to reach the
+        // server log only. raise() is already windowed, so the channel ride
+        // is bounded by the same window.
+        Log::channel('[RATE-LIMIT]', $msg);
     }
 
     /** Drop the alarm window state — process state, like the limiter stats. */
