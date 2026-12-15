@@ -169,4 +169,44 @@ class CacheTest extends TestCase
             $levelProp->setValue(null, $savedLevel);
         }
     }
+
+    public function testAnUnusableStoreRunsDegradedNotFatal(): void
+    {
+        // QUALITY-75: a `.cache` that cannot be created used to throw from the
+        // constructor — a permission accident answered a 500-wave instead of
+        // running uncached. The corrupt-cache-FILE posture (miss, never fatal)
+        // extends to the store itself: degraded, every op misses, and the
+        // alarm is exactly one named log line.
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            $this->markTestSkipped('mkdir under /proc cannot be denied to a root reader');
+        }
+
+        $logDir = sys_get_temp_dir() . '/gestalt-cache-alarm-' . uniqid('', true);
+        $logProp = new \ReflectionProperty(\gestalt\Log::class, 'logDir');
+        $levelProp = new \ReflectionProperty(\gestalt\Log::class, 'minLevel');
+        $savedDir = $logProp->getValue();
+        $savedLevel = $levelProp->getValue();
+        $logProp->setValue(null, $logDir);
+        $levelProp->setValue(null, \gestalt\Log::WARNING);
+
+        try {
+            $cache = new Cache('/proc/q75-not-a-path/.cache'); // threw here before the fix
+
+            $this->assertFalse($cache->set('q75-key', 'payload'), 'a degraded store must not claim a write');
+            $this->assertNull($cache->get('q75-key'), 'the degraded store misses');
+            $this->assertFalse($cache->has('q75-key'));
+            $this->assertTrue($cache->forget('q75-key'), 'forgetting what is not there succeeds vacuously');
+            $this->assertSame(
+                'live',
+                $cache->remember('q75-remember', static fn (): string => 'live'),
+                'remember must still run the callback uncached'
+            );
+
+            $log = (string) @file_get_contents($logDir . '/' . date('Y-m') . '.log');
+            $this->assertStringContainsString('q75-not-a-path', $log, 'the degraded store alarms once, naming itself');
+        } finally {
+            $logProp->setValue(null, $savedDir);
+            $levelProp->setValue(null, $savedLevel);
+        }
+    }
 }

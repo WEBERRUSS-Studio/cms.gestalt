@@ -49,13 +49,16 @@ class ContentReader
      * Read one content file into its field map.
      *
      * @param string $raw The file contents.
+     * @param string|null $source File the content was read from, when known —
+     *                            the name a skipped-YAML-line alarm carries
+     *                            (QUALITY-75); the read itself is unchanged.
      * @return array<string,string> Field name (lowercased) => value.
      */
-    public static function read(string $raw): array
+    public static function read(string $raw, ?string $source = null): array
     {
         $raw = self::stripBom($raw);
         if (preg_match(self::FENCE, $raw, $fence)) {
-            return self::fromFence($fence[1], (string) substr($raw, strlen($fence[0])));
+            return self::fromFence($fence[1], (string) substr($raw, strlen($fence[0])), $source);
         }
 
         // The hard cut (FORMAT-04): no fence at byte 0 means no fields. The
@@ -92,10 +95,10 @@ class ContentReader
      * fence carries no content key (acceptance criterion 1 — the fence is
      * authoritative; the body is the fallback, never a second grammar).
      */
-    private static function fromFence(string $yaml, string $afterFence): array
+    private static function fromFence(string $yaml, string $afterFence, ?string $source = null): array
     {
         $fields = [];
-        foreach (YamlParser::parse($yaml) as $name => $value) {
+        foreach (YamlParser::parse($yaml, $source) as $name => $value) {
             $fields[strtolower((string) $name)] = self::normalize($value);
         }
 

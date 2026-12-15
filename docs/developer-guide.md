@@ -452,7 +452,10 @@ renderer.
   (tabs count as characters, not levels — indent with spaces).
 - Graceful degradation, by design: a malformed or unbalanced flow value stays
   the raw string; a type-lookalike a writer would quote is quoted by the
-  dumper; duplicate keys resolve last-wins.
+  dumper; duplicate keys resolve last-wins. A line the grammar cannot place is
+  skipped — the skip stays (tolerant read is the decision), but it is not
+  silent (QUALITY-75): one warning line per read names the source file and the
+  line numbers.
 - Limits: `MAX_DEPTH = 64` — block nesting past it answers a
   `_truncation_error` marker; flow nesting past it degrades terminally (the
   guard's refusal never re-enters — measured: the re-entry once amplified into
@@ -695,6 +698,13 @@ to the same terminal door. Neither duplicates the other.
   `curl` against the two shipped configs and expect 403/404. A default nginx or
   Apache serves `content/`, `.env`, `.logs/`, `.backups/` and the dependency
   inventory.
+- **One bad file degrades one entry, never a collection** (QUALITY-75): a
+  content read that cannot place a line or cannot open a file skips THAT entry
+  or THAT line with one named warning, and the listing — and every page that
+  renders entries — still answers. The same posture covers the cache store: a
+  `.cache` that cannot be created runs the whole request uncached (misses, one
+  warning), it never answers a 500-wave. A corrupt cache FILE has been handled
+  this way since the beginning (miss, unlink); content and the store joined it.
 - **API endpoints** include `api/bootstrap.php` first, then `Auth::require()` or
   `Auth::requirePermission(...)`, then `Csrf::validate()` on any mutation.
   `tests/core/ApiGateCoverageTest.php` enforces the shape at token level; a new

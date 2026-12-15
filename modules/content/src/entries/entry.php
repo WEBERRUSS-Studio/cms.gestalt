@@ -108,7 +108,7 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
             if ($raw === false) {
                 throw new \RuntimeException('Cannot read entry file: ' . $filePath);
             }
-            $this->parseContentFile($raw);
+            $this->parseContentFile($raw, $filePath);
             // The validator hashes exactly the bytes parsed above — validator
             // and data describe one read of the file.
             $this->rawHash = hash('xxh128', $raw);
@@ -199,14 +199,14 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
         return EntryLocaleLifecycle::cloneTo($this, $locale, $this->fields);
     }
 
-    protected function parseContentFile(string $raw): void
+    protected function parseContentFile(string $raw, string $filePath): void
     {
         // One grammar (Decision 0050, FORMAT-01; hard cut FORMAT-04):
         // ContentReader owns the read — frontmatter at byte 0. The
         // last-resort branch this replaces (a field named after the file's
         // first line for content carrying no blocks) is gone with the copies
         // it shared with: content without the fence reads as no fields.
-        $this->fields = ContentReader::read($raw);
+        $this->fields = ContentReader::read($raw, $filePath);
     }
 
     protected function parseFilename(string $filename): array

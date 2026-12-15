@@ -229,7 +229,7 @@ final class EntryFilename
 
             $filePath = $directory . '/' . $file;
             $content = @file_get_contents($filePath);
-            $fields = $content ? ContentReader::read($content) : [];
+            $fields = $content ? ContentReader::read($content, $filePath) : [];
             if (($fields['source_id'] ?? null) === (string) $stableId) {
                 $parsedFile = self::parse($file);
                 if ($parsedFile['locale']) {
