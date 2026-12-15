@@ -174,6 +174,15 @@ return [
         'maxVersions' => 50,
     ],
 
+    // The product log's verbosity (.logs/YYYY-MM.log): debug < info <
+    // warning < error < critical. One exception, by decision (OPR-07):
+    // the fatal-path alarm channel (Log::channel — uncaught throwables,
+    // PHP warnings, listener failures, the rate-limit alarm) is ALWAYS on;
+    // this knob never silences an alarm.
+    'log' => [
+        'level' => 'info',
+    ],
+
     'trash' => [
         'retentionDays' => 30,
     ],
