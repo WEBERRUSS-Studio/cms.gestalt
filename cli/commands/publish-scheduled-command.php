@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace gestalt\CLI;
 
 use gestalt\Collection;
-use gestalt\Events;
+use gestalt\ExtensionManager;
 use gestalt\HookNames;
 use gestalt\Log;
 
@@ -117,7 +117,7 @@ class PublishScheduledCommand extends Command
                     // The transport's own sentence (api/entries/update.php does the
                     // same after a successful save): the hook rides the published
                     // flip so webhooks and package listeners hear it.
-                    Events::dispatch(HookNames::ENTRY_UPDATED, $entry);
+                    ExtensionManager::instance()->dispatchEvent(HookNames::ENTRY_UPDATED, $entry);
 
                     Log::info('Entry published on schedule', [
                         'collection' => $collection->name(),

@@ -5,7 +5,7 @@ use gestalt\Auth;
 use gestalt\Collection;
 use gestalt\Config;
 use gestalt\Csrf;
-use gestalt\Events;
+use gestalt\ExtensionManager;
 use gestalt\HookNames;
 use gestalt\Locale;
 use gestalt\RateLimiter;
@@ -238,7 +238,7 @@ try {
 }
 
 // Dispatch event
-Events::dispatch(HookNames::ENTRY_CREATED, $entry);
+ExtensionManager::instance()->dispatchEvent(HookNames::ENTRY_CREATED, $entry);
 
 jsonApiSuccess([
     'message' => 'Entry created successfully.',

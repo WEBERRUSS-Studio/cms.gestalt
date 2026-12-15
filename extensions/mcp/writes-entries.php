@@ -15,7 +15,7 @@ declare(strict_types=1);
 use gestalt\Collection;
 use gestalt\Entry;
 use gestalt\EntryFilename;
-use gestalt\Events;
+use gestalt\ExtensionManager;
 use gestalt\HookNames;
 use gestalt\Locale;
 use gestalt\Revision;
@@ -250,7 +250,7 @@ function mcp_tool_create_entry_draft(array $args): array
         mcp_audit_set_result('save_failed');
         jsonApiResponse(['success' => false, 'message' => $e->getMessage()], 400);
     }
-    Events::dispatch(HookNames::ENTRY_CREATED, $entry);
+    ExtensionManager::instance()->dispatchEvent(HookNames::ENTRY_CREATED, $entry);
     mcp_audit_set_result('ok');
 
     return ['entry' => mcp_entry_projection($entry)];
@@ -358,7 +358,7 @@ function mcp_tool_update_entry_draft(array $args): array
         mcp_audit_set_result('save_failed');
         jsonApiError('Failed to save entry to disk. Check file permissions.', 500);
     }
-    Events::dispatch(HookNames::ENTRY_UPDATED, $entry);
+    ExtensionManager::instance()->dispatchEvent(HookNames::ENTRY_UPDATED, $entry);
     mcp_audit_set_result('ok');
 
     return [
@@ -466,7 +466,7 @@ function mcp_tool_set_translation_draft(array $args): array
         mcp_audit_set_result('save_failed');
         jsonApiError('Failed to save translation to disk.', 500);
     }
-    Events::dispatch(HookNames::ENTRY_TRANSLATED, [$entry, $translation, $locale]);
+    ExtensionManager::instance()->dispatchEvent(HookNames::ENTRY_TRANSLATED, [$entry, $translation, $locale]);
     mcp_audit_set_result('ok');
 
     return ['entry' => mcp_entry_projection($translation)];
@@ -521,7 +521,7 @@ function mcp_translation_update(Collection $collection, Entry $entry, string $sl
         mcp_audit_set_result('save_failed');
         jsonApiError('Failed to save translation to disk.', 500);
     }
-    Events::dispatch(HookNames::ENTRY_UPDATED, $variant);
+    ExtensionManager::instance()->dispatchEvent(HookNames::ENTRY_UPDATED, $variant);
     mcp_audit_set_result('ok');
 
     return ['entry' => mcp_entry_projection($variant)];

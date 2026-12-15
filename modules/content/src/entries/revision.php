@@ -259,7 +259,7 @@ class Revision
         $revision->pruneOldRevisions();
 
         // Dispatch event
-        Events::dispatch(HookNames::ENTRY_REVISION_CREATED, [
+        ExtensionManager::instance()->dispatchEvent(HookNames::ENTRY_REVISION_CREATED, [
             'collection' => $collection->slug(),
             'entry' => $entry->slug(),
             'version' => $version,
@@ -429,7 +429,7 @@ class Revision
         $revision->pruneOldRevisions();
 
         // Dispatch event
-        Events::dispatch(HookNames::PAGE_REVISION_CREATED, [
+        ExtensionManager::instance()->dispatchEvent(HookNames::PAGE_REVISION_CREATED, [
             'page' => $pageSlug,
             'version' => $version,
             'by' => $by,

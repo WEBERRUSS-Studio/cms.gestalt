@@ -3,7 +3,7 @@
 declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Csrf;
-use gestalt\Events;
+use gestalt\ExtensionManager;
 use gestalt\HookNames;
 use gestalt\Locale;
 use gestalt\RateLimiter;
@@ -199,7 +199,7 @@ if (!$success) {
 }
 
 // Dispatch event
-Events::dispatch(HookNames::PAGE_UPDATED, $page);
+ExtensionManager::instance()->dispatchEvent(HookNames::PAGE_UPDATED, $page);
 
 jsonApiResponse([
     'success' => true,
