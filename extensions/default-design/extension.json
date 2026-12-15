@@ -9,5 +9,6 @@
     "templates": "templates",
     "components": "components",
     "assets": ["css"],
+    "embed_hosts": ["www.youtube-nocookie.com", "player.vimeo.com"],
     "default_activated": true
 }

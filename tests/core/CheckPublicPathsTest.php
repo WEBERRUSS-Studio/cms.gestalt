@@ -23,7 +23,10 @@ use PHPUnit\Framework\TestCase;
  * a router that serves `/` and `/index.php` with 200 and refuses everything
  * else with 403 (the hardened shape the script's own header documents). The
  * protected set is never hard-coded: the hardened router refuses whatever the
- * script probes, so the test cannot drift from PROTECTED_PATHS.
+ * script probes, so the test cannot drift from PROTECTED_PATHS. The CSP leg
+ * (SEC-12 / Decision 0089) follows the same discipline: the hardened router
+ * emits the frame-src posture the script's own EMBED_ORIGINS list declares,
+ * read from the script at test time.
  */
 final class CheckPublicPathsTest extends TestCase
 {
@@ -158,17 +161,49 @@ PHP;
         }
 
         // The hardened shape: the site serves, everything else is refused.
-        return <<<'PHP'
+        // The CSP leg (SEC-12 / Decision 0089): the fixture emits the
+        // frame-src posture the script's own EMBED_ORIGINS list declares —
+        // read from the script at test time, so the fixture cannot drift
+        // from the list (the PROTECTED_PATHS discipline applied to the
+        // embed list).
+        $source = <<<'PHP'
 <?php
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
 if ($path === '/' || $path === '/index.php') {
     http_response_code(200);
+    header("Content-Security-Policy: default-src 'self'; frame-src __EMBED_SRC__;");
     echo 'ok';
     return;
 }
 http_response_code(403);
 echo 'refused';
 PHP;
+
+        return str_replace(
+            '__EMBED_SRC__',
+            "'self' " . implode(' ', $this->embedOriginsFromScript()),
+            $source
+        );
+    }
+
+    /**
+     * The embed origins the script's own EMBED_ORIGINS list declares.
+     *
+     * @return list<string>
+     */
+    private function embedOriginsFromScript(): array
+    {
+        $script = file_get_contents(BASE_PATH . '/bin/check-public-paths.sh');
+        $this->assertIsString($script);
+        $this->assertMatchesRegularExpression(
+            '/EMBED_ORIGINS=\(.*?\)/s',
+            (string) $script,
+            'the script must declare its EMBED_ORIGINS list — the CSP leg reads it'
+        );
+        preg_match('/EMBED_ORIGINS=\((.*?)\)/s', (string) $script, $block);
+        preg_match_all('/"([^"]+)"/', $block[1] ?? '', $hosts);
+
+        return $hosts[1];
     }
 
     /**

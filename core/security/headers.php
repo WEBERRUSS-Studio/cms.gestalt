@@ -100,7 +100,7 @@ class Headers
         // frontend templates ship no inline scripts (measured), and on a
         // cacheable page a shared nonce would be false comfort anyway.
         $nonce = $posture === 'frontend' ? null : self::generateNonce();
-        $csp = self::buildCspPolicy($nonce, $posture);
+        $csp = self::buildCspPolicy($nonce, $posture, self::declaredEmbedHosts());
         header('Content-Security-Policy: ' . $csp);
 
         if ($posture !== 'frontend') {
@@ -185,7 +185,7 @@ class Headers
      * @param string $posture 'app' (default) or 'frontend'
      * @return string The complete CSP policy string
      */
-    public static function buildCspPolicy(?string $nonce = null, string $posture = 'app'): string
+    public static function buildCspPolicy(?string $nonce = null, string $posture = 'app', array $frameSrc = []): string
     {
         // If a custom policy is defined, use it (backwards compatibility)
         if (defined('HEADERS_CSP_POLICY')) {
@@ -220,12 +220,69 @@ class Headers
         // exfiltration target - only objects this origin created.
         $policy .= "media-src 'self' blob:; ";
         $policy .= "connect-src 'self'; ";
+        // SEC-12 / Decision 0089: frame-src — default-deny stays. The shipped
+        // video block renders youtube-nocookie/vimeo iframes; with no frame-src
+        // the fallback refused every cross-origin frame and the block loaded
+        // empty. The declared hosts (the design packages' manifests, aggregated
+        // by security()) ride; a package that declares nothing gets 'self'
+        // only — the effective behavior of today, named as a directive. The
+        // manifest is package data: malformed entries are ignored, never
+        // admitted (scheme, path and port are not bare origins).
+        $frameSources = ["'self'"];
+        foreach ($frameSrc as $host) {
+            if (is_string($host) && self::isBareOrigin($host)) {
+                $frameSources[] = $host;
+            }
+        }
+        $policy .= 'frame-src ' . implode(' ', array_unique($frameSources)) . '; ';
         $policy .= "frame-ancestors 'self'; ";
         $policy .= "object-src 'none'; ";
         $policy .= "base-uri 'self'; ";
         $policy .= "form-action 'self';";
 
         return $policy;
+    }
+
+    /**
+     * SEC-12 / Decision 0089 — the embed hosts the activated design packages
+     * declare. The declaration surface is the manifest (`embed_hosts`): the
+     * package that renders an embed declares the hosts it renders. Default-deny
+     * stays — a package declaring nothing contributes nothing, and the policy's
+     * frame-src carries 'self' only. The malformed-entry rule lives in the
+     * builder (isBareOrigin); this aggregation keeps the list clean at the
+     * source so the directive never carries a value the builder would refuse.
+     *
+     * @return list<string> bare origins (or `*.`-prefixed source expressions)
+     */
+    public static function declaredEmbedHosts(): array
+    {
+        $hosts = [];
+
+        foreach (ExtensionManager::instance()->getActivated() as $extension) {
+            if (!$extension->isDesignExtension()) {
+                continue;
+            }
+            foreach ((array) ($extension->manifest()['embed_hosts'] ?? []) as $host) {
+                if (is_string($host) && self::isBareOrigin($host)) {
+                    $hosts[] = $host;
+                }
+            }
+        }
+
+        return array_values(array_unique($hosts));
+    }
+
+    /**
+     * A bare origin (CSP convention): a hostname, optionally `*.`-prefixed (the
+     * subdomain wildcard — a CSP source expression, not a scheme or a path).
+     * Scheme, path, port and whitespace are not bare origins.
+     */
+    private static function isBareOrigin(string $host): bool
+    {
+        return (bool) preg_match(
+            '/^(?:\*\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i',
+            $host
+        );
     }
 
     /**

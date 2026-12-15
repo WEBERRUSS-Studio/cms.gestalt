@@ -115,6 +115,21 @@ test.describe("Request boundaries", () => {
 		expect(headers["x-content-type-options"]).toMatch(/nosniff/i);
 	});
 
+	test("the CSP learns frame-src and admits the declared embed origins", async ({
+		page,
+	}) => {
+		// SEC-12 / Decision 0089: the policy builder's third argument is the
+		// wiring — security() aggregates the activated design packages'
+		// embed_hosts and the emitted header carries them. The unit pins
+		// (CspPolicyTest) hold the builder and the aggregation; this pin holds
+		// the wire: the header an actual response carries.
+		const res = await page.request.get(`${cfg.BASE_URL}/`);
+		const csp = res.headers()["content-security-policy"] || "";
+		expect(csp).toMatch(/frame-src/);
+		expect(csp).toMatch(/frame-src[^;]*www\.youtube-nocookie\.com/);
+		expect(csp).toMatch(/frame-src[^;]*player\.vimeo\.com/);
+	});
+
 	test("logging in rotates the session id (no fixation)", async ({
 		browser,
 	}) => {

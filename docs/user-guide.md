@@ -71,6 +71,17 @@ shown as typed, never rendered: a content field is Markdown, not an HTML field.
 Links and images pointing at `javascript:` or `data:text/html` addresses are
 refused at render time and appear as text, not as links.
 
+### Embeds
+
+The starter design's video block plays **YouTube** (privacy-enhanced,
+`youtube-nocookie.com`) and **Vimeo** (`player.vimeo.com`) embeds. These are
+the only embed origins the site's Content Security Policy admits into a
+frame; an embed from any other origin is refused by the browser and the
+block's link fallback stays visible. Embed origins are a declaration, not a
+setting: a design package that renders an embed declares its hosts in the
+package's manifest (`embed_hosts`), and the policy learns them from the
+activated design packages — no core change, no site configuration.
+
 ### Pages
 
 A page is a fixed part of the site — home, about, contact. Open **Pages**, pick
