@@ -44,16 +44,25 @@ class PageFileRemover
             }
         }
 
-        if (is_dir($page->directory())) {
-            if (!self::rmdirRecursive($page->directory())) {
+        $directory = $page->directory();
+        if (is_dir($directory)) {
+            if (!self::rmdirRecursive($directory)) {
                 $success = false;
             }
         }
 
         if (cache_enabled()) {
-            cache()->forget('page:content:' . $page->slug());
+            // The content-cache key form is 'page_content:<md5(directory)>:<locale>'
+            // — Page::loadContent's, the loop Page::save mirrors. The
+            // 'page:content:<slug>' forget this line used to carry named a
+            // key nobody ever wrote (core/events/bootstrap.php records the
+            // same dead form's removal) — false comfort, now the real pair.
+            foreach (config('locale.available_locales', ['en']) as $loc) {
+                cache()->forget('page_content:' . md5($directory) . ':' . $loc);
+            }
             Site::clearCache();
         }
+        PageDiscovery::clearDirectoryMap();
 
         return $success;
     }
