@@ -27,6 +27,14 @@ final class DoctorChecks
     public const WRITABLE_DIRS = ['content', 'uploads', '.backups', '.cache'];
 
     /**
+     * OPR-07 — the named windows. The .backups find line in the runbook
+     * already used +30 days; the product log and the backup report ride the
+     * same number so one operator mental model covers all three.
+     */
+    public const LOG_RETENTION_DAYS = 30;
+    public const BACKUP_STALE_DAYS = 30;
+
+    /**
      * OPR-10 — the directories the runbook promises but the gate never
      * checked, each with the consequence it costs when unwritable. The
      * runbook sentence is corrected to this list at the same commit: the
@@ -421,6 +429,95 @@ final class DoctorChecks
             'WARN — upload.allowedExtensions lists ' . implode(', ', $unmapped)
                 . ' with no entry in the shipped MIME map — uploads of those extensions are refused at the content gate.',
             'WARN — widen the map entry in code or drop the extension; an unmapped allowlist entry never widens the gate (SEC-05).',
+        ]];
+    }
+
+    /**
+     * OPR-07 — the retention leg: the house refuses silent growth (the
+     * .backups honesty pattern). The monthly product logs are named by age,
+     * never deleted here — removal is the operator's review act, and the
+     * runbook carries the find line. WARN, never FAIL: an old log is an ops
+     * gap, not a broken deployment.
+     *
+     * @return array{ok: bool, lines: list<string>}
+     */
+    public static function logRetention(string $root): array
+    {
+        $dir = $root . '/.logs';
+        if (!is_dir($dir)) {
+            return ['ok' => true, 'lines' => [
+                'NOTE — log retention: .logs/ does not exist yet — no product log has been written '
+                    . '(the alarm channel creates it on the first fatal path)',
+            ]];
+        }
+
+        $logs = array_values(array_filter(glob($dir . '/*.log') ?: [], 'is_file'));
+        if ($logs === []) {
+            return ['ok' => true, 'lines' => ['NOTE — log retention: .logs/ holds no monthly log file yet']];
+        }
+
+        usort($logs, static fn(string $a, string $b): int => (int) filemtime($a) <=> (int) filemtime($b));
+        $oldest = $logs[0];
+        $ageDays = (int) floor((time() - (int) filemtime($oldest)) / 86400);
+        $name = basename($oldest);
+
+        if ($ageDays > self::LOG_RETENTION_DAYS) {
+            return ['ok' => true, 'lines' => [
+                "WARN — log retention: {$name} is {$ageDays} days old (oldest of " . count($logs)
+                    . ' monthly files, window ' . self::LOG_RETENTION_DAYS . ' days) — review, then remove; '
+                    . 'the runbook\'s log section carries the find line',
+            ]];
+        }
+
+        return ['ok' => true, 'lines' => [
+            "OK — log retention: oldest monthly file {$name} is {$ageDays} days old (window "
+                . self::LOG_RETENTION_DAYS . ' days)',
+        ]];
+    }
+
+    /**
+     * OPR-07 — the health story's backup leg: backup-status.json is the
+     * backup door's own last report (bin/backup.sh writes it, fail-guard
+     * first). Its age joins doctor's checks — a dead backup cron stays
+     * invisible in the other direction. The posture decided in the row: NO
+     * new unauthenticated /health endpoint (a new public door whose
+     * revelations would need their own review); cron runs `doctor --json`.
+     *
+     * @return array{ok: bool, lines: list<string>}
+     */
+    public static function backupStatusAge(string $root): array
+    {
+        $file = $root . '/.logs/backup-status.json';
+        if (!is_file($file)) {
+            return ['ok' => true, 'lines' => [
+                'NOTE — .logs/backup-status.json has never been written: bin/backup.sh reports here '
+                    . '(the runbook\'s Backup section) — if backups are expected, this is the first thing to check',
+            ]];
+        }
+
+        $record = json_decode((string) file_get_contents($file), true);
+        $record = is_array($record) ? $record : []; // unreadable or corrupt: aged as unparseable below
+        $finished = (string) ($record['finished_at'] ?? '');
+        $ts = $finished !== '' ? strtotime($finished) : false;
+        if ($ts === false) {
+            return ['ok' => true, 'lines' => [
+                'WARN — backup-status.json carries no parseable finished_at: '
+                    . 'the backup leg\'s last report cannot be aged',
+            ]];
+        }
+
+        $ageDays = (int) floor((time() - $ts) / 86400);
+        $status = (string) ($record['status'] ?? '?');
+
+        if ($ageDays > self::BACKUP_STALE_DAYS) {
+            return ['ok' => true, 'lines' => [
+                "WARN — last backup report is {$ageDays} days old (backup-status.json: status {$status}) — "
+                    . 'the runbook\'s Backup section names the cron line; a dead backup cron stays invisible',
+            ]];
+        }
+
+        return ['ok' => true, 'lines' => [
+            "OK — last backup report {$ageDays} days old (backup-status.json: status {$status})",
         ]];
     }
 }
