@@ -61,7 +61,6 @@ extensions/default-design/templates/events.php [class] $i === 0 ? ' collection-c
 extensions/default-design/templates/landing.php [class] $rowKey === $lastKey ? ' landing-table-row-last' : ''
 extensions/default-design/templates/news.php [class] $i === 0 ? ' collection-card--featured' : ''
 extensions/default-design/templates/portfolio.php [class] $i === 0 ? ' collection-card--featured' : ''
-extensions/default-design/components/head.php [content] $description
 extensions/default-design/components/entry-pagination.php [aria-label] __('pagination-newer')
 extensions/default-design/components/entry-pagination.php [aria-label] __('pagination-older')
 extensions/default-design/components/header.php [aria-label] __('locale-switcher')

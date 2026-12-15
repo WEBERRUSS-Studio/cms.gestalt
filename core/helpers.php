@@ -68,6 +68,29 @@ if (!function_exists('url')) {
     }
 }
 
+/**
+ * The absolute shape of url() (DES-08): scheme + host + the root-relative
+ * url(). Canonical and hreflang need it — search engines require absolute
+ * hrefs there, and url() is root-relative by design.
+ *
+ * Without a host (CLI, a render child with no request shape) the
+ * root-relative shape stands: the tag still rides, filled as far as the
+ * process knows. The web SAPI always has HTTP_HOST.
+ */
+if (!function_exists('absolute_url')) {
+    function absolute_url(string $path = ''): string
+    {
+        $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
+        if ($host === '') {
+            return url($path);
+        }
+
+        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+
+        return $scheme . '://' . $host . url($path);
+    }
+}
+
 if (!function_exists('hasBlocks')) {
     /**
      * Whether a blocks field actually contains blocks.
