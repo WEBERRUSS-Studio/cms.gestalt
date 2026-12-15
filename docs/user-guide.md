@@ -152,6 +152,30 @@ a missing translation is confirmed and created from there. A page in a language
 that has no file falls back to the default language — that is why an empty
 translation slot shows text in another language rather than nothing.
 
+## The discovery path
+
+Crawlers and readers get their way in through three router routes, all
+toggleable per install in `site/config.php` (`seo` section):
+
+- **`/robots.txt`** — always served: it allows everything but `/panel/` and
+  `/api/`, and names the sitemap while the sitemap toggle is on. robots.txt
+  itself is never the opt-out — it is the door that tells crawlers where the
+  doors are.
+- **`/sitemap.xml`** — every page and every **published** entry, with a
+  `lastmod` from the content file and hreflang alternates for every available
+  language (the same absolute-prefix rule the pages' own head carries). A
+  draft never rides. Over `seo.sitemapPageSize` URLs (default 1000), the
+  sitemap becomes an index and the pages ride `/sitemap-1.xml`,
+  `/sitemap-2.xml`, …
+- **`/{collection}/feed.xml`** — one Atom feed per collection: title, link,
+  date and excerpt of every **published** entry, newest first, excerpt
+  HTML-escaped. Protected content never leaks into a feed — the same posture
+  the media layer keeps.
+
+An opted-out install (`'seo' => ['sitemap' => false]`,
+`'seo' => ['feed' => false]`) serves no sitemap and no feeds; the routes then
+404 like any unknown path.
+
 ## Settings, users, tokens
 
 - **Settings** — name, locales, and what templates may read. Only change what
