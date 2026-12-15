@@ -89,6 +89,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **The starter design's commerce demo surface leaves with it — three product templates, the dead `/product`+`/products` footer links, the header nav entry, two back links, eight commerce translation keys and three orphaned CSS rules go; the design ships 13 templates** (issue #388).
 
 ### Changed
+- **The import door states what it drops:** `gestalt import <source>` prints the importer's own description — the top loss ("attachments are skipped") included — before anything is written, and the available-sources list carries the descriptions; the exit specification gains the way-in position (issue #444).
 - **A theme is now called a design extension — the shipped reference is renamed `demo-theme` → `demo-design`** (Decision 0066 — category `design`, slug renamed pre-release, no migration).
 - **One API response path — the wave series closes: every folder converted, the baseline ends at the four named exceptions** (QUALITY-41, wave PRs #35–#47 + the import residual #48, issue #33).
 - **The autoloader follows its contract instead of guessing — dead shapes out, a symbol check in, duplicate module basenames refused** (QUALITY-42).
@@ -164,6 +165,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 ### Fixed
 - **A created page answers its URL on the next request — the router's one-hour directory map now changes with the create (first content write) and the delete, and the removed page's content-cache entry is forgotten under the key form the cache actually writes** (issue #420).
 - **`doctor` covers its missing legs:** `.logs/` and `site/` writability with named consequences (silent `error_log` fallback; config and the managed flag stop writing), curl checked against the webhooks dispatcher — FAIL when active, WARN when not; the runbook sentence now agrees with the gate (issue #434).
+- **One named place for operator-visible errors:** the fatal paths (throwables, warnings, listener failures, the rate-limit alarm) write the product log's always-on alarm channel beside the server log's raw copy; `doctor --json` is the health door; log retention and backup age are named (issue #436).
 - **The docs index points only at records the public tree carries — the authority table's `SYSTEM.md` row (a file outside the public repository) is replaced by `SECURITY.md` and `CONTRIBUTING.md`, and a new docs gate refuses path names in `docs/README.md` that do not resolve** (issue #422).
 - **`panel.login()` awaits the credential POST itself — a refused login fails with its status and body where it happens, not as a timeout on a view further down — and hand-built contexts are traced, so a failed auth run produces its artifact** (issue #395).
 - **The boot guard's ctx factories resolve component globals at call time — the wrapper pattern the schedulers already used — so a starved host dropping component script fetches no longer stops the boot with a cryptic `escapeHtml is not defined`** (issue #395).
