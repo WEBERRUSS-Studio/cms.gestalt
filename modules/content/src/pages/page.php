@@ -518,8 +518,12 @@ class Page implements ProviderPage
             $data = $resolution['changed'];
         }
 
-        // Record revision before overwriting (only for existing pages)
-        if ($this->content && $this->content->exists()) {
+        // Record revision before overwriting (only for existing pages) —
+        // and remember that flag for the directory map (QUALITY-73): the
+        // FIRST content write of a page changes the set the router
+        // resolves through, and must invalidate it, not age it out.
+        $pageExistedBefore = (bool) ($this->content && $this->content->exists());
+        if ($pageExistedBefore) {
             $this->recordRevision();
         }
 
@@ -534,18 +538,35 @@ class Page implements ProviderPage
             return $result;
         }
 
-        if ($result && cache_enabled()) {
-            // Key must match content(): 'page_content:' . md5(directory) . ':' . locale.
-            // The content-hash validator in content() would catch stale data
-            // anyway (QUALITY-58), but an explicit forget keeps the cache dir
-            // from accumulating dead entries.
+        if ($result) {
+            $this->invalidateWriteCaches($pageExistedBefore);
+        }
+
+        return $result;
+    }
+
+    /**
+     * After a successful write: forget the page's content-cache entries
+     * (the key must match loadContent's 'page_content:' . md5(directory)
+     * . ':' . locale — the content-hash validator would catch stale data
+     * anyway (QUALITY-58), the explicit forget keeps the cache dir free
+     * of dead entries), clear the site list caches, and — when this write
+     * was a page's FIRST — the router's directory map (QUALITY-73: a
+     * created page must resolve on the next request, not when the map's
+     * one-hour TTL ages out).
+     */
+    private function invalidateWriteCaches(bool $pageExistedBefore): void
+    {
+        if (cache_enabled()) {
             foreach (config('locale.available_locales', ['en']) as $loc) {
                 cache()->forget('page_content:' . md5($this->directory) . ':' . $loc);
             }
             Site::clearCache();
         }
 
-        return $result;
+        if (!$pageExistedBefore) {
+            PageDiscovery::clearDirectoryMap();
+        }
     }
 
     /**
