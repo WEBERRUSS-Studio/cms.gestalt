@@ -176,6 +176,34 @@ an installation and the site is whole again. The freeze is the rendered output;
 the bundle is the master copy. To update a frozen target, re-export and re-map —
 the export is generated, never patched.
 
+## The way in — what the WordPress import brings
+
+The entry direction of this contract is the content import
+(`gestalt import wordpress`, `modules/content/src/imports/wxr-importer.php`),
+read from the real WXR export shape — not a sketch. What rides, measured
+against the export: **title**, **slug** (`wp:post_name`, derived from the
+title when the export omits it), **body** (`content:encoded`), **date**
+(`pubDate`) and **status** (`wp:status` — `publish` becomes `published`; a
+draft STAYS a draft). Attachments are skipped by design: uploads belong to
+the media pipeline, not to an entry collection.
+
+What a real migration drops is named here (Decision 0055's honesty culture:
+measure the loss, name it, sell no illusion) — with the manual bridge for
+each dropped shape:
+
+| Dropped | Why | Manual bridge |
+| --- | --- | --- |
+| Taxonomy (categories, tags) | the importer never reads `wp:category`/`wp:tag` | blueprint select values, set per entry through the admin door |
+| Media attachments | uploads belong to the media pipeline | re-attach through the media browser |
+| Menus (navigation) | navigation is template surface, not content | template navigation |
+| Authors | the export's authors have no destination in the model | the import runs under the importing panel user's identity |
+| Comments | the product carries no comment surface (measured: no endpoint, no template) | none — they stay in the export file |
+
+Extending the importer (a paying migration project) is its own future row —
+this position is the contract until then. The door states the top loss where
+the operator stands: every resolved run prints the importer's own description
+("…attachments are skipped"), and the available-sources list carries it too.
+
 ## Reading the example
 
 [`examples/exit/`](examples/exit/README.md) walks a complete (if small) export
