@@ -4,7 +4,7 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Collection;
 use gestalt\Csrf;
-use gestalt\Events;
+use gestalt\ExtensionManager;
 use gestalt\HookNames;
 use gestalt\Locale;
 use gestalt\RateLimiter;
@@ -93,7 +93,7 @@ try {
     }
     
     // Dispatch event
-    Events::dispatch(HookNames::ENTRY_TRANSLATED, [$entry, $translation, $targetLocale]);
+    ExtensionManager::instance()->dispatchEvent(HookNames::ENTRY_TRANSLATED, [$entry, $translation, $targetLocale]);
 
     jsonApiResponse([
         'success' => true,

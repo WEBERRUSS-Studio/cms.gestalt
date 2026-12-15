@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace gestalt\tests\extensions\webhooks;
 
+use gestalt\ExtensionManager;
 use PHPUnit\Framework\TestCase;
 use Webhooks\Dispatcher;
 use Webhooks\Store;
@@ -204,6 +205,50 @@ final class WebhookDispatchTest extends TestCase
         $payload = json_decode($this->sent[0]['body'], true);
         $this->assertSame('secret.png', $payload['data']['file']['name']);
         $this->assertStringNotContainsString('/var/www', $this->sent[0]['body']);
+    }
+
+    public function testTheWiringCarriesTheRealExtensionEndToEnd(): void
+    {
+        // QUALITY-71 — the bypass retold: the same delivery, proven through
+        // the real wiring (facade → manifest hook → registered listener →
+        // Dispatcher::fire) instead of Dispatcher::fire called directly. The
+        // write doors ride this seam from Decision 0085 on, so the pin holds
+        // the seam itself honest: the REAL webhooks extension, activated on
+        // disk, hears the event dispatched through the manager and delivers
+        // the normalized body.
+        $dir = sys_get_temp_dir() . '/gestalt-wh-wiring-' . uniqid('', true);
+        mkdir($dir . '/extensions', 0777, true);
+        mkdir($dir . '/.data', 0777, true);
+        symlink(BASE_PATH . '/extensions/webhooks', $dir . '/extensions/webhooks');
+        file_put_contents($dir . '/extensions/.settings.json', json_encode(['webhooks' => ['activated' => true]]));
+
+        Store::create('https://example.com/entry-hook', 'entry.updated');
+        Dispatcher::useTransportForTests($this->okTransport());
+
+        $reflection = new \ReflectionClass(ExtensionManager::class);
+        $manager = $reflection->newInstanceWithoutConstructor();
+        foreach ([
+            'extensionsDir' => $dir . '/extensions',
+            'settingsFile' => $dir . '/extensions/.settings.json',
+            'userStateFile' => $dir . '/.data/extension-user-state.json',
+        ] as $property => $value) {
+            $reflection->getProperty($property)->setValue($manager, $value);
+        }
+
+        $manager->dispatchEvent('entry.updated', $this->entryDuck('wiring-1', 'my-note', 'notes', 'My note'));
+
+        $this->assertCount(1, $this->sent, 'the wiring must carry the delivery end to end');
+        $payload = json_decode($this->sent[0]['body'], true);
+        $this->assertSame('entry.updated', $payload['event']);
+        $this->assertSame(
+            ['id' => 'wiring-1', 'slug' => 'my-note', 'collection' => 'notes', 'title' => 'My note'],
+            $payload['data']['entry']
+        );
+
+        // C46 — detach the listener; the bus has no removeListener and a
+        // leaked one would fire in every later test of the process.
+        $manager->deactivate('webhooks');
+        exec('rm -rf ' . escapeshellarg($dir));
     }
 
     /** A duck-typed entry: the normalizer decides by capability, not class. */

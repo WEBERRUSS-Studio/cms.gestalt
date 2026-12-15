@@ -38,6 +38,11 @@ event list in the panel is exactly this set; a subscription to anything
 else is refused at create (and a drift test pins the list against
 HookNames).
 
+Every write door dispatches these events through the extension wiring —
+the API endpoints, `cli/gestalt publish:scheduled`, and the MCP write
+tools alike (Decision 0085): an activated webhook hears an entry saved
+through any of them.
+
 ## Delivery contract
 
 One POST per subscriber:
