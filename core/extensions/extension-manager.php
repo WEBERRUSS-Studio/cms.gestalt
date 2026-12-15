@@ -86,7 +86,7 @@ class ExtensionManager
      */
     private function stateStore(): \gestalt\ExtensionStateStore
     {
-        return new \gestalt\ExtensionStateStore($this->settingsFile, $this->userStateFile, $this->extensionsDir);
+        return new \gestalt\ExtensionStateStore($this->settingsFile, $this->userStateFile);
     }
 
     /**

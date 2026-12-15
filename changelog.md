@@ -165,6 +165,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **Core mechanics no longer name the content domain — the boundary-test allow-list is empty** (PILLAR-08, Groups B+C).
 
 ### Fixed
+- **The extension-state writers ride the atomic seam — the per-user file's predictable `.tmp` name (a symlink-redirect surface the uniqid tripwire cannot see) is gone, short writes and failed flushes are refused, no failure path leaves a temp, and the settings rename no longer leaks an unguarded warning** (QUALITY-80)
 - **Webhooks hear content events on every write door — API endpoints, `publish:scheduled`, MCP writes and `File::delete()` ride the wiring facade, not the bare bus where an API/CLI process registers no listener; 25 sites swept, the ten-event promise is true on every door** (QUALITY-71, Decision 0085).
 - **A created page answers its URL on the next request — the router's one-hour directory map now changes with the create (first content write) and the delete, and the removed page's content-cache entry is forgotten under the key form the cache actually writes** (issue #420).
 - **`doctor` covers its missing legs:** `.logs/` and `site/` writability with named consequences (silent `error_log` fallback; config and the managed flag stop writing), curl checked against the webhooks dispatcher — FAIL when active, WARN when not; the runbook sentence now agrees with the gate (issue #434).

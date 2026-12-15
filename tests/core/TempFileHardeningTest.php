@@ -27,9 +27,10 @@ final class TempFileHardeningTest extends TestCase
     private const TARGETS = [
         'core/extensions/extension-installer.php',
         // The extension-state WRITER moved here (QUALITY-08 split #2) — the
-        // scan followed it, and testTheManagerIsNoLongerATempWriter below pins
+        // scan followed it. QUALITY-80 swapped it OUT again: both writers
+        // ride the atomic seam now, so the tripwire's tempnam scan has
+        // nothing to scan there — testTheStateStoreRidesTheSeam below pins
         // that this swap reflects the code, not a way to dodge the rule.
-        'core/extensions/extension-state-store.php',
         'core/update/migrator.php',
     ];
 
@@ -42,6 +43,20 @@ final class TempFileHardeningTest extends TestCase
         $source = (string) file_get_contents(dirname(__DIR__, 2) . '/core/extensions/extension-manager.php');
         $this->assertStringNotContainsString('tempnam(', $source);
         $this->assertStringNotContainsString('file_put_contents(', $source);
+    }
+
+    public function testTheStateStoreRidesTheSeam(): void
+    {
+        // Companion to the QUALITY-80 TARGETS swap: the state store left the
+        // tempnam scan because it ROUTED THROUGH the atomic seam — not
+        // because its writes disappeared. If a rolled temp write ever
+        // returns to the store, the TARGETS list must grow again; this test
+        // says so instead of the scan quietly under-covering.
+        $source = (string) file_get_contents(dirname(__DIR__, 2) . '/core/extensions/extension-state-store.php');
+        $this->assertStringContainsString('atomicFilePutContents(', $source,
+            'the state store writes through the seam');
+        $this->assertStringNotContainsString("'.tmp'", $source,
+            'the fixed predictable temp name stays out of the store');
     }
 
     public function testTempPathsUseUnpredictableNames(): void

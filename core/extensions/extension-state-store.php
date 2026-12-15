@@ -14,8 +14,12 @@ namespace gestalt;
  *  - C39: an unreadable or corrupt settings file must read as "nothing
  *    activated", never throw — one SELinux-labelled file once answered every
  *    page and endpoint with a fatal;
- *  - C19: writes are atomic — temp file in the target's own directory (same
- *    filesystem, unpredictable name), then rename.
+ *  - C19 + QUALITY-80: writes ride the atomic write seam — temp file in the
+ *    target's own directory (same filesystem, unpredictable name), short
+ *    writes and failed flushes refused, every failure path leaves no temp.
+ *    The per-user writer used to roll a FIXED `<target>.tmp` name: fully
+ *    predictable (the tripwire's uniqid scan cannot see a fixed suffix), a
+ *    symlink pre-created at that name carried the write onto its target.
  *
  * The policy on top (merge semantics, multi-user fallback, activation rules)
  * stays in the manager: that code changes for activation reasons, this for
@@ -25,13 +29,11 @@ class ExtensionStateStore
 {
     private string $settingsFile;
     private string $userStateFile;
-    private string $extensionsDir;
 
-    public function __construct(string $settingsFile, string $userStateFile, string $extensionsDir)
+    public function __construct(string $settingsFile, string $userStateFile)
     {
         $this->settingsFile = $settingsFile;
         $this->userStateFile = $userStateFile;
-        $this->extensionsDir = $extensionsDir;
     }
 
     /**
@@ -62,20 +64,19 @@ class ExtensionStateStore
     }
 
     /**
-     * Save activation settings using an atomic write.
+     * Save activation settings using the atomic write seam.
      *
-     * Writes to a temporary file first, then atomically renames it
-     * to the target path. This prevents corruption on crash during write.
+     * The seam owns the write (QUALITY-80): temp file in the target's own
+     * directory with an unpredictable name (C19), short writes and failed
+     * flushes refused, and every failure path unlinks the temp. The writer
+     * used to roll the shape itself and carried two holes the audit measured:
+     * a write-failure branch that returned without cleaning its temp, and an
+     * unguarded rename that leaked an E_WARNING when the target refused.
      *
      * @param array<string, array<string, mixed>> $settings
      */
     public function writeSettings(array $settings): void
     {
-        // Ensure directory exists
-        if (!is_dir($this->extensionsDir)) {
-            @mkdir($this->extensionsDir, 0755, true);
-        }
-
         $content = json_encode($settings, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 
         if ($content === false) {
@@ -83,25 +84,8 @@ class ExtensionStateStore
             return;
         }
 
-        // Atomic write: temp file + rename. tempnam() in the target's own
-        // directory keeps the rename on one filesystem and the name
-        // unpredictable (C19).
-        $tempFile = tempnam($this->extensionsDir, '.settings.');
-        if ($tempFile === false) {
-            Log::error('Failed to create temporary settings file.');
-            return;
-        }
-
-        if (file_put_contents($tempFile, $content) === false) {
-            Log::error('Failed to write extension settings to temporary file.');
-            return;
-        }
-
-        // Atomic rename (same filesystem guaranteed)
-        if (!rename($tempFile, $this->settingsFile)) {
-            @unlink($tempFile);
-            Log::error('Failed to atomically move extension settings file.');
-            return;
+        if (atomicFilePutContents($this->settingsFile, $content) === false) {
+            Log::error('Failed to write extension settings atomically: ' . $this->settingsFile);
         }
     }
 
@@ -131,33 +115,25 @@ class ExtensionStateStore
     }
 
     /**
-     * Save user state to the storage file.
+     * Save user state to the storage file, through the atomic write seam.
+     *
+     * The seam, not a fixed `<target>.tmp` name (QUALITY-80): the fixed name
+     * was fully predictable — the C19 tripwire scans for uniqid()
+     * concatenation and cannot see a fixed suffix, so a local user could
+     * pre-create the name as a symlink and the write would follow it onto
+     * the target. The seam's tempnam name is unpredictable, short writes and
+     * failed flushes are refused, and every failure path leaves no temp.
      *
      * @param array<string, mixed> $state User state data to persist.
      * @return bool True on success, false on failure.
      */
     public function writeUserState(array $state): bool
     {
-        $dir = dirname($this->userStateFile);
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0755, true);
-        }
-
         $json = json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         if ($json === false) {
             return false;
         }
 
-        $tempFile = $this->userStateFile . '.tmp';
-        if (@file_put_contents($tempFile, $json) === false) {
-            return false;
-        }
-
-        if (@rename($tempFile, $this->userStateFile) === false) {
-            @unlink($tempFile);
-            return false;
-        }
-
-        return true;
+        return atomicFilePutContents($this->userStateFile, $json) !== false;
     }
 }
