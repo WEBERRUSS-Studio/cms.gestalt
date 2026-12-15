@@ -71,6 +71,42 @@ final class DoctorChecks
     }
 
     /**
+     * ext-zip — the signed-channel applier unpacks the package with the ZIP
+     * extension. Measured 2026-12-15 (operator walk): this preflight ran
+     * green on a host WITHOUT zip and the operator learned the truth only
+     * mid-act — `Update failed: ZIP extension is required to apply updates.`
+     * (REL-03 finding 5 had named the requirement undocumented and deferred
+     * it to the drill series; the drill found it again.) The preflight names
+     * it before the act: a NOTE while the door goes unused, a WARN when
+     * update.enabled is on. Never a failure — the git-deploy path and every
+     * other job work without it.
+     *
+     * The state is a parameter for the suite: a process cannot unload its
+     * own extension, and the host's PHP build either has it or does not.
+     *
+     * @return array{ok: bool, lines: list<string>}
+     */
+    public static function zipExtension(?bool $loaded = null, ?bool $updateEnabled = null): array
+    {
+        $loaded ??= extension_loaded('zip');
+        $updateEnabled ??= (bool) config('update.enabled', false);
+
+        if ($loaded) {
+            return ['ok' => true, 'lines' => ['OK — zip is present (the signed-channel applier can unpack)']];
+        }
+
+        $consequence = 'update:apply cannot unpack a signed-channel package — install the zip extension '
+            . 'before applying an update; the git-deploy path is unaffected';
+
+        return [
+            'ok' => true,
+            'lines' => [$updateEnabled
+                ? 'WARN — zip is absent while update.enabled is on: ' . $consequence
+                : 'NOTE — zip is absent: ' . $consequence],
+        ];
+    }
+
+    /**
      * @return array{ok: bool, lines: list<string>}
      */
     public static function mbstring(): array

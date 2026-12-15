@@ -16,6 +16,9 @@ This runbook is the procedural layer; the guide is the explanatory one.
 - **Shell access** to the host, as a user who can read and write the
   installation directory.
 - **PHP 8.3 or newer** — the floor; CI holds 8.3 and 8.4. Check with `php -v`.
+- **The `zip` extension** for the signed-channel update path — `update:apply`
+  unpacks the release package with it; the git-deploy path does not need it.
+  `doctor` reports its absence (a NOTE, or a WARN when `update.enabled` is on).
 - **The shipped server configs.** The webserver denies `.backups/`, `site/`
   and the other state directories at the server level; those deny rules are
   part of what `doctor` checks.
