@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace gestalt\CLI;
 
 use gestalt\Collection;
+use gestalt\ExtensionManager;
 use gestalt\ManagedMode;
 
 /**
@@ -98,8 +99,10 @@ class DoctorCommand extends Command
             DoctorChecks::phpFloor($root),
             DoctorChecks::mbstring(),
             DoctorChecks::gd(),
+            DoctorChecks::zipExtension(),
         DoctorChecks::assetVariants($root),
             DoctorChecks::writableDirs($root),
+            DoctorChecks::curlExtension(self::webhooksActive()),
             DoctorChecks::siteConfig($root),
             DoctorChecks::trustedProxies($root),
             DoctorChecks::uploadMimeMap($root),
@@ -168,6 +171,17 @@ class DoctorCommand extends Command
                 ? '  no heartbeat on record (' . PublishScheduledCommand::heartbeatPath() . '): the cron line has never run'
                 : sprintf('  heartbeat: last run %ds ago — the cron line is missing, disabled, or failing', $now - $last),
         ]];
+    }
+
+    /**
+     * OPR-10 — the curl leg's posture input, read at the activation door
+     * (one source: the extension manager's own state, never a second read of
+     * .settings.json). An install without the webhooks extension answers
+     * false — the WARN posture.
+     */
+    private static function webhooksActive(): bool
+    {
+        return ExtensionManager::instance()->isExtensionActiveForUser('webhooks');
     }
 
     /**
