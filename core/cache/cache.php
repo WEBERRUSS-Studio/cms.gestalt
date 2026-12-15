@@ -233,6 +233,14 @@ class Cache
             $maxSize = 1_000_000; // 1MB max per cache entry
             $sizeCheck = $this->encodeValueForSizeCheck($value);
             if (strlen($sizeCheck) > $maxSize) {
+                // The ceiling stays; the silence goes (QUALITY-74). The
+                // collection list-cache blob crosses 1 MB at a few thousand
+                // entries and its caller ignores the return value — a plain
+                // false there means the cache quietly stops existing and
+                // every request re-parses every file. 0068's posture: the
+                // first refusal of a key in a window logs, further ones
+                // count silently, the next window's line carries the count.
+                self::alarmOversized($key, strlen($sizeCheck), $maxSize);
                 return false; // Skip caching oversized data
             }
 
@@ -261,6 +269,41 @@ class Cache
     protected function encodeValueForSizeCheck(mixed $value): string
     {
         return json_encode($value, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+    }
+
+    /**
+     * Bounded alarm for the 1 MB refusal (QUALITY-74, 0068's pattern): one
+     * line per key per window, the suppressed count carried into the next
+     * window's line — a dead cache may be loud, but it must not flood the
+     * log an operator reads on exactly the request path it slows down.
+     * The line names key, size and ceiling — never the payload (the house
+     * privacy posture for log lines).
+     *
+     * @var array<string, array{start:int, suppressed:int}>
+     */
+    private static array $oversizeAlarms = [];
+
+    private const OVERSIZE_ALARM_WINDOW = 60;
+
+    private static function alarmOversized(string $key, int $size, int $ceiling): void
+    {
+        $now = time();
+        $state = self::$oversizeAlarms[$key] ?? null;
+
+        if ($state === null || $now - $state['start'] >= self::OVERSIZE_ALARM_WINDOW) {
+            $suppressed = $state['suppressed'] ?? 0;
+            self::$oversizeAlarms[$key] = ['start' => $now, 'suppressed' => 0];
+            Log::warning(sprintf(
+                'Cache value refused: key %s encodes to %d bytes, over the %d-byte ceiling — reads of this key run uncached%s',
+                $key,
+                $size,
+                $ceiling,
+                $suppressed > 0 ? " (previous window suppressed {$suppressed} further refusals)" : ''
+            ));
+            return;
+        }
+
+        self::$oversizeAlarms[$key]['suppressed']++;
     }
 
     /**

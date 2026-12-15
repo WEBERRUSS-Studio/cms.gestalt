@@ -132,6 +132,44 @@ class CacheTest extends TestCase
         $this->assertContains('seed', $keys);
     }
 
+    public function testAnOversizedValueIsRefusedLoudlyAndBounded(): void
+    {
+        // QUALITY-74: the 1 MB value ceiling answered a plain `return false`
+        // — the collection list blob crosses it at a few thousand entries
+        // and the collection cache ignores the return, so the cache silently
+        // stopped working and every request re-parsed every file. The refusal
+        // stays (the ceiling is the point), the silence goes: the 0068
+        // posture — first refusal in a window logs, further refusals of the
+        // same key count silently, the next window's line carries the count.
+        $logDir = sys_get_temp_dir() . '/gestalt-cache-oversize-' . uniqid('', true);
+        $logProp = new \ReflectionProperty(\gestalt\Log::class, 'logDir');
+        $levelProp = new \ReflectionProperty(\gestalt\Log::class, 'minLevel');
+        $savedDir = $logProp->getValue();
+        $savedLevel = $levelProp->getValue();
+        $logProp->setValue(null, $logDir);
+        $levelProp->setValue(null, \gestalt\Log::WARNING);
+
+        try {
+            $cache = new Cache($this->cacheDir);
+            $oversized = str_repeat('x', 1_100_000);
+
+            $this->assertFalse($cache->set('q74-oversize', $oversized), 'the ceiling still refuses — the loud half must not turn into a store that swallows megabytes');
+            $this->assertFalse($cache->set('q74-oversize', $oversized));
+            $this->assertFalse($cache->set('q74-oversize', $oversized));
+
+            $log = (string) @file_get_contents($logDir . '/' . date('Y-m') . '.log');
+            $this->assertStringContainsString('q74-oversize', $log, 'the refusal must name the key — a silently dead cache is the scale cliff QUALITY-74 measures');
+            $this->assertSame(
+                1,
+                substr_count($log, 'q74-oversize'),
+                'bounded per key per window (0068): three refusals, one line'
+            );
+        } finally {
+            $logProp->setValue(null, $savedDir);
+            $levelProp->setValue(null, $savedLevel);
+        }
+    }
+
     public function testAnUnusableStoreRunsDegradedNotFatal(): void
     {
         // QUALITY-75: a `.cache` that cannot be created used to throw from the

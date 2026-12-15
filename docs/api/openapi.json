@@ -98,7 +98,7 @@
             "get": {
                 "operationId": "collectionsIndex",
                 "summary": "Returns a list of all collections with metadata: Entry count, last modified, template info.",
-                "description": "Generated from api/collections/index.php: every parameter below is a name the file reads, every error code below is a code the file contains.",
+                "description": "Generated from api/collections/index.php: every parameter below is a name the file reads, every error code below is a code the file contains or a cross-cutting refusal the middleware facts inject (401 auth, 403 permission, 429 rate limit — API-03).",
                 "parameters": [
                     {
                         "name": "locale",
@@ -110,6 +110,17 @@
                         }
                     }
                 ],
+                "security": [
+                    {
+                        "apiTokenHeader": []
+                    },
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "The success envelope.",
@@ -118,6 +129,26 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/SuccessEnvelope"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
                             }
                         }
                     },
@@ -130,6 +161,79 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "description": "Not authenticated — a session or an API token is required (the auth gate: core/security/auth-permissions.php, before the endpoint's own code runs).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Authentication required.",
+                                    "redirect": "<the installation base URL>/panel/"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Authenticated, but the permission \"collection.view\" refuses (the permission gate: core/security/auth-permissions.php).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Insufficient privileges."
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limited (the global limiter: core/security/ratelimiter.php, wired over every path by api/bootstrap.php).",
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            },
+                            "Retry-After": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Seconds until the bucket resets (refusals only)."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Too many requests. Please try again later.",
+                                    "rate_limit": {
+                                        "endpoint": "<the rate-limited path>",
+                                        "retry_after": "<unix timestamp>"
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -138,7 +242,7 @@
             "get": {
                 "operationId": "collectionsShow",
                 "summary": "Returns a single collection with its entries.",
-                "description": "Generated from api/collections/show.php: every parameter below is a name the file reads, every error code below is a code the file contains.",
+                "description": "Generated from api/collections/show.php: every parameter below is a name the file reads, every error code below is a code the file contains or a cross-cutting refusal the middleware facts inject (401 auth, 403 permission, 429 rate limit — API-03).",
                 "parameters": [
                     {
                         "name": "locale",
@@ -159,6 +263,17 @@
                         }
                     }
                 ],
+                "security": [
+                    {
+                        "apiTokenHeader": []
+                    },
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "The success envelope.",
@@ -167,6 +282,26 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/SuccessEnvelope"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
                             }
                         }
                     },
@@ -189,6 +324,79 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "description": "Not authenticated — a session or an API token is required (the auth gate: core/security/auth-permissions.php, before the endpoint's own code runs).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Authentication required.",
+                                    "redirect": "<the installation base URL>/panel/"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Authenticated, but the permission \"collection.view\" refuses (the permission gate: core/security/auth-permissions.php).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Insufficient privileges."
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limited (the global limiter: core/security/ratelimiter.php, wired over every path by api/bootstrap.php).",
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            },
+                            "Retry-After": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Seconds until the bucket resets (refusals only)."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Too many requests. Please try again later.",
+                                    "rate_limit": {
+                                        "endpoint": "<the rate-limited path>",
+                                        "retry_after": "<unix timestamp>"
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -197,7 +405,7 @@
             "get": {
                 "operationId": "entriesIndex",
                 "summary": "Returns entries for a given collection.",
-                "description": "Generated from api/entries/index.php: every parameter below is a name the file reads, every error code below is a code the file contains.",
+                "description": "Generated from api/entries/index.php: every parameter below is a name the file reads, every error code below is a code the file contains or a cross-cutting refusal the middleware facts inject (401 auth, 403 permission, 429 rate limit — API-03).",
                 "parameters": [
                     {
                         "name": "collection",
@@ -281,6 +489,17 @@
                         }
                     }
                 ],
+                "security": [
+                    {
+                        "apiTokenHeader": []
+                    },
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "The success envelope.",
@@ -289,6 +508,26 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/SuccessEnvelope"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
                             }
                         }
                     },
@@ -311,6 +550,79 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "description": "Not authenticated — a session or an API token is required (the auth gate: core/security/auth-permissions.php, before the endpoint's own code runs).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Authentication required.",
+                                    "redirect": "<the installation base URL>/panel/"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Authenticated, but the permission \"entry.view\" refuses (the permission gate: core/security/auth-permissions.php).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Insufficient privileges."
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limited (the global limiter: core/security/ratelimiter.php, wired over every path by api/bootstrap.php).",
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            },
+                            "Retry-After": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Seconds until the bucket resets (refusals only)."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Too many requests. Please try again later.",
+                                    "rate_limit": {
+                                        "endpoint": "<the rate-limited path>",
+                                        "retry_after": "<unix timestamp>"
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -319,7 +631,7 @@
             "get": {
                 "operationId": "entriesShow",
                 "summary": "Returns a single entry from a collection.",
-                "description": "Generated from api/entries/show.php: every parameter below is a name the file reads, every error code below is a code the file contains.",
+                "description": "Generated from api/entries/show.php: every parameter below is a name the file reads, every error code below is a code the file contains or a cross-cutting refusal the middleware facts inject (401 auth, 403 permission, 429 rate limit — API-03).",
                 "parameters": [
                     {
                         "name": "collection",
@@ -358,6 +670,17 @@
                         }
                     }
                 ],
+                "security": [
+                    {
+                        "apiTokenHeader": []
+                    },
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "The success envelope.",
@@ -366,6 +689,26 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/SuccessEnvelope"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
                             }
                         }
                     },
@@ -388,6 +731,79 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "description": "Not authenticated — a session or an API token is required (the auth gate: core/security/auth-permissions.php, before the endpoint's own code runs).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Authentication required.",
+                                    "redirect": "<the installation base URL>/panel/"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Authenticated, but the permission \"entry.view\" refuses (the permission gate: core/security/auth-permissions.php).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Insufficient privileges."
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limited (the global limiter: core/security/ratelimiter.php, wired over every path by api/bootstrap.php).",
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            },
+                            "Retry-After": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Seconds until the bucket resets (refusals only)."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Too many requests. Please try again later.",
+                                    "rate_limit": {
+                                        "endpoint": "<the rate-limited path>",
+                                        "retry_after": "<unix timestamp>"
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -396,7 +812,7 @@
             "get": {
                 "operationId": "pagesIndex",
                 "summary": "Returns a list of all pages.",
-                "description": "Generated from api/pages/index.php: every parameter below is a name the file reads, every error code below is a code the file contains.",
+                "description": "Generated from api/pages/index.php: every parameter below is a name the file reads, every error code below is a code the file contains or a cross-cutting refusal the middleware facts inject (401 auth, 403 permission, 429 rate limit — API-03).",
                 "parameters": [
                     {
                         "name": "locale",
@@ -408,6 +824,17 @@
                         }
                     }
                 ],
+                "security": [
+                    {
+                        "apiTokenHeader": []
+                    },
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "The success envelope.",
@@ -416,6 +843,26 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/SuccessEnvelope"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
                             }
                         }
                     },
@@ -428,6 +875,79 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "description": "Not authenticated — a session or an API token is required (the auth gate: core/security/auth-permissions.php, before the endpoint's own code runs).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Authentication required.",
+                                    "redirect": "<the installation base URL>/panel/"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Authenticated, but the permission \"page.view\" refuses (the permission gate: core/security/auth-permissions.php).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Insufficient privileges."
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limited (the global limiter: core/security/ratelimiter.php, wired over every path by api/bootstrap.php).",
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            },
+                            "Retry-After": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Seconds until the bucket resets (refusals only)."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Too many requests. Please try again later.",
+                                    "rate_limit": {
+                                        "endpoint": "<the rate-limited path>",
+                                        "retry_after": "<unix timestamp>"
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -436,7 +956,7 @@
             "get": {
                 "operationId": "pagesShow",
                 "summary": "Returns a single page by slug.",
-                "description": "Generated from api/pages/show.php: every parameter below is a name the file reads, every error code below is a code the file contains.",
+                "description": "Generated from api/pages/show.php: every parameter below is a name the file reads, every error code below is a code the file contains or a cross-cutting refusal the middleware facts inject (401 auth, 403 permission, 429 rate limit — API-03).",
                 "parameters": [
                     {
                         "name": "locale",
@@ -457,6 +977,17 @@
                         }
                     }
                 ],
+                "security": [
+                    {
+                        "apiTokenHeader": []
+                    },
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "The success envelope.",
@@ -465,6 +996,26 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/SuccessEnvelope"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
                             }
                         }
                     },
@@ -487,6 +1038,79 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "description": "Not authenticated — a session or an API token is required (the auth gate: core/security/auth-permissions.php, before the endpoint's own code runs).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Authentication required.",
+                                    "redirect": "<the installation base URL>/panel/"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Authenticated, but the permission \"page.view\" refuses (the permission gate: core/security/auth-permissions.php).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Insufficient privileges."
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limited (the global limiter: core/security/ratelimiter.php, wired over every path by api/bootstrap.php).",
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            },
+                            "Retry-After": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Seconds until the bucket resets (refusals only)."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Too many requests. Please try again later.",
+                                    "rate_limit": {
+                                        "endpoint": "<the rate-limited path>",
+                                        "retry_after": "<unix timestamp>"
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -495,7 +1119,7 @@
             "get": {
                 "operationId": "search",
                 "summary": "Searches across collections with relevance scoring and filtering.",
-                "description": "Generated from api/search.php: every parameter below is a name the file reads, every error code below is a code the file contains.",
+                "description": "Generated from api/search.php: every parameter below is a name the file reads, every error code below is a code the file contains or a cross-cutting refusal the middleware facts inject (401 auth, 403 permission, 429 rate limit — API-03).",
                 "parameters": [
                     {
                         "name": "collection",
@@ -570,84 +1194,15 @@
                         }
                     }
                 ],
-                "responses": {
-                    "200": {
-                        "description": "The success envelope.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/SuccessEnvelope"
-                                }
-                            }
-                        }
-                    },
-                    "400": {
-                        "description": "The request is malformed (a named required value is missing).",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorEnvelope"
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "The named resource does not exist (or is not visible).",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorEnvelope"
-                                }
-                            }
-                        }
-                    },
-                    "405": {
-                        "description": "Method not allowed.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorEnvelope"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/blueprints/index.php": {
-            "get": {
-                "operationId": "blueprintsIndex",
-                "summary": "Returns blueprints for all collections.",
-                "description": "Generated from api/blueprints/index.php: every parameter below is a name the file reads, every error code below is a code the file contains.",
-                "parameters": [],
-                "responses": {
-                    "200": {
-                        "description": "The success envelope.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/SuccessEnvelope"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/blueprints/show.php": {
-            "get": {
-                "operationId": "blueprintsShow",
-                "summary": "Returns the blueprint for a single collection.",
-                "description": "Generated from api/blueprints/show.php: every parameter below is a name the file reads, every error code below is a code the file contains.",
-                "parameters": [
+                "security": [
                     {
-                        "name": "collection",
-                        "in": "query",
-                        "required": false,
-                        "description": "A query parameter the endpoint reads by this name; a missing or invalid value is answered by the documented error codes.",
-                        "schema": {
-                            "type": "string"
-                        }
+                        "apiTokenHeader": []
+                    },
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
                     }
                 ],
                 "responses": {
@@ -659,6 +1214,26 @@
                                     "$ref": "#/components/schemas/SuccessEnvelope"
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            }
                         }
                     },
                     "400": {
@@ -680,16 +1255,96 @@
                                 }
                             }
                         }
+                    },
+                    "405": {
+                        "description": "Method not allowed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Not authenticated — a session or an API token is required (the auth gate: core/security/auth-permissions.php, before the endpoint's own code runs).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Authentication required.",
+                                    "redirect": "<the installation base URL>/panel/"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limited (the global limiter: core/security/ratelimiter.php, wired over every path by api/bootstrap.php).",
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            },
+                            "Retry-After": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Seconds until the bucket resets (refusals only)."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Too many requests. Please try again later.",
+                                    "rate_limit": {
+                                        "endpoint": "<the rate-limited path>",
+                                        "retry_after": "<unix timestamp>"
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
         },
-        "/api/blueprints/docs.php": {
+        "/api/blueprints/index.php": {
             "get": {
-                "operationId": "blueprintsDocs",
-                "summary": "GET /api/blueprints/docs.php",
-                "description": "Generated from api/blueprints/docs.php: every parameter below is a name the file reads, every error code below is a code the file contains.",
+                "operationId": "blueprintsIndex",
+                "summary": "Returns blueprints for all collections.",
+                "description": "Generated from api/blueprints/index.php: every parameter below is a name the file reads, every error code below is a code the file contains or a cross-cutting refusal the middleware facts inject (401 auth, 403 permission, 429 rate limit — API-03).",
                 "parameters": [],
+                "security": [
+                    {
+                        "apiTokenHeader": []
+                    },
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "The success envelope.",
@@ -698,6 +1353,304 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/SuccessEnvelope"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Not authenticated — a session or an API token is required (the auth gate: core/security/auth-permissions.php, before the endpoint's own code runs).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Authentication required.",
+                                    "redirect": "<the installation base URL>/panel/"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Authenticated, but the permission \"collection.edit\" refuses (the permission gate: core/security/auth-permissions.php).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Insufficient privileges."
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limited (the global limiter: core/security/ratelimiter.php, wired over every path by api/bootstrap.php).",
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            },
+                            "Retry-After": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Seconds until the bucket resets (refusals only)."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Too many requests. Please try again later.",
+                                    "rate_limit": {
+                                        "endpoint": "<the rate-limited path>",
+                                        "retry_after": "<unix timestamp>"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/blueprints/show.php": {
+            "get": {
+                "operationId": "blueprintsShow",
+                "summary": "Returns the blueprint for a single collection.",
+                "description": "Generated from api/blueprints/show.php: every parameter below is a name the file reads, every error code below is a code the file contains or a cross-cutting refusal the middleware facts inject (401 auth, 403 permission, 429 rate limit — API-03).",
+                "parameters": [
+                    {
+                        "name": "collection",
+                        "in": "query",
+                        "required": false,
+                        "description": "A query parameter the endpoint reads by this name; a missing or invalid value is answered by the documented error codes.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "security": [
+                    {
+                        "apiTokenHeader": []
+                    },
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The success envelope.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SuccessEnvelope"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request is malformed (a named required value is missing).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The named resource does not exist (or is not visible).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Not authenticated — a session or an API token is required (the auth gate: core/security/auth-permissions.php, before the endpoint's own code runs).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Authentication required.",
+                                    "redirect": "<the installation base URL>/panel/"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Authenticated, but the permission \"collection.view\" refuses (the permission gate: core/security/auth-permissions.php).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Insufficient privileges."
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limited (the global limiter: core/security/ratelimiter.php, wired over every path by api/bootstrap.php).",
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            },
+                            "Retry-After": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Seconds until the bucket resets (refusals only)."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Too many requests. Please try again later.",
+                                    "rate_limit": {
+                                        "endpoint": "<the rate-limited path>",
+                                        "retry_after": "<unix timestamp>"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/blueprints/docs.php": {
+            "get": {
+                "operationId": "blueprintsDocs",
+                "summary": "GET /api/blueprints/docs.php",
+                "description": "Generated from api/blueprints/docs.php: every parameter below is a name the file reads, every error code below is a code the file contains or a cross-cutting refusal the middleware facts inject (401 auth, 403 permission, 429 rate limit — API-03).",
+                "parameters": [],
+                "security": [
+                    {
+                        "apiTokenHeader": []
+                    },
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The success envelope.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SuccessEnvelope"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
                             }
                         }
                     },
@@ -710,6 +1663,79 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "description": "Not authenticated — a session or an API token is required (the auth gate: core/security/auth-permissions.php, before the endpoint's own code runs).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Authentication required.",
+                                    "redirect": "<the installation base URL>/panel/"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Authenticated, but the permission \"collection.view\" refuses (the permission gate: core/security/auth-permissions.php).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Insufficient privileges."
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limited (the global limiter: core/security/ratelimiter.php, wired over every path by api/bootstrap.php).",
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            },
+                            "Retry-After": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Seconds until the bucket resets (refusals only)."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Too many requests. Please try again later.",
+                                    "rate_limit": {
+                                        "endpoint": "<the rate-limited path>",
+                                        "retry_after": "<unix timestamp>"
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -718,7 +1744,7 @@
             "get": {
                 "operationId": "filesIndex",
                 "summary": "Returns a list of uploaded files with metadata, thumbnails, and search support.",
-                "description": "Generated from api/files/index.php: every parameter below is a name the file reads, every error code below is a code the file contains.",
+                "description": "Generated from api/files/index.php: every parameter below is a name the file reads, every error code below is a code the file contains or a cross-cutting refusal the middleware facts inject (401 auth, 403 permission, 429 rate limit — API-03).",
                 "parameters": [
                     {
                         "name": "search",
@@ -739,6 +1765,17 @@
                         }
                     }
                 ],
+                "security": [
+                    {
+                        "apiTokenHeader": []
+                    },
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "The success envelope.",
@@ -746,6 +1783,99 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/SuccessEnvelope"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Not authenticated — a session or an API token is required (the auth gate: core/security/auth-permissions.php, before the endpoint's own code runs).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Authentication required.",
+                                    "redirect": "<the installation base URL>/panel/"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Authenticated, but the permission \"file.view\" refuses (the permission gate: core/security/auth-permissions.php).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Insufficient privileges."
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limited (the global limiter: core/security/ratelimiter.php, wired over every path by api/bootstrap.php).",
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            },
+                            "Retry-After": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Seconds until the bucket resets (refusals only)."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Too many requests. Please try again later.",
+                                    "rate_limit": {
+                                        "endpoint": "<the rate-limited path>",
+                                        "retry_after": "<unix timestamp>"
+                                    }
                                 }
                             }
                         }
@@ -757,8 +1887,19 @@
             "get": {
                 "operationId": "filesFolders",
                 "summary": "Create a new folder in the uploads directory.",
-                "description": "Generated from api/files/folders.php: every parameter below is a name the file reads, every error code below is a code the file contains.",
+                "description": "Generated from api/files/folders.php: every parameter below is a name the file reads, every error code below is a code the file contains or a cross-cutting refusal the middleware facts inject (401 auth, 403 permission, 429 rate limit — API-03).",
                 "parameters": [],
+                "security": [
+                    {
+                        "apiTokenHeader": []
+                    },
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "The success envelope.",
@@ -767,6 +1908,26 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/SuccessEnvelope"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
                             }
                         }
                     },
@@ -779,6 +1940,79 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "description": "Not authenticated — a session or an API token is required (the auth gate: core/security/auth-permissions.php, before the endpoint's own code runs).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Authentication required.",
+                                    "redirect": "<the installation base URL>/panel/"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Authenticated, but the permission \"file.create\" refuses (the permission gate: core/security/auth-permissions.php).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Insufficient privileges."
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limited (the global limiter: core/security/ratelimiter.php, wired over every path by api/bootstrap.php).",
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            },
+                            "Retry-After": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Seconds until the bucket resets (refusals only)."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Too many requests. Please try again later.",
+                                    "rate_limit": {
+                                        "endpoint": "<the rate-limited path>",
+                                        "retry_after": "<unix timestamp>"
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -787,7 +2021,7 @@
             "get": {
                 "operationId": "filesUsage",
                 "summary": "",
-                "description": "Generated from api/files/usage.php: every parameter below is a name the file reads, every error code below is a code the file contains.",
+                "description": "Generated from api/files/usage.php: every parameter below is a name the file reads, every error code below is a code the file contains or a cross-cutting refusal the middleware facts inject (401 auth, 403 permission, 429 rate limit — API-03).",
                 "parameters": [
                     {
                         "name": "file",
@@ -799,6 +2033,17 @@
                         }
                     }
                 ],
+                "security": [
+                    {
+                        "apiTokenHeader": []
+                    },
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "The success envelope.",
@@ -807,6 +2052,26 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/SuccessEnvelope"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
                             }
                         }
                     },
@@ -819,6 +2084,79 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "description": "Not authenticated — a session or an API token is required (the auth gate: core/security/auth-permissions.php, before the endpoint's own code runs).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Authentication required.",
+                                    "redirect": "<the installation base URL>/panel/"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Authenticated, but the permission \"file.view\" refuses (the permission gate: core/security/auth-permissions.php).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Insufficient privileges."
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limited (the global limiter: core/security/ratelimiter.php, wired over every path by api/bootstrap.php).",
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            },
+                            "Retry-After": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Seconds until the bucket resets (refusals only)."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Too many requests. Please try again later.",
+                                    "rate_limit": {
+                                        "endpoint": "<the rate-limited path>",
+                                        "retry_after": "<unix timestamp>"
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -827,7 +2165,7 @@
             "get": {
                 "operationId": "filesThumbnail",
                 "summary": "Generates and serves a thumbnail for an uploaded image file.",
-                "description": "Generated from api/files/thumbnail.php: every parameter below is a name the file reads, every error code below is a code the file contains.",
+                "description": "Generated from api/files/thumbnail.php: every parameter below is a name the file reads, every error code below is a code the file contains or a cross-cutting refusal the middleware facts inject (401 auth, 403 permission, 429 rate limit — API-03).",
                 "parameters": [
                     {
                         "name": "filename",
@@ -839,6 +2177,17 @@
                         }
                     }
                 ],
+                "security": [
+                    {
+                        "apiTokenHeader": []
+                    },
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "The thumbnail bytes, typed by the endpoint's own Content-Type header.",
@@ -846,6 +2195,26 @@
                             "image/png": {},
                             "image/jpeg": {},
                             "image/svg+xml": {}
+                        },
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            }
                         }
                     },
                     "400": {
@@ -867,6 +2236,79 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "description": "Not authenticated — a session or an API token is required (the auth gate: core/security/auth-permissions.php, before the endpoint's own code runs).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Authentication required.",
+                                    "redirect": "<the installation base URL>/panel/"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Authenticated, but the permission \"file.view\" refuses (the permission gate: core/security/auth-permissions.php).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Insufficient privileges."
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limited (the global limiter: core/security/ratelimiter.php, wired over every path by api/bootstrap.php).",
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            },
+                            "Retry-After": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Seconds until the bucket resets (refusals only)."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Too many requests. Please try again later.",
+                                    "rate_limit": {
+                                        "endpoint": "<the rate-limited path>",
+                                        "retry_after": "<unix timestamp>"
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -875,7 +2317,7 @@
             "get": {
                 "operationId": "revisionsIndex",
                 "summary": "Returns all revisions for a specific entry (in a collection) or page.",
-                "description": "Generated from api/revisions/index.php: every parameter below is a name the file reads, every error code below is a code the file contains.",
+                "description": "Generated from api/revisions/index.php: every parameter below is a name the file reads, every error code below is a code the file contains or a cross-cutting refusal the middleware facts inject (401 auth, 403 permission, 429 rate limit — API-03).",
                 "parameters": [
                     {
                         "name": "_slug",
@@ -914,6 +2356,17 @@
                         }
                     }
                 ],
+                "security": [
+                    {
+                        "apiTokenHeader": []
+                    },
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "The success envelope.",
@@ -922,6 +2375,26 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/SuccessEnvelope"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
                             }
                         }
                     },
@@ -954,6 +2427,65 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "description": "Not authenticated — a session or an API token is required (the auth gate: core/security/auth-permissions.php, before the endpoint's own code runs).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Authentication required.",
+                                    "redirect": "<the installation base URL>/panel/"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limited (the global limiter: core/security/ratelimiter.php, wired over every path by api/bootstrap.php).",
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            },
+                            "Retry-After": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Seconds until the bucket resets (refusals only)."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Too many requests. Please try again later.",
+                                    "rate_limit": {
+                                        "endpoint": "<the rate-limited path>",
+                                        "retry_after": "<unix timestamp>"
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -962,7 +2494,7 @@
             "get": {
                 "operationId": "revisionsShow",
                 "summary": "Returns the details of a specific revision version for an entry or page.",
-                "description": "Generated from api/revisions/show.php: every parameter below is a name the file reads, every error code below is a code the file contains.",
+                "description": "Generated from api/revisions/show.php: every parameter below is a name the file reads, every error code below is a code the file contains or a cross-cutting refusal the middleware facts inject (401 auth, 403 permission, 429 rate limit — API-03).",
                 "parameters": [
                     {
                         "name": "_slug",
@@ -1010,6 +2542,17 @@
                         }
                     }
                 ],
+                "security": [
+                    {
+                        "apiTokenHeader": []
+                    },
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "The success envelope.",
@@ -1018,6 +2561,26 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/SuccessEnvelope"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
                             }
                         }
                     },
@@ -1050,6 +2613,65 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "description": "Not authenticated — a session or an API token is required (the auth gate: core/security/auth-permissions.php, before the endpoint's own code runs).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Authentication required.",
+                                    "redirect": "<the installation base URL>/panel/"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limited (the global limiter: core/security/ratelimiter.php, wired over every path by api/bootstrap.php).",
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            },
+                            "Retry-After": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Seconds until the bucket resets (refusals only)."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Too many requests. Please try again later.",
+                                    "rate_limit": {
+                                        "endpoint": "<the rate-limited path>",
+                                        "retry_after": "<unix timestamp>"
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1058,8 +2680,19 @@
             "get": {
                 "operationId": "localesIndex",
                 "summary": "Returns available locales and current locale configuration.",
-                "description": "Generated from api/locales/index.php: every parameter below is a name the file reads, every error code below is a code the file contains.",
+                "description": "Generated from api/locales/index.php: every parameter below is a name the file reads, every error code below is a code the file contains or a cross-cutting refusal the middleware facts inject (401 auth, 403 permission, 429 rate limit — API-03).",
                 "parameters": [],
+                "security": [
+                    {
+                        "apiTokenHeader": []
+                    },
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "The success envelope.",
@@ -1068,6 +2701,26 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/SuccessEnvelope"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
                             }
                         }
                     },
@@ -1080,6 +2733,79 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "description": "Not authenticated — a session or an API token is required (the auth gate: core/security/auth-permissions.php, before the endpoint's own code runs).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Authentication required.",
+                                    "redirect": "<the installation base URL>/panel/"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Authenticated, but the permission \"page.view\" refuses (the permission gate: core/security/auth-permissions.php).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Insufficient privileges."
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limited (the global limiter: core/security/ratelimiter.php, wired over every path by api/bootstrap.php).",
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            },
+                            "Retry-After": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Seconds until the bucket resets (refusals only)."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Too many requests. Please try again later.",
+                                    "rate_limit": {
+                                        "endpoint": "<the rate-limited path>",
+                                        "retry_after": "<unix timestamp>"
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1088,7 +2814,7 @@
             "get": {
                 "operationId": "localesTranslations",
                 "summary": "Returns translation status for entries in a collection or pages.",
-                "description": "Generated from api/locales/translations.php: every parameter below is a name the file reads, every error code below is a code the file contains.",
+                "description": "Generated from api/locales/translations.php: every parameter below is a name the file reads, every error code below is a code the file contains or a cross-cutting refusal the middleware facts inject (401 auth, 403 permission, 429 rate limit — API-03).",
                 "parameters": [
                     {
                         "name": "collection",
@@ -1109,6 +2835,17 @@
                         }
                     }
                 ],
+                "security": [
+                    {
+                        "apiTokenHeader": []
+                    },
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "The success envelope.",
@@ -1116,6 +2853,99 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/SuccessEnvelope"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Not authenticated — a session or an API token is required (the auth gate: core/security/auth-permissions.php, before the endpoint's own code runs).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Authentication required.",
+                                    "redirect": "<the installation base URL>/panel/"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Authenticated, but the permission \"page.view\" refuses (the permission gate: core/security/auth-permissions.php).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Insufficient privileges."
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limited (the global limiter: core/security/ratelimiter.php, wired over every path by api/bootstrap.php).",
+                        "headers": {
+                            "X-RateLimit-Limit": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "The bucket's request limit for this path class."
+                            },
+                            "X-RateLimit-Remaining": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Requests left in the bucket."
+                            },
+                            "X-RateLimit-Reset": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Unix timestamp when the bucket resets."
+                            },
+                            "Retry-After": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Seconds until the bucket resets (refusals only)."
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Too many requests. Please try again later.",
+                                    "rate_limit": {
+                                        "endpoint": "<the rate-limited path>",
+                                        "retry_after": "<unix timestamp>"
+                                    }
                                 }
                             }
                         }

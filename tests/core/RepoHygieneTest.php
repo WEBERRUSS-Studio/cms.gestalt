@@ -49,8 +49,42 @@ final class RepoHygieneTest extends TestCase
         'url with embedded password' => '~\bhttps?://[^/\s:@]+:[^\s@/]{3,}@~',
     ];
 
-    public function testSyncScratchIsNeverTracked(): void
+    /**
+     * The two version numbers a first-hour reader greps must agree (QUALITY-79,
+     * assessment N23 § 4): `package.json` said `0.0.1` while `core/version.php`
+     * carried the 0.1.0 release story. The JSON file cannot carry a comment, so
+     * matching is the only honest option — and this pin keeps it matched.
+     * Source-text reading is deliberate here: the hygiene gate runs before any
+     * app bootstrap and asks only what the tracked bytes say.
+     */
+    public function testPackageJsonVersionMatchesTheCoreVersion(): void
     {
+        $root = dirname(__DIR__, 2);
+
+        $composerJson = (string) file_get_contents($root . '/package.json');
+        $versionFile = (string) file_get_contents($root . '/core/version.php');
+
+        $this->assertSame(
+            1,
+            preg_match('/"version"\s*:\s*"([^"]+)"/', $composerJson, $pkg),
+            'package.json must carry a version field'
+        );
+        $this->assertSame(
+            1,
+            preg_match("/define\('GESTALT_VERSION',\s*'([^']+)'\)/", $versionFile, $core),
+            'core/version.php must define GESTALT_VERSION'
+        );
+
+        $this->assertSame(
+            $core[1],
+            $pkg[1],
+            'package.json version disagrees with core/version.php — a reader greps package.json first '
+            . 'and takes its number for the tree\'s; the install ZIP is built from this tree, so the '
+            . 'two must name the same release (QUALITY-79).'
+        );
+    }
+
+    public function testSyncScratchIsNeverTracked(): void    {
         $offending = [];
 
         foreach ($this->trackedFiles() as $file) {
