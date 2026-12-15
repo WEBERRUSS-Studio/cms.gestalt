@@ -94,6 +94,6 @@ class EntryLocaleFallback
             return null;
         }
 
-        return ContentReader::read($raw);
+        return ContentReader::read($raw, $path);
     }
 }

@@ -89,6 +89,11 @@ class EntryList implements \IteratorAggregate, \Countable, ProviderEntryList
             $lazyPath['parsed'] = true;
             return $entry;
         } catch (\Exception $e) {
+            // The QUALITY-75 posture on the lazy door too: degrade this
+            // entry, not the list — and the degradation is named, not
+            // swallowed (the eager Collection::entries() twin alarms the
+            // same way).
+            Log::warning('Unreadable entry file, skipped: ' . $path);
             return null;
         }
     }
