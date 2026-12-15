@@ -51,6 +51,12 @@ final class ScaleFixture
         private readonly string $collectionsDir,
         private readonly string $revisionsDir,
         private readonly string $contentDir,
+        // QUALITY-74: the shape is parameterized, the harness is not forked —
+        // the second bound (N=3 000) runs THIS fixture with larger counts and
+        // no revision/page legs (rows: entry list + search only).
+        public readonly int $nEntries = self::N_ENTRIES,
+        public readonly int $nPages = self::N_PAGES,
+        public readonly int $revEntries = self::REV_ENTRIES,
     ) {
         $this->runId = substr(md5(uniqid('', true)), 0, 8);
         $this->collectionName = 'scaletripwire' . $this->runId;
@@ -129,7 +135,7 @@ final class ScaleFixture
     {
         $collection = $this->collection();
         $total = 0;
-        for ($i = 1; $i <= self::REV_ENTRIES; $i++) {
+        for ($i = 1; $i <= $this->revEntries; $i++) {
             $total += count(Revision::getHistory($collection, sprintf('entry-%03d', $i)));
         }
 
@@ -186,7 +192,7 @@ final class ScaleFixture
 
     private function createEntries(): void
     {
-        for ($i = 1; $i <= self::N_ENTRIES; $i++) {
+        for ($i = 1; $i <= $this->nEntries; $i++) {
             $slug = sprintf('entry-%03d', $i);
             $body = "---\ntitle: Scale Tripwire Entry {$i}\nslug: {$slug}\n"
                 . 'date: 2026-01-' . sprintf('%02d', 1 + ($i % 28)) . "\nstatus: published\n"
@@ -200,7 +206,7 @@ final class ScaleFixture
 
     private function createRevisions(): void
     {
-        for ($i = 1; $i <= self::REV_ENTRIES; $i++) {
+        for ($i = 1; $i <= $this->revEntries; $i++) {
             $slug = sprintf('entry-%03d', $i);
             $dir = $this->revisionsDir . '/' . $this->collectionName . '/' . $slug;
             if (!mkdir($dir, 0777, true) && !is_dir($dir)) {
@@ -226,7 +232,7 @@ final class ScaleFixture
 
     private function createPages(): void
     {
-        for ($i = 1; $i <= self::N_PAGES; $i++) {
+        for ($i = 1; $i <= $this->nPages; $i++) {
             $dir = $this->contentDir . sprintf('/91.scalepage-%03d', $i);
             if (!mkdir($dir, 0777, true) && !is_dir($dir)) {
                 throw new \RuntimeException('scale fixture: cannot create ' . $dir);

@@ -3,6 +3,38 @@
 cms.gestalt is developed on GitHub: this repository is the single source of
 truth. Clone it, branch, open a pull request — that is the whole workflow.
 
+## Bring the stack up
+
+Verified on a clean clone (2026-12-15, this exact sequence):
+
+```
+composer install        # PHP >= 8.3, Composer v2
+npm ci                  # Node 22 (what CI runs)
+npx playwright install --with-deps chromium    # only for the end-to-end job
+```
+
+Then the gates, the same commands CI runs:
+
+```
+php vendor/bin/phpunit                                  # PHP 8.3 and 8.4
+npx jest --ci --coverage
+npx playwright test --config tests/e2e/playwright.config.js
+```
+
+- **No web server to configure.** The PHPUnit suite runs against scratch copies
+  under `tests/tmp/` (a fresh copy of the content tree per run — your real
+  content and cache are never touched), and the Playwright job starts and stops
+  its own `php -S` instance (`tests/e2e/global-setup.js`). Apache, a dev domain
+  and a database are not part of contributing; the dev host's Apache appears
+  only in the performance report's optional second environment.
+- **Load-bearing PHP extensions: mbstring, dom, simplexml, json, curl.** A
+  missing mbstring does not make the suite fail — it silently swaps in
+  polyfills and reports green, so check `php -m` against this list, not against
+  the suite's colour (CI installs these exact extensions for this reason).
+- **The suite is single-machine by design:** it never reaches the network; the
+  end-to-end job runs one worker (the content base is a flat file tree and the
+  instances share it).
+
 ## Where things are
 
 | You want to | Use |
@@ -17,8 +49,9 @@ truth. Clone it, branch, open a pull request — that is the whole workflow.
   PHP (`php vendor/bin/phpunit`, on PHP 8.3 and 8.4), Jest for panel JS
   (`npx jest --ci --coverage` — the 70 % global coverage floor in
   `jest.config.js` is enforced), Playwright for the panel end to end
-  (`npx playwright test`, single worker by design — the content base is a flat
-  file tree). Three standing gates ride alongside: PHPStan static analysis
+  (`npx playwright test --config tests/e2e/playwright.config.js`, single worker
+  by design — the content base is a flat file tree). Three standing gates ride
+  alongside: PHPStan static analysis
   (`vendor/bin/phpstan analyse`), the secret scan over tree, history and commit
   messages (`bin/secret-scan.sh`), and the dependency audit against a baseline
   (`bin/sca-baseline.sh` — a new advisory reddens the run until it is fixed or
