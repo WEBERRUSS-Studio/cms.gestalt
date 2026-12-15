@@ -4,7 +4,7 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Collection;
 use gestalt\Csrf;
-use gestalt\Events;
+use gestalt\ExtensionManager;
 use gestalt\HookNames;
 use gestalt\RateLimiter;
 use gestalt\Request;
@@ -74,7 +74,7 @@ $result = $found->restore();
 
 if ($result) {
     // Dispatch event
-    Events::dispatch(HookNames::ENTRY_RESTORED, [
+    ExtensionManager::instance()->dispatchEvent(HookNames::ENTRY_RESTORED, [
         'collection' => $collectionName,
         'slug' => $slug,
         'filename' => $foundFilename,

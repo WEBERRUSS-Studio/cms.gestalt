@@ -3,7 +3,7 @@
 declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Csrf;
-use gestalt\Events;
+use gestalt\ExtensionManager;
 use gestalt\HookNames;
 use gestalt\Locale;
 use gestalt\RateLimiter;
@@ -90,7 +90,7 @@ try {
     Site::clearCache();
 
     // Dispatch event
-    Events::dispatch(HookNames::PAGE_TRANSLATED, [$sourcePage, $translation, $targetLocale]);
+    ExtensionManager::instance()->dispatchEvent(HookNames::PAGE_TRANSLATED, [$sourcePage, $translation, $targetLocale]);
 
     jsonApiResponse([
         'success' => true,

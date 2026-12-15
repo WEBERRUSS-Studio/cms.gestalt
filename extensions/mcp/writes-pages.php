@@ -17,7 +17,7 @@ declare(strict_types=1);
  */
 
 use gestalt\Auth;
-use gestalt\Events;
+use gestalt\ExtensionManager;
 use gestalt\HookNames;
 use gestalt\Page;
 use gestalt\Sanitizer;
@@ -124,7 +124,7 @@ function mcp_tool_create_page_draft(array $args): array
         mcp_audit_set_result('save_failed');
         jsonApiResponse(['success' => false, 'message' => 'Failed to save page to disk. Check file permissions.'], 500);
     }
-    Events::dispatch(HookNames::PAGE_CREATED, $newPage);
+    ExtensionManager::instance()->dispatchEvent(HookNames::PAGE_CREATED, $newPage);
     mcp_audit_set_result('ok');
 
     return ['page' => mcp_page_projection($newPage)];
@@ -220,7 +220,7 @@ function mcp_tool_update_page_draft(array $args): array
         mcp_audit_set_result('save_failed');
         jsonApiResponse(['success' => false, 'message' => 'Failed to save page to disk. Check file permissions.'], 500);
     }
-    Events::dispatch(HookNames::PAGE_UPDATED, $page);
+    ExtensionManager::instance()->dispatchEvent(HookNames::PAGE_UPDATED, $page);
     mcp_audit_set_result('ok');
 
     return ['page' => mcp_page_projection($page)];

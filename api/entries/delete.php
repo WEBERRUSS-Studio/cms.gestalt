@@ -4,7 +4,7 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Collection;
 use gestalt\Csrf;
-use gestalt\Events;
+use gestalt\ExtensionManager;
 use gestalt\HookNames;
 use gestalt\RateLimiter;
 use gestalt\Request;
@@ -93,7 +93,7 @@ if ($translationOnly) {
         jsonApiError('Failed to delete translation. Check file permissions.', 500);
     }
 
-    Events::dispatch(HookNames::ENTRY_TRANSLATION_DELETED, [$entry, $locale]);
+    ExtensionManager::instance()->dispatchEvent(HookNames::ENTRY_TRANSLATION_DELETED, [$entry, $locale]);
 
     jsonApiSuccess([
         'message' => 'Translation deleted successfully.',
@@ -115,7 +115,7 @@ if (!$deleted) {
 Collection::clearCache($collectionName);
 
 // Dispatch event
-Events::dispatch(HookNames::ENTRY_DELETED, $entry);
+ExtensionManager::instance()->dispatchEvent(HookNames::ENTRY_DELETED, $entry);
 
 jsonApiSuccess([
     'message' => $softDelete ? 'Entry moved to trash.' : 'Entry deleted successfully.',

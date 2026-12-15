@@ -5,7 +5,7 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Collection;
 use gestalt\Csrf;
-use gestalt\Events;
+use gestalt\ExtensionManager;
 use gestalt\HookNames;
 use gestalt\Request;
 use gestalt\Sanitizer;
@@ -157,7 +157,7 @@ try {
     );
 
     // Dispatch event
-    Events::dispatch(HookNames::ENTRY_REVISION_RESTORED, [
+    ExtensionManager::instance()->dispatchEvent(HookNames::ENTRY_REVISION_RESTORED, [
         'collection' => $collection->slug(),
         'entry' => $slug,
         'fromVersion' => $version,

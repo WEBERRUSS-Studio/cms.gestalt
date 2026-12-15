@@ -4,7 +4,7 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Collection;
 use gestalt\Csrf;
-use gestalt\Events;
+use gestalt\ExtensionManager;
 use gestalt\HookNames;
 use gestalt\Locale;
 use gestalt\RateLimiter;
@@ -317,7 +317,7 @@ if ($slug !== null && trim($slug) !== '' && trim($slug) !== $currentSlug) {
 }
 
 // Dispatch event
-Events::dispatch(HookNames::ENTRY_UPDATED, $entry);
+ExtensionManager::instance()->dispatchEvent(HookNames::ENTRY_UPDATED, $entry);
 
 // A globals singleton can be read on ANY page via globals(); after a save,
 // flush the whole cache so the frontpage shows the new values without a

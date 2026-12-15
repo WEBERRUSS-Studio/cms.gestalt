@@ -3,7 +3,7 @@
 declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Csrf;
-use gestalt\Events;
+use gestalt\ExtensionManager;
 use gestalt\HookNames;
 use gestalt\Locale;
 use gestalt\RateLimiter;
@@ -123,7 +123,7 @@ foreach ($pageSlugs as $slug) {
         Site::clearCache();
 
         // Dispatch event for the newly created translation
-        Events::dispatch(HookNames::PAGE_TRANSLATED, [$sourcePage, $translation, $targetLocale]);
+        ExtensionManager::instance()->dispatchEvent(HookNames::PAGE_TRANSLATED, [$sourcePage, $translation, $targetLocale]);
 
         $translations[] = [
             'slug' => $translation->slug(),

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Csrf;
-use gestalt\Events;
+use gestalt\ExtensionManager;
 use gestalt\HookNames;
 use gestalt\RateLimiter;
 use gestalt\Request;
@@ -110,7 +110,7 @@ $fieldsYaml = "fields:\n"
 atomicFilePutContents($contentDir . '/_fields.yml', $fieldsYaml);
 
 // Dispatch event
-Events::dispatch(HookNames::PAGE_CREATED, $newPage);
+ExtensionManager::instance()->dispatchEvent(HookNames::PAGE_CREATED, $newPage);
 
 jsonApiResponse([
     'success' => true,

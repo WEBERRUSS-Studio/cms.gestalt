@@ -196,7 +196,7 @@ class File
         try {
             // Give extensions the chance to remove derived artefacts (converted and
             // resized variants) while the original is still on disk.
-            Events::dispatch(HookNames::FILE_BEFORE_DELETE, [
+            ExtensionManager::instance()->dispatchEvent(HookNames::FILE_BEFORE_DELETE, [
                 'file' => $this,
                 'path' => $this->path(),
             ]);

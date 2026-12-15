@@ -3,7 +3,7 @@
 declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Csrf;
-use gestalt\Events;
+use gestalt\ExtensionManager;
 use gestalt\HookNames;
 use gestalt\Locale;
 use gestalt\RateLimiter;
@@ -73,7 +73,7 @@ if ($locale !== null && $locale !== '' && $locale !== config('locale.default_loc
     }
 
     Site::clearCache();
-    Events::dispatch(HookNames::PAGE_TRANSLATION_DELETED, [$page, $locale]);
+    ExtensionManager::instance()->dispatchEvent(HookNames::PAGE_TRANSLATION_DELETED, [$page, $locale]);
 
     jsonApiSuccess([
         'message' => 'Translation deleted successfully.',
@@ -87,7 +87,7 @@ if (!$deleted) {
 }
 
 // Dispatch event with the Page object for consistency with other events
-Events::dispatch(HookNames::PAGE_DELETED, $page);
+ExtensionManager::instance()->dispatchEvent(HookNames::PAGE_DELETED, $page);
 
 jsonApiSuccess([
     'message' => 'Page deleted successfully.',
