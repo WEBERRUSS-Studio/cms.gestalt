@@ -27,7 +27,7 @@ listed set is the gate's own enumeration.
 
 | Permission | Roles holding it | What it gates |
 | --- | --- | --- |
-| `admin` | admin | `api/components/index.php`, `api/extensions/index.php`, `api/extensions/settings.php`, `api/extensions/show.php`, `api/update/apply.php`, `api/update/check.php`, `api/update/download.php`, `api/update/info.php`, `api/update/log.php`, `api/update/rollback.php`, `api/update/schedule.php`, `extensions/protected-media/api.php`, `extensions/protected-media/panel.php` |
+| `admin` | admin | `api/components/index.php`, `api/extensions/index.php`, `api/extensions/settings.php`, `api/extensions/show.php`, `api/update/apply.php`, `api/update/check.php`, `api/update/download.php`, `api/update/info.php`, `api/update/log.php`, `api/update/rollback.php`, `api/update/schedule.php`, `extensions/protected-media/api.php`, `extensions/protected-media/panel.php`, `extensions/webhooks/api.php`, `extensions/webhooks/panel.php` |
 | `cache.clear` | admin | `api/cache.php` |
 | `collection.create` | admin | `api/collections/create.php`, `api/collections/duplicate.php` |
 | `collection.delete` | admin | `api/collections/delete.php` |
@@ -39,7 +39,7 @@ listed set is the gate's own enumeration.
 | `entry.view` | admin, redakteur, autor, mitarbeiter | `api/activity/index.php`, `api/entries/index.php`, `api/entries/show.php`, `api/trash/index.php`, `api/trash/show.php` |
 | `file.create` | admin, redakteur, autor | `api/files/folders.php`, `api/files/upload.php` |
 | `file.delete` | admin, redakteur | `api/files/delete.php`, `api/files/folder-delete.php` |
-| `file.edit` | admin, redakteur | `api/files/folder-rename.php`, `api/files/rename.php`, `extensions/password/api.php`, `extensions/password/panel.php`, `extensions/webhooks/api.php`, `extensions/webhooks/panel.php` |
+| `file.edit` | admin, redakteur | `api/files/folder-rename.php`, `api/files/rename.php`, `extensions/password/api.php`, `extensions/password/panel.php` |
 | `file.view` | admin, redakteur, autor, mitarbeiter | `api/files/index.php`, `api/files/thumbnail.php`, `api/files/usage-index.php`, `api/files/usage.php` |
 | `mcp.draft.write` | redakteur, autor | `create_entry_draft` (MCP), `create_page_draft` (MCP), `set_media_metadata` (MCP), `set_translation_draft` (MCP), `update_entry_draft` (MCP), `update_page_draft` (MCP) |
 | `mcp.read` | redakteur, autor, mitarbeiter | `collection_overview` (MCP), `get_entry` (MCP), `get_globals` (MCP), `get_page` (MCP), `list_collections` (MCP), `list_entries` (MCP), `list_media` (MCP), `list_pages` (MCP), `read_blueprint` (MCP), `report_duplicates` (MCP), `report_locale_gaps` (MCP), `report_missing_alt_texts` (MCP), `report_missing_fields` (MCP), `report_stale_entries` (MCP) |
