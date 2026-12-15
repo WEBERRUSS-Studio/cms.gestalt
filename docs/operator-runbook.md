@@ -315,6 +315,17 @@ days — the house refuses silent growth; removal stays a review act):
 find .logs -name '*.log' -mtime +30     # candidates older than 30 days — review, then remove
 ```
 
+The MCP audit file (`content/mcp_audit.jsonl`, when the MCP extension is
+active) carries its own retention door: the configured posture
+(`audit_retention_days` / `audit_retention_max` in
+`extensions/mcp/config.json`, machine-local override in
+`extensions/mcp/runtime/config.json`) applied by
+`php cli/gestalt mcp:audit-prune` — an explicit operator act that filters
+the otherwise append-only file. The activity feed is derived (revisions,
+trash, page times) and has no retention door of its own. The full
+boundary — what the product does, what the operator owes — is written in
+[data-protection.md](data-protection.md).
+
 Health for monitoring: `php cli/gestalt doctor --json` — one parseable
 document (`ok` + the named checks), including the age of the backup's last
 report (`.logs/backup-status.json`). No separate `/health` endpoint exists by
@@ -374,6 +385,12 @@ hostnames, paths, or secrets.
       (`site/update-trust.php`, Decision 0064) is the new operator's to own.
 - [ ] **Extension states reviewed.** `php cli/gestalt ext:list` — confirm every
       installed extension is accounted for and wanted.
+- [ ] **Data-protection posture reviewed.** The product names its surface —
+      one shared session cookie, the derived activity feed, the MCP audit
+      file and its retention act (`mcp:audit-prune`); the legal layer is
+      the operator's. The boundary is written in
+      [data-protection.md](data-protection.md) — confirm the notices and
+      the privacy statement the law that reaches this install requires.
 - [ ] **Domains and TLS reviewed.** Confirm the installation's domain(s) and
       their certificates are the new operator's to manage; renew or reissue as
       needed.
