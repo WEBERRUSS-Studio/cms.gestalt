@@ -162,6 +162,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **Core mechanics no longer name the content domain — the boundary-test allow-list is empty** (PILLAR-08, Groups B+C).
 
 ### Fixed
+- **The third-party notices are paired to the tracked tree again — the row for a dropped bundle is gone, the shipped site font copies and the OFL text travelling beside them are listed, and a new gate refuses unlisted works and dead listings** (issue #426).
 - **`panel.login()` awaits the credential POST itself — a refused login fails with its status and body where it happens, not as a timeout on a view further down — and hand-built contexts are traced, so a failed auth run produces its artifact** (issue #395).
 - **The boot guard's ctx factories resolve component globals at call time — the wrapper pattern the schedulers already used — so a starved host dropping component script fetches no longer stops the boot with a cryptic `escapeHtml is not defined`** (issue #395).
 - **Three hostile-input outages in the hand-rolled parsers, each fixed red-first with its measurement** (QUALITY-54, the parser-hardening row under Decision 0053's "no YAML or Markdown library" principle).
