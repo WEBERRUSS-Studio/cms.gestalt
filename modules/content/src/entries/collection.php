@@ -163,6 +163,28 @@ class Collection implements ProviderCollection
     }
 
     /**
+     * The raw stored field map — `_fields.yml` where it exists, the
+     * `blueprint.fields` of `_config.yml` otherwise (loadConfig's merge:
+     * `_fields.yml` wins for blueprint.fields). The counterpart of
+     * Page::rawBlueprintFields(): the terminal's blueprint:show/set
+     * round-trip speaks exactly this map, never blueprint()'s normalized
+     * view — re-saving THAT bloats the file (the note in PageBlueprint,
+     * measured again as drill noise by OPR-12). Empty when the collection
+     * carries no stored blueprint at all.
+     *
+     * @return array<string,array<string,mixed>>
+     */
+    public function rawBlueprintFields(): array
+    {
+        if (isset($this->config['blueprint']) && is_array($this->config['blueprint'])
+            && isset($this->config['blueprint']['fields']) && is_array($this->config['blueprint']['fields'])) {
+            return $this->config['blueprint']['fields'];
+        }
+
+        return [];
+    }
+
+    /**
      * Write the blueprint fields file (`_fields.yml`) and invalidate what a
      * blueprint change touches.
      *
