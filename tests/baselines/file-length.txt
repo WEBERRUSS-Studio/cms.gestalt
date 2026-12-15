@@ -481,7 +481,7 @@
 # read-door single source (toArray()'s claim computed over the loaded map)
 # landed with their reason comments; the growth is the fix's and measured.
 # The line leaves the list when the godfile split pays it off.
-modules/content/src/pages/page.php 640
+modules/content/src/pages/page.php 661
 # 2026-12-13: QUALITY-55 PR C — entryActions.js 600 → 642. Decision 0063's
 # entry-side conflict flow (the capture in saveEntry, resolveEntryConflict
 # with its claim refresh and cache-dropping reload) landed in a file that sat
