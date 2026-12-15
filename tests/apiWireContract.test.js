@@ -243,6 +243,28 @@ describe("api request() response policy", () => {
 		);
 	});
 
+	test("the 401 envelope's optional redirect member does not move the panel's own door (API-04)", async () => {
+		// The auth gate's 401 now answers the one error envelope with its
+		// named optional member (errors + redirect). The panel's door works
+		// against the shape and keeps its behaviour: the return URL the panel
+		// carries is richer than the gate's bare panel pointer, and the
+		// decision names the behaviour as unchanged — the shape is.
+		window.location.hash = "#/entries/news";
+		global.fetch.mockImplementation(async () =>
+			statusResponse(401, {
+				success: false,
+				message: "Authentication required.",
+				errors: [],
+				redirect: "https://cms.example.org/panel/",
+			}),
+		);
+
+		await expect(api.getPages()).rejects.toThrow(/Unauthorized/);
+		expect(global.router.navigate).toHaveBeenCalledWith(
+			"/login?return=%23%2Fentries%2Fnews",
+		);
+	});
+
 	test("the panel's own logout expects its 401: no redirect, the JSON is the answer (QUALITY-23)", async () => {
 		global.fetch.mockImplementation(async () =>
 			statusResponse(401, { success: false, message: "Authentication required." }),

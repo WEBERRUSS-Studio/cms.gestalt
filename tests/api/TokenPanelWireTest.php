@@ -166,6 +166,42 @@ final class TokenPanelWireTest extends TestCase
         $this->assertSame('anna', $this->storedTokens()[$response['body']['token']['id']]['user_id']);
     }
 
+    // ── create.php: the permission list is required (API-04, 0092 §4) ──
+
+    public function testCreateRefusesAMissingPermissionList(): void
+    {
+        $response = $this->spawn('POST', '/api/tokens/create.php', [
+            'name' => 'no-perms',
+        ], self::CSRF);
+
+        $this->assertSame(400, $response['status'], json_encode($response['body']));
+        $this->assertStringContainsString('name the permissions', (string) $response['body']['message'],
+            'the refusal names the choice — it teaches the explicit grant');
+    }
+
+    public function testCreateRefusesAnExplicitlyEmptyPermissionList(): void
+    {
+        $response = $this->spawn('POST', '/api/tokens/create.php', [
+            'name' => 'empty-perms',
+            'permissions' => [],
+        ], self::CSRF);
+
+        $this->assertSame(400, $response['status'], json_encode($response['body']));
+        $this->assertStringContainsString('name the permissions', (string) $response['body']['message']);
+    }
+
+    public function testCreateAcceptsTheExplicitStarGrant(): void
+    {
+        $response = $this->spawn('POST', '/api/tokens/create.php', [
+            'name' => 'god-token-explicit',
+            'permissions' => ['*'],
+        ], self::CSRF);
+
+        $this->assertSame(201, $response['status'], json_encode($response['body']));
+        $this->assertSame(['*'], $response['body']['token']['permissions'],
+            '["*"] is an explicit grant — it works, it is just never silent');
+    }
+
     public function testCreateRefusesAnUnknownUser(): void
     {
         // A token for a nonexistent account is dead weight — the refusal

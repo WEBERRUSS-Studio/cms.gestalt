@@ -10,7 +10,9 @@ declare(strict_types=1);
  *
  * Body (form or JSON):
  *   name             string  1-128 chars (display name)
- *   permissions      array   permission names, or ['*'] for all
+ *   permissions      array   REQUIRED — permission names, or ['*'] as an
+ *                            explicit grant; missing and explicitly empty
+ *                            both refuse (API-04, Decision 0092 §4)
  *   expires_in_days  int?    0/omitted = never expires
  */
 
@@ -72,12 +74,20 @@ if ($userId === '') {
     }
 }
 
-// The permission list arrives as an array (JSON body) or as a JSON string
-// (the panel's FormData transport, panel/js/api.js E32). Parsing it here is
-// what makes the token modal work at all - see ApiTokenManager::parsePermissions().
-$permissions = ApiTokenManager::parsePermissions($request->post('permissions', ['*']));
+// The permission list is REQUIRED (API-04, Decision 0092 §4): missing and
+// explicitly empty both refuse — ['*'] is an explicit grant, never a silent
+// default. The least-privilege posture (token ∩ role) is the project's own,
+// and 0.1.0 is not published, so the silent god-token default carries no
+// compatibility debt. The refusal names the choice — it teaches the grant.
+// The list arrives as an array (JSON body) or as a JSON string (the panel's
+// FormData transport, panel/js/api.js E32): ApiTokenManager::parsePermissions()
+// reads both shapes, and every empty shape reads as [].
+$permissions = ApiTokenManager::parsePermissions($request->post('permissions', null));
 if ($permissions === []) {
-    $permissions = ['*'];
+    jsonApiError(
+        'Token permissions are required: name the permissions, or pass ["*"] explicitly.',
+        400
+    );
 }
 
 $expiresInDays = $request->post('expires_in_days', null);

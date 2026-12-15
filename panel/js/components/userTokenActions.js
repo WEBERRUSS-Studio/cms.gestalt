@@ -325,9 +325,8 @@
 								<small class="hint">${i18n.t("token.name_hint")}</small>
 							</div>
 							<div class="form-field">
-								<label for="token-permissions">${i18n.t("token.permissions")}</label>
-								<textarea id="token-permissions" rows="2" placeholder="*">*
-</textarea>
+								<label for="token-permissions">${i18n.t("token.permissions")} <span class="required">*</span></label>
+								<textarea id="token-permissions" rows="2" placeholder="page.view, entry.edit — or * for all"></textarea>
 								<small class="hint">${i18n.t("token.permissions_hint")}</small>
 							</div>
 							<div class="form-field">
@@ -379,8 +378,15 @@
 			return;
 		}
 
+		// The permission list is required (API-04, Decision 0092 §4): the
+		// panel refuses before the request the same way the endpoint refuses
+		// on the wire — the door says the rule, both ends.
 		const permsRaw =
-			document.getElementById("token-permissions")?.value?.trim() || "*";
+			document.getElementById("token-permissions")?.value?.trim() || "";
+		if (!permsRaw) {
+			showToast(i18n.t("token.permissions_required"), "error");
+			return;
+		}
 		const permissions = permsRaw
 			.split(",")
 			.map((p) => p.trim())

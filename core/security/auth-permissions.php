@@ -31,9 +31,15 @@ trait AuthPermissions
             http_response_code(401);
             header('Content-Type: application/json; charset=utf-8');
             
+            // The one error envelope (API-04, Decision 0092): the endpoint
+            // shape {success, message, errors, fieldErrors?}. The auth gate's
+            // redirect is a NAMED OPTIONAL member — present on this 401 only,
+            // the door an integrator's server-to-server consumer reads to find
+            // where the human authenticates.
             echo json_encode([
                 'success' => false,
                 'message' => 'Authentication required.',
+                'errors' => [],
                 'redirect' => (defined('BASE_URL') ? BASE_URL : '') . '/panel/'
             ]);
             
@@ -183,9 +189,11 @@ trait AuthPermissions
         if (self::role() !== $role) {
             http_response_code(403);
             header('Content-Type: application/json; charset=utf-8');
+            // The one error envelope (API-04, Decision 0092) — empty errors.
             echo json_encode([
                 'success' => false,
-                'message' => 'Insufficient privileges.'
+                'message' => 'Insufficient privileges.',
+                'errors' => [],
             ]);
             exit;
         }
@@ -200,9 +208,11 @@ trait AuthPermissions
         if (!self::hasPermission($permission)) {
             http_response_code(403);
             header('Content-Type: application/json; charset=utf-8');
+            // The one error envelope (API-04, Decision 0092) — empty errors.
             echo json_encode([
                 'success' => false,
-                'message' => 'Insufficient privileges.'
+                'message' => 'Insufficient privileges.',
+                'errors' => [],
             ]);
             exit;
         }
@@ -354,9 +364,11 @@ trait AuthPermissions
         if (!self::hasResourcePermission($resourceType, $resourceName)) {
             http_response_code(403);
             header('Content-Type: application/json; charset=utf-8');
+            // The one error envelope (API-04, Decision 0092) — empty errors.
             echo json_encode([
                 'success' => false,
                 'message' => 'Access denied. You do not have permission to access this resource.',
+                'errors' => [],
             ]);
             exit;
         }

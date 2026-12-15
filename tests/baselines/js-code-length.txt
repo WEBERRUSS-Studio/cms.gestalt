@@ -119,7 +119,7 @@ panel/js/components/entryActions.js::clearFieldError 33
 panel/js/components/settings.js::clearPageCache 31
 panel/js/components/fileArea.js::confirmFolderRename 31
 panel/js/components/fileArea.js::confirmRename 33
-panel/js/components/userTokenActions.js::createApiToken 47
+panel/js/components/userTokenActions.js::createApiToken 54
 panel/js/components/fileArea.js::deleteFolder 32
 # 2026-12-12 +6 lines: QUALITY-52 wave B — the manual-action map carries
 # triggerExtensionUpload (the header upload control became a button).
@@ -220,7 +220,7 @@ panel/js/components/collectionWizard.js::showCreateCollectionModal 78
 panel/js/components/fileArea.js::showCreateFolderModal 35
 panel/js/components/pageActions.js::showCreatePageModal 46
 # 2026-12-12 +1 line: QUALITY-52 wave B — the modal-close button carries a name.
-panel/js/components/userTokenActions.js::showCreateTokenModal 61
+panel/js/components/userTokenActions.js::showCreateTokenModal 60
 # 2026-12-12 +1 line: QUALITY-52 wave B — the modal-close button carries a name.
 panel/js/components/userTokenActions.js::showCreateUserModal 38
 panel/js/components/userTokenActions.js::showEditUserModal 39

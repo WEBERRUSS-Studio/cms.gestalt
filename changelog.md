@@ -9,6 +9,11 @@ The full technical history lives in Git history and the version history in the c
 The first public release is planned as `0.1.0`; it is not published yet, so this section stays `[Unreleased]` until the publish act.
 
 ### Added
+- **One error envelope across the gates — the auth gate's 401 answers `{success, message, errors, redirect}` (the redirect a named optional member, the auth gate's only), the permission/role/resource gates answer with empty `errors`; the contract carries the one shape** (API-04, Decision 0092; issue #469).
+- **The REST list meta is one shape — pages and search converge on `current_page`/`per_page`/`total`/`total_pages`/`has_more`/`has_prev`; the contract carries it as a field schema, and the guide names the REST and MCP shapes side by side** (API-04; issue #469).
+- **The API's CORS posture is written — server-to-server is the posture (zero `Access-Control-*` headers ship) and the guide carries the same-origin proxy recipe; a configured allowlist stays out of posture** (API-04; issue #469).
+- **The token permission list is required — missing and explicitly empty refuse at the door, which names the choice; `['*']` works but is never a silent default; the panel modal says the rule too** (API-04; issue #469).
+- **The permission names become a public catalogue — `docs/api/permissions.md`, generated from the auth gate's own source and drift-pinned like the contract: the role ladder, what each permission gates, which roles hold it** (API-04; issue #469).
 - **The deploy act grows its opcode half — the runbook's git-deploy sequence names the PHP pool restart beside `migrate:run`, and `doctor` reports the opcache posture as a named WARN gate** (OPR-09, Decision 0087; issue #462).
 - **The git-deploy path grows its migration door — `migrate:run` converges the migration record to the pulled tree, `doctor` fails an install whose record lags, `update:status` names the pending ids before the act** (UPDATE-03, Decision 0086; issue #460).
 - **The site gains a discovery path — `/robots.txt` (always, disallowing `/panel/` and `/api/`), `/sitemap.xml` (published pages and entries, lastmod, hreflang alternates, bounded paging) and one Atom feed per collection (`/{collection}/feed.xml`) — router routes, toggleable per install** (DES-09; issue #448).

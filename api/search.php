@@ -100,5 +100,8 @@ jsonApiSuccess([
         'total' => $totalHits,
         'total_pages' => (int) ceil($totalHits / $limit),
         'has_more' => ($page * $limit) < $totalHits,
+        // The house REST list meta is ONE shape (API-04, Decision 0092 §2):
+        // has_prev joins the pair the panel consumes.
+        'has_prev' => $page > 1,
     ],
 ]);
