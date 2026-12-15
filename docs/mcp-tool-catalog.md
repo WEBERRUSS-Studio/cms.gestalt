@@ -1,8 +1,14 @@
 # The MCP tool catalog — the normed v1 contract
 
-> **Status:** normed 2026-12-12 by [Decision 0056](../.agents/decisions/0056-mcp-is-an-editorial-interface.md)
-> — the contract MCP-02…07 implement against. Not built yet: no endpoint
-> exists until the token-scope seam (MCP-02) is proven.
+> **Status:** shipped — `extensions/mcp/api.php` serves the endpoint; the
+> token-scope seam (MCP-02) is proven and MCP-01…07 all merged. Normed
+> 2026-12-12 by [Decision 0056](../.agents/decisions/0056-mcp-is-an-editorial-interface.md)
+> — the contract they implement against. **As of the 0.1.0 release line
+> (measured 2026-12-15):** every tool below ships; the drift gate
+> (`tests/extensions/mcp/McpCatalogueDriftTest.php`) pairs these names
+> and the write tools' response shapes against the implementation —
+> prose describing a product that is not there is a bug, in either
+> direction.
 >
 > A reader without the planning session can state the scope, the two
 > permissions, the transport subset and the absent-tools list from this
@@ -126,10 +132,18 @@ draft, or the call is refused on a published target by name.*
 | --- | --- | --- |
 | `create_entry_draft` | `{ collection, fields, body?, locale? }` | `{ entry: { slug, status: "draft", … } }` |
 | `update_entry_draft` | `{ collection, slug, fields?, body?, locale? }` | `{ entry: { … } }` — published target → refusal |
-| `create_page_draft` | `{ slug?, title, fields?, body?, locale? }` | `{ page: { slug, status: "draft" } }` |
+| `create_page_draft` | `{ slug?, title, fields?, body?, locale? }` | `{ page: { slug, status: null, title, locale } }` — pages declare no publish state (measured: no status in the model, the panel or the frontend), so the status is null, not a fiction |
 | `update_page_draft` | `{ slug, title?, fields?, body?, locale? }` | `{ page: { … } }` — published target → refusal |
-| `set_translation_draft` | `{ collection, slug, locale, fields?, body? }` | `{ entry: { locale, status: "draft" } }` — a locale variant as draft |
+| `set_translation_draft` | `{ collection, slug, locale, fields?, body? }` | `{ entry: { locale, status: "draft", … } }` — a locale variant as draft |
 | `set_media_metadata` | `{ file, title?, alt?, description? }` | `{ media: { file, title, alt, description } }` — metadata has no publish state |
+
+The page-draft shape, decided (MCP-08): Decision 0056's intent is that
+this catalogue describes the shipped surface — so the catalogue moved to
+the code, not the code to the catalogue. The old row promised
+`status: "draft"`; a page declares no publish state (measured), and a
+fiction would be worse than the null. The code had already named this
+as the one line the measurement bent (MCP-05); this row is the
+correction.
 
 ## 7. Refusal shapes (normative)
 
