@@ -571,6 +571,26 @@ final class McpDraftWriteTest extends TestCase
         // the panel or the frontend) — the result says null, not a fiction.
         $this->assertArrayHasKey('status', $created['page']);
 
+        // MCP-08 — the actual return pairs with the catalogue's row: the
+        // row is complete (no "…"), so its keys ARE the result's keys, and
+        // the status is null as the row now says.
+        $catalog = (string) file_get_contents(dirname(__DIR__, 3) . '/docs/mcp-tool-catalog.md');
+        $this->assertMatchesRegularExpression(
+            '/^\|\s*`create_page_draft`\s*\|[^|]*\|\s*`\{ page: \{ .+? \} \}`/m',
+            $catalog,
+            'the catalogue\'s create_page_draft row moved — re-tell this pairing'
+        );
+        preg_match('/^\|\s*`create_page_draft`\s*\|[^|]*\|\s*`\{ page: \{ (.+?) \} \}`/m', $catalog, $cm);
+        $promised = array_map(
+            static fn (string $part): string => trim(preg_split('/\s*:\s*/', trim($part))[0]),
+            array_filter(array_map('trim', explode(',', $cm[1])))
+        );
+        sort($promised);
+        $actual = array_keys($created['page']);
+        sort($actual);
+        $this->assertSame($promised, $actual, 'the create_page_draft result pairs with the catalogue row');
+        $this->assertNull($created['page']['status'], 'no publish state — null, not a fiction');
+
         $updated = $this->resultOf($this->call('update_page_draft', [
             'slug' => 'agent-page',
             'title' => 'Renamed Page',
