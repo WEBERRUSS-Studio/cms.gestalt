@@ -9,6 +9,8 @@ The full technical history lives in Git history and the version history in the c
 The first public release is planned as `0.1.0`; it is not published yet, so this section stays `[Unreleased]` until the publish act.
 
 ### Added
+- **The manifest sweep: every shipped extension's website is `https://weberruss.studio` or absent, and the author field carries the studio — the identity surface answers one way, pinned against drift** (PRD-05, Decision 0093; issue #470).
+- **The product identity lands in one README paragraph: product `cms.gestalt`, Composer package `gestalt/cms` (kept — a package name is an ecosystem identifier, not the market name), npm `cms.gestalt` (private, dev tooling), studio `weberruss.studio`, update platform `releases.weberruss.studio`** (PRD-05; issue #470).
 - **The data-protection boundary is written — one shared session cookie, the derived activity feed, the MCP audit file and its retention: `docs/data-protection.md` draws the product-surface vs. operator-duty line, and `cli/gestalt mcp:audit-prune` applies the configured retention posture (age, newest-N)** (OPR-11).
 - **One error envelope across the gates — the auth gate's 401 answers `{success, message, errors, redirect}` (the redirect a named optional member, the auth gate's only), the permission/role/resource gates answer with empty `errors`; the contract carries the one shape** (API-04, Decision 0092; issue #469).
 - **The REST list meta is one shape — pages and search converge on `current_page`/`per_page`/`total`/`total_pages`/`has_more`/`has_prev`; the contract carries it as a field schema, and the guide names the REST and MCP shapes side by side** (API-04; issue #469).
