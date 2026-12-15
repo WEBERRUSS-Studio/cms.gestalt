@@ -94,6 +94,35 @@ final class LogChannelTest extends TestCase
         $this->assertStringContainsString('truncated', $contents);
     }
 
+    public function testTheChannelCannotBeForgedWithLineBreaks(): void
+    {
+        // Review finding on the row's own artifact: the channel's discipline
+        // is "an alarm, not a data sink" — but a message carrying CR/LF could
+        // still forge a line in the monthly log: a fake date prefix and a
+        // fake [ERROR] read as a second alarm to whoever parses the file.
+        // The strip keeps the content visible (an escape, not a drop) and
+        // kills the break — in the message AND in the tag.
+        \gestalt\Log::channel(
+            '[TEST-FORGE]',
+            "real payload\n[2099-01-01 00:00:00] [ERROR] [FORGED] injected line"
+        );
+        \gestalt\Log::channel("[TEST\nFORGE-TAG]", 'tag-borne break');
+
+        $contents = $this->channelContents();
+        $lines = array_values(array_filter(explode("\n", $contents), static fn ($l) => $l !== ''));
+
+        $this->assertStringContainsString('injected line', $contents,
+            'the payload stays visible — the strip is an escape, not a drop');
+        $this->assertStringContainsString('\n', $contents,
+            'the break rides as its literal escape');
+        foreach ($lines as $line) {
+            $this->assertDoesNotMatchRegularExpression('/^\[2099/', $line,
+                'no line begins with the forged date prefix');
+        }
+        // One entry per call — a forged break would add lines.
+        $this->assertSame(2, count($lines), 'the strip keeps one entry per call');
+    }
+
     public function testTheRateLimitAlarmRidesTheChannel(): void
     {
         // Decision 0068's own signal used to reach only the server log.

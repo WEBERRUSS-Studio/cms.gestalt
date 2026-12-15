@@ -177,8 +177,14 @@ class Log
             ? substr($message, 0, self::CHANNEL_MAX_MESSAGE) . '...[truncated]'
             : $message;
 
+        // The strip (review finding on the row): an alarm, not a data sink —
+        // a CR/LF in the tag or the message could forge a line in the monthly
+        // log, a fake date prefix and level reading as a second alarm. The
+        // escape keeps the content visible and kills the break.
+        $safe = static fn (string $s): string => str_replace(["\r", "\n"], ['\\r', '\\n'], $s);
+
         self::appendToMonthlyLog(
-            sprintf('[%s] [ERROR] [%s] %s' . PHP_EOL, date('Y-m-d H:i:s'), $tag, $bounded)
+            sprintf('[%s] [ERROR] [%s] %s' . PHP_EOL, date('Y-m-d H:i:s'), $safe($tag), $safe($bounded))
         );
     }
 
