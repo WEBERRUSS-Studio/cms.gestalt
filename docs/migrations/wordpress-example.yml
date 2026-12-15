@@ -1,4 +1,4 @@
-# Example import configuration (v1.3 TASK-16).
+# Example import configuration for the content importer.
 # Run: php cli/gestalt import wordpress --config=docs/migrations/wordpress-example.yml
 # Flags override these values; keys an importer reads are documented by
 # the importer itself (wordpress: xml_file, collection; txt: source_dir,
