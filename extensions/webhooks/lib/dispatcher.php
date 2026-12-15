@@ -23,7 +23,9 @@ use gestalt\Log;
  *     worker is out of this package's reach — skipped deliveries are the
  *     documented degradation (README, Known limits), not a hidden retry
  *     queue;
- *   - "SSRF" (High): UrlGuard at create time;
+ *   - "SSRF" (High): UrlGuard at create AND dispatch — resolve-then-check
+ *     at both doors, fail-closed (SEC-11, Decision 0090); rebinding between
+ *     resolution and connect is the named residual;
  *   - Iron Loop: a throwing transport is contained per subscriber — one
  *     dead endpoint never breaks the save that caused it, and never blocks
  *     the healthy subscribers.
@@ -91,6 +93,23 @@ final class Dispatcher
      */
     private static function deliver(array $record, string $event, mixed $argument, float $deadline): void
     {
+        // SEC-11 / Decision 0090 §2 — resolve-then-check at dispatch: the
+        // create-time answer is not trusted at delivery (rebinding, and a
+        // record that changed on disk). Fail-closed: an unresolvable or
+        // private target refuses the delivery. The log names the decision,
+        // never the queued payload (Decision 0090 §5 — the SEC-04 log-privacy
+        // posture; the guard's messages are fixed strings, host-free).
+        $urlError = UrlGuard::check((string) $record['url'], Config::allowPrivateHosts());
+        if ($urlError !== null) {
+            Log::warning('Webhook delivery refused at the URL guard', [
+                'webhook' => $record['id'],
+                'event' => $event,
+                'reason' => $urlError,
+            ]);
+
+            return;
+        }
+
         $body = json_encode(
             self::buildPayload($event, (string) $record['id'], $argument),
             JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE

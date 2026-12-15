@@ -8,6 +8,7 @@ use gestalt\ExtensionManager;
 use PHPUnit\Framework\TestCase;
 use Webhooks\Dispatcher;
 use Webhooks\Store;
+use Webhooks\UrlGuard;
 
 require_once __DIR__ . '/../../../extensions/webhooks/lib/bootstrap.php';
 
@@ -45,6 +46,11 @@ final class WebhookDispatchTest extends TestCase
         Store::useStateFileForTests($this->stateFile);
         Store::useConfigForTests(null);
         $this->sent = [];
+        // SEC-11 / Decision 0090 §2: hostnames resolve-then-check at BOTH
+        // doors — the suite never opens a socket either, so the resolver
+        // seam answers a public address by default; the dispatch-door pins
+        // below swap it mid-test (the rebinding shape).
+        UrlGuard::useResolverForTests(static fn(string $host): array => ['93.184.216.34']);
     }
 
     protected function tearDown(): void
@@ -52,6 +58,7 @@ final class WebhookDispatchTest extends TestCase
         Store::useStateFileForTests(null);
         Store::useConfigForTests(null);
         Dispatcher::useTransportForTests(null);
+        UrlGuard::useResolverForTests(null);
     }
 
     /** @return callable recording an ok delivery */
@@ -274,5 +281,42 @@ final class WebhookDispatchTest extends TestCase
             }
             public function get(string $key): mixed { return $key === 'title' ? $this->title : null; }
         };
+    }
+
+    // ── SEC-11 / Decision 0090 §2: the dispatch door ────────────────────────
+
+    /**
+     * The rebinding shape, measured: the name passed the create-time door
+     * (public answer), then the answer changed — at dispatch the re-
+     * resolution refuses. The transport is never reached.
+     */
+    public function testAReboundTargetIsRefusedAtDispatch(): void
+    {
+        $created = Store::create('https://rebind.example/hook', 'entry.updated');
+        $this->assertTrue($created['success'], $created['message'] ?? '');
+
+        // The create-time answer was public; the dispatch-time answer is not.
+        UrlGuard::useResolverForTests(static fn(string $host): array => ['127.0.0.1']);
+        Dispatcher::useTransportForTests($this->okTransport());
+        Dispatcher::fire('entry.updated', $this->entryDuck('note-1', 'my-note', 'notes', 'My note'));
+
+        $this->assertSame([], $this->sent, 'the rebound target reached the transport');
+        $this->assertSame(0, Store::get((string) $created['webhook']['id'])['last_triggered_at']);
+    }
+
+    /**
+     * Fail-closed at dispatch: a resolver failure refuses the delivery —
+     * the budget wall's degradation voice, never a silent pass-through.
+     */
+    public function testAResolverFailureRefusesTheDelivery(): void
+    {
+        $created = Store::create('https://flaky-dns.example/hook', 'entry.updated');
+        $this->assertTrue($created['success'], $created['message'] ?? '');
+
+        UrlGuard::useResolverForTests(static fn(string $host): bool => false);
+        Dispatcher::useTransportForTests($this->okTransport());
+        Dispatcher::fire('entry.updated', $this->entryDuck('note-1', 'my-note', 'notes', 'My note'));
+
+        $this->assertSame([], $this->sent, 'the unresolvable target reached the transport');
     }
 }

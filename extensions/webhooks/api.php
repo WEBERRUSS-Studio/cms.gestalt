@@ -12,10 +12,12 @@ declare(strict_types=1);
  *                         — answers the generated secret ONCE
  *   POST action=delete    {id}
  *
- * Gate status (ship checklist rule 2): authenticated session + permission +
- * CSRF on every write + a rate limit. NOT listed in any public_paths — the
- * Password Gate refuses it during a lockdown, which is correct: managing
- * outbound integrations is never a public need.
+ * Gate status (ship checklist rule 2): authenticated session + `admin`
+ * permission + CSRF on every write + a rate limit. NOT listed in any
+ * public_paths — the Password Gate refuses it during a lockdown, which is
+ * correct: managing outbound integrations is never a public need.
+ * Destination wiring is operator work (SEC-11, Decision 0090 §3): the
+ * gate was `file.edit` — wider than the admin plumbing the row names.
  */
 
 require_once dirname(__DIR__, 2) . '/api/bootstrap.php';
@@ -40,7 +42,7 @@ function webhooks_api_send(array $payload, int $status = 200): void
 }
 
 if ($method === 'GET') {
-    Auth::requirePermission('file.edit');
+    Auth::requirePermission('admin');
 
     if ((string) ($_GET['action'] ?? 'list') !== 'list') {
         webhooks_api_send(['success' => false, 'message' => 'Unknown action.'], 400);
@@ -53,7 +55,7 @@ if ($method !== 'POST') {
     webhooks_api_send(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
-Auth::requirePermission('file.edit');
+Auth::requirePermission('admin');
 Csrf::require();
 
 if (!RateLimiter::attempt('webhooks:write', 20, 60)) {

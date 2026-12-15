@@ -24,7 +24,7 @@ use gestalt\Headers;
 use gestalt\Html;
 use Webhooks\Store;
 
-Auth::requirePermission('file.edit');
+Auth::requirePermission('admin');
 
 header('Content-Type: text/html; charset=utf-8', true);
 
