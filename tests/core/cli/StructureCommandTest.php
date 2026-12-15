@@ -212,17 +212,29 @@ final class StructureCommandTest extends TestCase
         $this->assertArrayHasKey('title', $decoded);
     }
 
-    public function testShowCollectionPrintsTheExportedBlueprint(): void
+    public function testShowCollectionPrintsTheStoredFieldsAsJson(): void
     {
-        $name = $this->collection('cli-show');
+        // OPR-12 (drill F3/F5): the terminal's collection view is the STORED
+        // raw map — the page view already is — not the normalized export.
+        // Measured on the shipped demo content: show printed the export, so
+        // the documented show → edit → set lifecycle fed set a normalized
+        // file, the dry run answered phantom `~` diffs against the stored
+        // raw, and the write bloated the file. Keys the export strips must
+        // survive the print; keys the export ADDS (normalization noise) must
+        // not appear.
+        $fields = [
+            'title' => ['type' => 'text', 'label' => 'Title', 'required' => true],
+            'when'  => ['type' => 'datetime', 'label' => 'When'],
+            'note'  => ['type' => 'text', 'note' => 'stays-as-stored'],
+        ];
+        $name = $this->configBlueprintCollection('cli-show', $fields);
 
         [$exit, $out] = $this->runCli('blueprint:show', '--collection=' . $name);
 
         $this->assertSame(0, $exit);
         $decoded = json_decode($out, true);
         $this->assertIsArray($decoded, 'blueprint:show must print valid JSON');
-        $this->assertArrayHasKey('title', $decoded);
-        $this->assertArrayHasKey('story', $decoded);
+        $this->assertSame($fields, $decoded, 'show prints the stored fields exactly — no normalization noise');
     }
 
     public function testShowNeedsExactlyOneScope(): void
@@ -282,16 +294,51 @@ final class StructureCommandTest extends TestCase
         $this->assertStringContainsString('title', $err);
     }
 
-    public function testACollectionBlueprintFileMustWrapTheFields(): void
+    public function testValidateAcceptsEntrySurfaceTypesForACollection(): void
     {
-        // The collection write surface stores the `fields` key — a bare field
-        // map would write an empty blueprint while reporting success.
-        $file = $this->blueprintFile(['title' => ['type' => 'text']]);
+        // OPR-12 (drill F4): the collection scope was validated against the
+        // PAGE editor's type list — `datetime` and `tel` exist on the entry
+        // surface (entries/field-types.php) and the shipped `news` blueprint
+        // carries datetime, so the shipped collection failed its own CLI
+        // validation while the panel accepted the type. The scope now
+        // consults the entry/field-type table (registered types included).
+        $file = $this->blueprintFile(['fields' => [
+            'title' => ['type' => 'text'],
+            'when'  => ['type' => 'datetime'],
+            'phone' => ['type' => 'tel'],
+        ]]);
 
-        [$exit, , $err] = $this->runCli('blueprint:validate', '--file=' . $file, '--collection=news');
+        [$exit, $out, $err] = $this->runCli('blueprint:validate', '--file=' . $file, '--collection=news');
+
+        $this->assertSame(0, $exit, $err);
+        $this->assertStringContainsString('valid', $out);
+    }
+
+    public function testValidateKeepsThePageEditorTypeListForAPage(): void
+    {
+        // The scope tables are not unioned away: `datetime` belongs to the
+        // entry surface, the page editor still refuses it (mutation guard —
+        // a blanket widening would turn this pin red).
+        $file = $this->blueprintFile(['title' => ['type' => 'text'], 'when' => ['type' => 'datetime']]);
+
+        [$exit, , $err] = $this->runCli('blueprint:validate', '--file=' . $file, '--page=home');
 
         $this->assertSame(1, $exit);
-        $this->assertStringContainsString('fields', $err);
+        $this->assertStringContainsString('datetime', $err);
+    }
+
+    public function testACollectionBlueprintFileSpeaksEitherShape(): void
+    {
+        // OPR-12 (drill F3): both shapes the surface itself speaks are
+        // accepted — the panel's wrapped form (the key BlueprintFields::save
+        // stores) AND the bare map blueprint:show prints, so the documented
+        // lifecycle feeds show's output straight back into the CLI.
+        $bare = $this->blueprintFile(['title' => ['type' => 'text']]);
+
+        [$exit, $out, $err] = $this->runCli('blueprint:validate', '--file=' . $bare, '--collection=news');
+
+        $this->assertSame(0, $exit, "the bare map is show's shape and must be accepted: {$err}");
+        $this->assertStringContainsString('valid', $out);
     }
 
     public function testTheOrphanReportCoversACollection(): void
@@ -376,6 +423,62 @@ final class StructureCommandTest extends TestCase
         $this->assertNotEmpty($backups, 'the previous blueprint must be backed up');
         $this->assertStringContainsString('story', (string) file_get_contents($backups[0]));
         $this->assertStringContainsString('Blueprint updated', $this->log());
+    }
+
+    public function testSetBacksUpAConfigStoredBlueprintEvenWithoutAFieldsFile(): void
+    {
+        // OPR-12 (drill F5): the shipped collections carry their blueprint in
+        // `_config.yml` — the backup copied a `_fields.yml` that does not
+        // exist, silently no-oped, and the write went through unbacked
+        // (measured: `.backups/blueprints/collection/<name>/` stayed empty
+        // while the runbook promised a backup). The rule: the backup
+        // captures what the previous blueprint IS — the stored fields, in
+        // the `_fields.yml` format the backup directory speaks.
+        $name = $this->configBlueprintCollection('cli-cfgbackup', [
+            'title' => ['type' => 'text'],
+            'story' => ['type' => 'markdown'],
+        ]);
+
+        $file = $this->blueprintFile(['fields' => ['title' => ['type' => 'text'], 'excerpt' => ['type' => 'textarea']]]);
+        [$exit, $out] = $this->runCli('blueprint:set', '--file=' . $file, '--collection=' . $name);
+
+        $this->assertSame(0, $exit);
+        $backupDir = dirname(CONTENT_DIR) . '/.backups/blueprints/collection/' . $name;
+        $this->backupsToClean[] = $backupDir;
+        $backups = glob($backupDir . '/*_fields.yml') ?: [];
+        $this->assertNotEmpty($backups, 'the config-stored blueprint must be backed up before the write');
+        $parsed = \gestalt\utils\YamlParser::parse((string) file_get_contents($backups[0]));
+        $stored = (array) ($parsed['fields'] ?? []);
+        $this->assertArrayHasKey('story', $stored, 'the backup carries the PREVIOUS fields, not the new ones');
+        $this->assertArrayNotHasKey('excerpt', $stored);
+        $this->assertStringContainsString('previous blueprint lives', $out);
+        $this->assertStringContainsString('Blueprint updated', $this->log());
+    }
+
+    public function testShowOutputFeedsBackIntoSetWithoutAnyDiff(): void
+    {
+        // OPR-12 (drill F3+F5, one lifecycle): show → validate → set --dry-run
+        // with UNEDITED output is a no-op. Measured on the shipped demo
+        // content the lifecycle failed out of the box — set refused the bare
+        // map, and the dry run answered `~` on every field because show
+        // printed the normalized export while the store held the raw map.
+        $fields = [
+            'title' => ['type' => 'text', 'label' => 'Title', 'required' => true],
+            'when'  => ['type' => 'datetime'],
+        ];
+        $name = $this->configBlueprintCollection('cli-roundtrip', $fields);
+
+        [$exit, $out] = $this->runCli('blueprint:show', '--collection=' . $name);
+        $this->assertSame(0, $exit);
+        $file = $this->blueprintFile((array) json_decode($out, true));
+
+        [$exit, , $err] = $this->runCli('blueprint:validate', '--file=' . $file, '--collection=' . $name);
+        $this->assertSame(0, $exit, 'validate accepts show\'s own output: ' . $err);
+
+        [$exit, $out] = $this->runCli('blueprint:set', '--file=' . $file, '--collection=' . $name, '--dry-run');
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString('No changes', $out);
+        $this->assertStringNotContainsString('~', $out, 'the dry run reports no phantom diffs');
     }
 
     public function testSetRefusesAnInvalidBlueprintBeforeWriting(): void
@@ -629,6 +732,29 @@ final class StructureCommandTest extends TestCase
         [$exit, , $err] = $this->runCli('make:collection', '--name=' . $name, '--fields=title,story');
         $this->assertSame(0, $exit, 'fixture collection failed: ' . $err);
         $this->createdCollections[] = $name;
+        return $name;
+    }
+
+    /**
+     * A fresh collection whose blueprint ships INSIDE `_config.yml` — the
+     * shipped collections' storage rule (the demo news collection carries
+     * its fields there; `_fields.yml` only exists once an editor or
+     * blueprint:set has written one). Written through the module's own
+     * config surface.
+     */
+    private function configBlueprintCollection(string $prefix, array $fields): string
+    {
+        $name = $this->collection($prefix);
+        $collection = Collection::findByName($name);
+        $this->assertNotNull($collection);
+
+        $config = (array) $collection->fileConfig();
+        $config['blueprint'] = ['fields' => $fields];
+        $this->assertTrue($collection->saveConfig($config));
+        Collection::clearCache($name);
+
+        // The config surface keeps its own backups — cleaned like the rest.
+        $this->backupsToClean[] = dirname(CONTENT_DIR) . '/.backups/collections/' . $name;
         return $name;
     }
 
