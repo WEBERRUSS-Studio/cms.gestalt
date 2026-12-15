@@ -360,9 +360,19 @@ describe("API Token Actions — evaluated for real", () => {
 		act("closeTokenResultModal");
 	});
 
+	test("createApiToken: empty permissions stop with the i18n error (API-04)", async () => {
+		act("showCreateTokenModal");
+		document.getElementById("token-name").value = "ci";
+		document.getElementById("token-permissions").value = "  ";
+		await act("createApiToken");
+		expect(showToast).toHaveBeenCalledWith("t:token.permissions_required", "error");
+		expect(store.createApiToken).not.toHaveBeenCalled();
+	});
+
 	test("createApiToken: a thrown error surfaces its message", async () => {
 		act("showCreateTokenModal");
 		document.getElementById("token-name").value = "ci";
+		document.getElementById("token-permissions").value = "page.view";
 		store.createApiToken.mockRejectedValue(new Error("denied"));
 		await act("createApiToken");
 		expect(showToast).toHaveBeenCalledWith("denied", "error");

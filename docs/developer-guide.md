@@ -821,6 +821,40 @@ answers the three questions an outside consumer asks, in the integrator's words:
   MCP catalog move in the announcement release, removal lands no earlier
   than the next major — and the wire tests pin the deprecated shape until
   it is gone.
+- **Two pagination shapes, named side by side — not a contradiction to solve.**
+  The REST wire answers one list meta: `{ current_page, per_page, total,
+  total_pages, has_more, has_prev }` — the contract carries it as the
+  `RestPaginationMeta` field schema, and every paginated list endpoint on the
+  public surface answers exactly it. The MCP surface keeps the shape its
+  catalog norms: `{ page, per_page, total, total_pages, has_more }` (the
+  [tool catalog](mcp-tool-catalog.md) §4). Unifying them would rewrite either
+  the catalog or the panel for one field's gain — each side's contract carries
+  its own shape as fields, not prose.
+- **The API is server-to-server — that is the CORS posture, not an oversight.**
+  No `Access-Control-*` header ships anywhere in the tree; the MCP endpoint's
+  Origin validation to the site's own host is the same posture. Browser-side
+  consumers discover the missing headers by failing, so the recipe is written:
+  put a same-origin proxy in front of the API — the consumer's own origin
+  answers the browser, a proxy layer forwards to the install:
+
+  ```nginx
+  # the consumer's own origin — the browser sees one origin, no CORS
+  location /gestalt-api/ {
+      proxy_pass https://cms.example.org/api/;
+      proxy_set_header Host cms.example.org;
+  }
+  ```
+
+  …or consume the API from a server, where neither cookie nor CORS applies. A
+  configured CORS allowlist is out of posture: session cookies plus CSRF make
+  cross-origin browser access a trap, and such a feature would carry its own
+  decision and its own credential story.
+- **The permission names are a public catalogue: [`docs/api/permissions.md`](api/permissions.md).**
+  Generated from the auth gate's own source and drift-pinned like the contract
+  — the role ladder, what each permission gates, which roles hold it. A token
+  exercises the permissions it was issued with, intersected with the bound
+  user's role; the catalogue is the first read of what the API can be asked
+  to do.
 
 Extensions are not API consumers: a package uses the PHP service seam of
 core and the modules, never its own installation's HTTP wire.
