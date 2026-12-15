@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace gestalt\CLI;
 
 use gestalt\Collection;
+use gestalt\FieldRegistry;
+use gestalt\FieldTypes;
 use gestalt\PageBlueprint;
 use gestalt\Site;
 use gestalt\utils\ContentReader;
@@ -61,7 +63,7 @@ class BlueprintValidateCommand extends Command
             return 1;
         }
 
-        $errors = self::validateFieldMap($fields);
+        $errors = self::validateFieldMap($fields, $collection !== '' ? 'collection' : 'page');
         if ($errors !== []) {
             foreach ($errors as $field => $message) {
                 $console->error("{$field}: {$message}");
@@ -114,12 +116,16 @@ class BlueprintValidateCommand extends Command
         }
 
         if ($scope === 'collection') {
-            // The collection write surface stores the `fields` key
-            // (BlueprintFields::save) — the file carries the panel's shape.
-            if (!isset($decoded['fields']) || !is_array($decoded['fields'])) {
-                throw new \RuntimeException('A collection blueprint file must carry a "fields" object.');
+            // Two shapes, one named rule (OPR-12, drill F3): a top-level
+            // object carrying exactly the `fields` key with an object value
+            // is the panel's wrapped form — the key BlueprintFields::save
+            // stores; anything else is the bare field map, the shape
+            // blueprint:show prints. The documented show → edit → set
+            // lifecycle feeds one shape into the other and must round-trip.
+            if (count($decoded) === 1 && isset($decoded['fields']) && is_array($decoded['fields'])) {
+                return $decoded['fields'];
             }
-            return $decoded['fields'];
+            return $decoded;
         }
 
         // A page blueprint file is the bare field map — the shape
@@ -130,11 +136,26 @@ class BlueprintValidateCommand extends Command
     /**
      * The panel's rules: editor validation plus the round-trip guard.
      *
+     * The type table is per scope (OPR-12, drill F4): the page editor
+     * keeps its list; the collection scope is validated against the
+     * entry/field-type table — the types the entry surface actually
+     * renders, extension registrations included. The shipped `news`
+     * blueprint carries `datetime`; validating the collection scope as a
+     * page made the shipped collection fail its own CLI check while the
+     * panel accepted the type.
+     *
      * @return array<string, string> field => message, empty when valid
      */
-    public static function validateFieldMap(array $fields): array
+    public static function validateFieldMap(array $fields, string $scope = 'page'): array
     {
-        $errors = PageBlueprint::validate($fields);
+        if ($scope === 'collection') {
+            // Arming at the point of need is the content module's own rule
+            // (FieldTypes docblock): the CLI consults the registry directly.
+            FieldTypes::register();
+            $errors = PageBlueprint::validate($fields, array_keys(FieldRegistry::instance()->all()));
+        } else {
+            $errors = PageBlueprint::validate($fields);
+        }
         if ($errors === [] && PageBlueprint::serializeSafe($fields) === null) {
             $errors['_'] = 'The blueprint could not be serialized safely (unsupported value in a field config).';
         }
