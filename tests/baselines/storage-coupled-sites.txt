@@ -162,6 +162,12 @@ modules/content/src/pages/page-file-remover.php scandir 1
 # Site/PageList: walks page directories to build the page tree.
 modules/content/src/pages/site.php content-const 1
 modules/content/src/pages/site.php path-accessor 4
+# DES-09 (the discovery path): the provider measures lastmod — the page
+# directories' markdown glob and the entry files' mtime via getFilePath.
+# Inside the module that owns the storage: the growth the boundary test
+# names as debt, not a new consumer outside it.
+modules/content/src/content/content-domain-provider.php glob 1
+modules/content/src/content/content-domain-provider.php path-accessor 2
 # MCP-05 (the draft-write toolgroup): the operational stores and the two
 # module-mirroring sites. The audit store and the media-metadata store live
 # in CONTENT_DIR on purpose — the token store's confidential, gitignored
