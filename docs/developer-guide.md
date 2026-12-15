@@ -125,7 +125,7 @@ matter when writing one:
   denied, and a package needs no per-file guard for its safety. Declared
   endpoints (the webhooks `api.php` shape) sit outside the presentation
   roots and keep answering. The shipped reference is
-  `extensions/demo-design/` (v1.3 TASK-14; named "design extension" by
+  `extensions/demo-design/` (named "design extension" by
   Decision 0066 — a WordPress theme corresponds to a design extension in
   cms.gestalt).
 - **A design package may also declare `"components": "components"`** (DES-03):

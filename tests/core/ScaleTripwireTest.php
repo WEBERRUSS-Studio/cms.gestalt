@@ -6,6 +6,13 @@ namespace gestalt\tests\core;
 
 use gestalt\Cache;
 use gestalt\tests\Support\ScaleFixture;
+
+// The composer classmap in the shared vendor/ resolves this Support class to
+// the MAIN checkout when this suite runs from a worktree (symlinked vendor) —
+// a stale shape then silently swallows constructor additions. Require the
+// worktree's own file first, as bin/perf-report.php does: one harness, the
+// file that is actually under test.
+require_once dirname(__DIR__) . '/Support/ScaleFixture.php';
 use gestalt\tests\TestCase;
 
 /**
@@ -226,6 +233,8 @@ final class ScaleTripwireTest extends TestCase
     {
         self::$fixture?->remove();
         self::$fixture = null;
+        self::$bigFixture?->remove();
+        self::$bigFixture = null;
         if (self::$savedConfig !== null) {
             (new \ReflectionProperty(\gestalt\Application::class, 'config'))->setValue(app(), self::$savedConfig);
             \gestalt\ExtensionManager::instance()->discover();
@@ -368,6 +377,125 @@ final class ScaleTripwireTest extends TestCase
     // ========================
     // Path 3 — collection entry list + revision walk
     // ========================
+
+    // ========================
+    // Path 3 — collection entry list + revision walk
+    // ========================
+
+    /**
+     * The second bound — N = 3 000 (QUALITY-74, assessment N9).
+     *
+     * Decision 0055's “the failing bound is the trigger to reopen the
+     * database-hook promise” could not fire at the real boundary: nothing
+     * measured beyond 300, and at a few thousand entries the collection
+     * list-cache blob crossed the 1 MB store ceiling and the cache SILENTLY
+     * stopped existing (a plain `return false`, ignored by the caller) —
+     * every request parsed every file. Measured at N=3 000 with the old
+     * full-fields blob: ~1.2 MB, refused. With the fields the reconstruction
+     * never read dropped: ~0.45 MB, stored (both numbers in the failure
+     * message and in docs/performance.md).
+     *
+     * Cheap assertions only: the structural fit (the blob the store must
+     * accept, the warm read really warm) and the two warm-path bounds — the
+     * cold legs cost seconds at this N and are measured for the docs
+     * (bin/perf-report.php --entries=3000), not asserted here. Bounds follow
+     * the house rule restated above (2.5× the median + 2.0 ms floor), from
+     * this dev host's medians — re-derive from the enforcing runner on the
+     * first CI samples, as QUALITY-68 did for the first bound.
+     */
+    public const SECOND_BOUND_ENTRIES = 3000;
+    public const BOUND_SECOND_ENTRY_LIST_WARM_MS = 160.0;
+    public const BOUND_SECOND_SEARCH_WARM_MS = 300.0;
+    public const SECOND_BOUND_STORE_CEILING_BYTES = 1_000_000;
+
+    private static ?ScaleFixture $bigFixture = null;
+
+    public function testSecondBoundThreeThousandListCacheStillFitsAndWorks(): void
+    {
+        $fixture = new ScaleFixture(
+            CONTENT_COLLECTIONS_DIR,
+            CONTENT_REVISIONS_DIR,
+            CONTENT_DIR,
+            self::SECOND_BOUND_ENTRIES,
+            0,
+            0,
+        );
+        self::$bigFixture = $fixture;
+        $fixture->generate();
+
+        Cache::instance()->flush();
+        $collection = \gestalt\Collection::findByName($fixture->collectionName);
+        $this->assertNotNull($collection, 'the second-bound fixture collection must resolve');
+
+        $count = $collection->entries()->count();
+        $this->assertSame(
+            self::SECOND_BOUND_ENTRIES,
+            $count,
+            'the second-bound listing must contain every fixture entry'
+        );
+
+        // The structural half: the blob the collection cache stores must fit
+        // the 1 MB ceiling — fit is what keeps the cache ALIVE at this scale.
+        $serialize = new \ReflectionMethod($collection, 'serializeEntries');
+        $blob = (string) json_encode($serialize->invoke($collection, $collection->entries()->toArray()));
+        $this->assertLessThan(
+            self::SECOND_BOUND_STORE_CEILING_BYTES,
+            strlen($blob),
+            sprintf(
+                'the collection list-cache blob at N=%d is %d bytes — over the 1 MB store ceiling, so the list '
+                . 'cache silently stops existing at this scale and every request parses every file. The '
+                . 'database-hook promise (Decision 0055) is due, or the blob format regressed.',
+                self::SECOND_BOUND_ENTRIES,
+                strlen($blob)
+            )
+        );
+
+        // The warm read is really warm (the store accepted and returned the
+        // blob — an ignored `set() false` here is exactly the old silent cliff).
+        $ck = new \ReflectionMethod($collection, 'ck');
+        $cacheKey = $ck->invoke($collection, 'entries');
+        $this->assertIsArray(
+            Cache::instance()->get($cacheKey),
+            'the list cache must be warm at N=3 000 — a cold “warm” path is the silent-ceiling failure'
+        );
+
+        $stats = ScaleFixture::measure(static function () use ($fixture): void {
+            if ($fixture->listEntries() !== self::SECOND_BOUND_ENTRIES) {
+                throw new \RuntimeException('warm entry list count mismatch');
+            }
+        }, 3);
+        $this->assertLessThanOrEqual(
+            self::BOUND_SECOND_ENTRY_LIST_WARM_MS,
+            $stats['median'],
+            sprintf(
+                'second bound exceeded: entry list (warm) took %.1f ms at N=%d (bound %.0f ms) — the warm '
+                . 'path falling to the cold path\'s cost means the list cache stopped working at scale.',
+                $stats['median'],
+                self::SECOND_BOUND_ENTRIES,
+                self::BOUND_SECOND_ENTRY_LIST_WARM_MS
+            )
+        );
+
+        $stats = ScaleFixture::measure(static function () use ($fixture): void {
+            if ($fixture->search(self::SECOND_BOUND_ENTRIES) !== self::SECOND_BOUND_ENTRIES) {
+                throw new \RuntimeException('warm search hit count mismatch');
+            }
+        }, 3);
+        $this->assertLessThanOrEqual(
+            self::BOUND_SECOND_SEARCH_WARM_MS,
+            $stats['median'],
+            sprintf(
+                'second bound exceeded: search (warm) took %.1f ms at N=%d (bound %.0f ms).',
+                $stats['median'],
+                self::SECOND_BOUND_ENTRIES,
+                self::BOUND_SECOND_SEARCH_WARM_MS
+            )
+        );
+
+        $fixture->remove();
+        self::$bigFixture = null;
+        Cache::instance()->flush();
+    }
 
     public function testEntryListColdOverThreeHundredEntriesStaysWithinScaleBound(): void
     {

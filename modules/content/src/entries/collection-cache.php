@@ -40,12 +40,17 @@ trait CollectionCache
 
     protected function serializeEntries(array $entries): array
     {
+        // Only what reconstructEntries() reads (QUALITY-74): the entry file
+        // itself is re-opened on reconstruction, so full field data in the
+        // blob was dead weight — measured at the scale fixture's entry shape
+        // it is ~2.5× the payload, pulling the 1 MB store ceiling down the
+        // scale curve (the table and the N=3 000 numbers live with the
+        // second bound: ScaleTripwireTest and docs/performance.md).
         $result = [];
         foreach ($entries as $entry) {
             $result[] = [
                 'directory' => $entry->directory(),
                 'filename' => $entry->filename(),
-                'fields' => $entry->toArray()['fields'] ?? $entry->toArray(),
             ];
         }
         return $result;
