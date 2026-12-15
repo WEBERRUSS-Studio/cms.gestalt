@@ -31,6 +31,13 @@ final class UncaughtThrowableLogsTest extends TestCase
 {
     private const HANDLERS = __DIR__ . '/../../core/log/error-handlers.php';
 
+    /**
+     * The handler set now depends on Log::channel (OPR-07's alarm companion) —
+     * the child fixture loads the dependency the way the bootstrap's autoloader
+     * does in production.
+     */
+    private const LOG = __DIR__ . '/../../core/log/log.php';
+
     /** Canary message: it must appear in the log line and never in the body. */
     private const CANARY = 'c41-uncaught-canary-8f2a';
 
@@ -95,6 +102,7 @@ final class UncaughtThrowableLogsTest extends TestCase
             '// The shipped handler set, registered exactly as api/bootstrap.php does.',
             "ini_set('error_log', " . var_export($log, true) . ');',
             'ob_start();',
+            'require ' . var_export(self::LOG, true) . ';',
             'require ' . var_export(self::HANDLERS, true) . ';',
             '\gestalt\ErrorHandlers::register();',
             'throw new \RuntimeException(' . var_export(self::CANARY, true) . ');',

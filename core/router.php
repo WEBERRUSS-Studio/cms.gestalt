@@ -71,7 +71,12 @@ class Router
         // no preview.
         DesignPreview::begin(is_string($_GET['design_preview'] ?? null) ? $_GET['design_preview'] : null);
 
-        $response = $this->routeFrontend($path);
+        // The discovery path (DES-09) answers before the frontend: robots.txt,
+        // sitemap.xml (+ its bounded pages) and the per-collection Atom feed.
+        // null is "not a discovery path" — or an opted-out resource — and the
+        // frontend's own 404 answers. The preview guard below covers every
+        // answer, the discovery answers included.
+        $response = Discovery::route($path, $this->contentProvider()) ?? $this->routeFrontend($path);
 
         // Guard two of the four (DES-07): a preview response must never be
         // indexed — the protected-media header precedent, on every preview

@@ -9,6 +9,7 @@ The full technical history lives in Git history and the version history in the c
 The first public release is planned as `0.1.0`; it is not published yet, so this section stays `[Unreleased]` until the publish act.
 
 ### Added
+- **The site gains a discovery path — `/robots.txt` (always, disallowing `/panel/` and `/api/`), `/sitemap.xml` (published pages and entries, lastmod, hreflang alternates, bounded paging) and one Atom feed per collection (`/{collection}/feed.xml`) — router routes, toggleable per install** (DES-09; issue #448).
 - **The generated API contract learns the gates' own refusals — every endpoint carries `401` (auth) and `429` (rate limit, limiter headers included), permission-gated endpoints `403` naming the permission — injected from the middleware facts, not hand-written per path** (API-03; issue #446).
 - **The update trust anchor meets a live key — the operator door `cli/gestalt update-trust:list | add | remove`, the union resolution refusing a key_id collision, and the product signing key pinned in `CMS_UPDATE_TRUSTED_KEYS`; the release tooling now guards the real artifact** (REL-03, Decision 0064; PR #406).
 - **The revision dialog diffs — every version grows a "What changed" button rendering the field-level diff between neighbours (0063 fingerprints as the oracle, bounded line diff for long text), and the restore confirm names what the restore would undo** (issue #403).
@@ -90,6 +91,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **The starter design's commerce demo surface leaves with it — three product templates, the dead `/product`+`/products` footer links, the header nav entry, two back links, eight commerce translation keys and three orphaned CSS rules go; the design ships 13 templates** (issue #388).
 
 ### Changed
+- **The import door states what it drops:** `gestalt import <source>` prints the importer's own description — the top loss ("attachments are skipped") included — before anything is written, and the available-sources list carries the descriptions; the exit specification gains the way-in position (issue #444).
 - **A theme is now called a design extension — the shipped reference is renamed `demo-theme` → `demo-design`** (Decision 0066 — category `design`, slug renamed pre-release, no migration).
 - **One API response path — the wave series closes: every folder converted, the baseline ends at the four named exceptions** (QUALITY-41, wave PRs #35–#47 + the import residual #48, issue #33).
 - **The autoloader follows its contract instead of guessing — dead shapes out, a symbol check in, duplicate module basenames refused** (QUALITY-42).
@@ -165,6 +167,9 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 ### Fixed
 - **A created page answers its URL on the next request — the router's one-hour directory map now changes with the create (first content write) and the delete, and the removed page's content-cache entry is forgotten under the key form the cache actually writes** (issue #420).
 - **`doctor` covers its missing legs:** `.logs/` and `site/` writability with named consequences (silent `error_log` fallback; config and the managed flag stop writing), curl checked against the webhooks dispatcher — FAIL when active, WARN when not; the runbook sentence now agrees with the gate (issue #434).
+- **One named place for operator-visible errors:** the fatal paths (throwables, warnings, listener failures, the rate-limit alarm) write the product log's always-on alarm channel beside the server log's raw copy; `doctor --json` is the health door; log retention and backup age are named (issue #436).
+- **The scheduled-publishing cron leg reports truth:** `publish:scheduled` exits with classes (1 partial, 2 dead), records a heartbeat with due/fired/failed counts on every run, locks overlap, and `doctor` reddens when an entry sits scheduled an hour past its date, naming it (issue #432).
+- **The SEO field groups reach the head:** `seo_title`/`seo_description`/`seo_image` ride `<title>`, the meta description and `og:*`/`twitter:*`; canonical and hreflang are absolute and self-referencing; unset fields keep the old fallbacks, an empty description omits its tag (issue #438).
 - **`panel.login()` awaits the credential POST itself — a refused login fails with its status and body where it happens, not as a timeout on a view further down — and hand-built contexts are traced, so a failed auth run produces its artifact** (issue #395).
 - **The boot guard's ctx factories resolve component globals at call time — the wrapper pattern the schedulers already used — so a starved host dropping component script fetches no longer stops the boot with a cryptic `escapeHtml is not defined`** (issue #395).
 - **Three hostile-input outages in the hand-rolled parsers, each fixed red-first with its measurement** (QUALITY-54, the parser-hardening row under Decision 0053's "no YAML or Markdown library" principle).

@@ -66,6 +66,20 @@ return [
         ],
     ],
 
+    'seo' => [
+        // The discovery path (DES-09): robots.txt, sitemap.xml and the
+        // per-collection Atom feeds are runtime router routes, toggleable
+        // per install. An opted-out install serves no sitemap and no feeds —
+        // robots.txt itself is never the opt-out (it is the door that tells
+        // crawlers where the doors are; its Sitemap: line simply stops).
+        'sitemap' => true,
+        'feed' => true,
+        // The bounded sitemap: over this many base URLs, sitemap.xml becomes
+        // the index and the pages ride sitemap-1.xml … (QUALITY-74's second
+        // bound, aligned — the toggle is the install's own).
+        'sitemapPageSize' => 1000,
+    ],
+
     'upload' => [
         // Never add executable types (php, phar, html, ...) here.
         //
@@ -158,6 +172,15 @@ return [
 
     'revisions' => [
         'maxVersions' => 50,
+    ],
+
+    // The product log's verbosity (.logs/YYYY-MM.log): debug < info <
+    // warning < error < critical. One exception, by decision (OPR-07):
+    // the fatal-path alarm channel (Log::channel — uncaught throwables,
+    // PHP warnings, listener failures, the rate-limit alarm) is ALWAYS on;
+    // this knob never silences an alarm.
+    'log' => [
+        'level' => 'info',
     ],
 
     'trash' => [

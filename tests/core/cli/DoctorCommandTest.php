@@ -88,8 +88,148 @@ final class DoctorCommandTest extends TestCase
 
         return [$exit, (string) stream_get_contents($this->out), (string) stream_get_contents($this->err)];
     }
+    // ========================
+    // OPR-08 — the scheduled-publishing leg's staleness gate
+    // ========================
+
+    private function seedScheduled(string $name, string $slug, string $publishAt): string
+    {
+        $dir = CONTENT_DIR . '/collections/' . $name;
+        mkdir($dir, 0777, true);
+        file_put_contents($dir . '/_config.yml', "name: {$name}\n");
+        file_put_contents($dir . "/{$slug}.md",
+            "---\ntitle: Stale Scheduled\nstatus: scheduled\npublish_at: {$publishAt}\n---\nBody.\n");
+        \gestalt\Collection::clearCache($name);
+        return $name;
+    }
+
+    private function unseedScheduled(string $name): void
+    {
+        exec('rm -rf ' . escapeshellarg(CONTENT_DIR . '/collections/' . $name));
+        \gestalt\Collection::clearCache($name);
+        \gestalt\Cache::instance()->forget('collections:list');
+    }
+
+    public function testAnOverdueScheduledEntryFailsTheDoctorNamingIt(): void
+    {
+        // Red first: doctor did not know the cron leg existed — a dead
+        // scheduler left entries in `scheduled` forever, invisible (N14).
+        $name = $this->seedScheduled('q08doctor', 'stale', date('Y-m-d\TH:i', time() - 7200));
+        try {
+            [$exit, $out] = $this->runCli('--root=' . $this->root);
+            $this->assertSame(1, $exit, 'an entry two hours overdue must redden the preflight: ' . $out);
+            $this->assertStringContainsString('q08doctor', $out, 'the failure names the entry (collection/slug) — never the body');
+            $this->assertStringContainsString('stale', $out);
+            $this->assertStringContainsString('publish:scheduled', $out, 'the failure names the door that is not running');
+        } finally {
+            $this->unseedScheduled($name);
+        }
+    }
+
+    public function testAScheduledEntryWithinTheGraceStaysGreen(): void
+    {
+        $name = $this->seedScheduled('q08soon', 'soon', date('Y-m-d\TH:i', time() - 300));
+        try {
+            [$exit, $out] = $this->runCli('--root=' . $this->root);
+            $this->assertSame(0, $exit, 'five minutes past the date is the cron cycle breathing, not a failure: ' . $out);
+            $this->assertStringMatchesFormat('%a', $out);
+            $this->assertStringContainsString('scheduled', strtolower($out), 'the check answers by name even when green — silence is the failure mode this row kills');
+        } finally {
+            $this->unseedScheduled($name);
+        }
+    }
+
+    public function testTheHappyFixtureAnswersTheLegCheckToo(): void
+    {
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+        $this->assertSame(0, $exit, $out);
+        $this->assertStringContainsString('scheduled', strtolower($out),
+            'no scheduled entries: the leg reports OK-by-name, it does not go quiet');
+    }
 
     // ========================
+    // OPR-07 — log retention, backup age, the --json health door
+    // ========================
+
+    public function testAnOldMonthlyLogIsNamedWithItsAge(): void
+    {
+        // Red first on main: nothing rotated or aged .logs at all — the
+        // house refuses silent growth (the .backups honesty pattern).
+        mkdir($this->root . '/.logs', 0777, true);
+        $old = $this->root . '/.logs/2020-01.log';
+        file_put_contents($old, "[2020-01-01 00:00:00] [INFO] old\n");
+        touch($old, time() - 40 * 86400);
+
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+        $this->assertSame(0, $exit, 'old logs are a WARN, not a deployment failure: ' . $out);
+        $this->assertStringContainsString('2020-01.log', $out, 'the oldest log is named');
+        $this->assertStringContainsString('WARN', $out);
+        $this->assertStringMatchesFormat('%a40 days%a', $out);
+    }
+
+    public function testFreshLogsAnswerByName(): void
+    {
+        mkdir($this->root . '/.logs', 0777, true);
+        file_put_contents($this->root . '/.logs/' . date('Y-m') . '.log', "[now] [INFO] fresh\n");
+
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+        $this->assertSame(0, $exit, $out);
+        $this->assertStringContainsString('retention', strtolower($out),
+            'the leg answers by name even when green');
+    }
+
+    public function testAMissingBackupStatusFileIsANoteNotASilence(): void
+    {
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+        $this->assertSame(0, $exit, 'no backup status is not a deployment failure: ' . $out);
+        // The SPECIFIC file, not the word 'backup' — .backups/ and the
+        // trusted-proxies WARN both contain enough to pass a weak pin.
+        $this->assertStringContainsString('backup-status.json', $out,
+            'the health story names the backup leg — its absence is stated, not silent');
+    }
+
+    public function testAStaleBackupStatusIsNamedWithItsAge(): void
+    {
+        mkdir($this->root . '/.logs', 0777, true);
+        file_put_contents($this->root . '/.logs/backup-status.json',
+            '{"status":"ok","finished_at":"' . date('c', time() - 45 * 86400) . '"}');
+
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+        $this->assertSame(0, $exit, 'a stale backup is a WARN, not a deployment failure: ' . $out);
+        $this->assertStringContainsString('backup-status.json', $out,
+            'the WARN names the file whose age is wrong — not a generic backup word');
+        $this->assertStringContainsString('45 days', $out,
+            'the age is measured, named — the operator reads the number');
+    }
+
+    public function testAFreshBackupStatusAnswersOk(): void
+    {
+        mkdir($this->root . '/.logs', 0777, true);
+        file_put_contents($this->root . '/.logs/backup-status.json',
+            '{"status":"ok","finished_at":"' . date('c', time() - 3600) . '"}');
+
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+        $this->assertSame(0, $exit, $out);
+        $this->assertStringContainsString('backup-status.json', $out,
+            'a fresh status answers OK-by-name (the leg does not go quiet)');
+    }
+
+    public function testTheJsonDoorEmitsTheSameChecksForMonitoring(): void
+    {
+        [$exit, $out] = $this->runCli('--root=' . $this->root, '--json');
+        $this->assertSame(0, $exit, $out);
+        $data = json_decode($out, true);
+        $this->assertIsArray($data, '--json must emit parseable JSON for cron monitoring: ' . substr($out, 0, 120));
+        $this->assertArrayHasKey('ok', $data);
+        $this->assertTrue($data['ok']);
+        $this->assertNotEmpty($data['checks'], 'the checks ride with the verdict');
+        $names = implode(' ', array_map(static fn(array $c): string => implode(' ', $c['lines']), $data['checks']));
+        // The legs THIS row adds — pins depend only on their own PR's surface
+        $this->assertStringContainsString('backup-status.json', $names,
+            'the backup-age leg rides the JSON door too');
+        $this->assertStringContainsString('log retention', strtolower($names));
+    }
+
     // OPR-10 — the missing legs: .logs, site/, curl
     // ========================
 
