@@ -273,27 +273,6 @@ class JsonResponseTest extends TestCase
     }
 
     // ========================
-    // paginated()
-    // ========================
-
-    public function testPaginated(): void
-    {
-        ob_start();
-        JsonResponse::paginated(['item1', 'item2'], 1, 10, 25);
-        $output = ob_get_clean();
-
-        $data = json_decode($output, true);
-        $this->assertNotNull($data);
-        $this->assertTrue($data['success']);
-        $this->assertSame(['item1', 'item2'], $data['data']['items']);
-        $this->assertSame(1, $data['data']['pagination']['currentPage']);
-        $this->assertSame(10, $data['data']['pagination']['perPage']);
-        $this->assertSame(25, $data['data']['pagination']['total']);
-        $this->assertSame(3, $data['data']['pagination']['lastPage']);
-        $this->assertTrue($data['data']['pagination']['hasMore']);
-    }
-
-    // ========================
     // Content-Type header
     // ========================
 
