@@ -193,7 +193,8 @@ key, no signed channel:
 php cli/gestalt backup /path/to/backup-target  # back up first — the mode flag and trust file ride along
 git pull                                       # your git remote; the public repo is the vendor-free source
 php cli/gestalt migrate:run                    # the migration door: converges content/.migrations.json to the pulled tree
-# smoke: the site renders, the panel loads, update:status reports the new version and no pending migrations
+# 4. restart the PHP process pool (an FPM reload or a service restart — your service manager)
+# 5. smoke: the site renders, the panel loads, update:status reports the new version and no pending migrations
 ```
 
 **Migrations are the load-bearing detail.** A core migration is a file in
@@ -206,6 +207,19 @@ is the convention that makes re-runs safe, and a failed migration stays
 unrecorded so the retry is honest. `update:status` names the pending ids
 before the act; `doctor` fails an install whose record lags its tree. The
 debt is visible, never silent.
+
+**The restart is the deploy's opcode half (Decision 0087).** `git pull`
+swaps PHP files; whether the *running* code changes depends on the opcode
+cache. With `opcache.validate_timestamps=0` — a common production hardening
+— the old opcode is served until the pool restarts, and the deploy is
+invisible: the operator believes it landed while the old version runs. The
+restart step above is the discipline that closes the window under any
+posture. `doctor` names the posture it can measure (the CLI's ini — the
+web SAPI's may differ): a WARN when revalidation is off or opcache is
+disabled, never a FAIL — the setting is a choice, and the gate's job is
+visibility. No web door clears the opcode cache: an unauthenticated reset is
+a cache-storm door, and a CLI reset would clear a cache the serving pool
+does not share.
 
 ## Backup and restore
 

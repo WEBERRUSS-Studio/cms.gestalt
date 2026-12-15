@@ -641,6 +641,77 @@ final class DoctorCommandTest extends TestCase
         $this->assertStringContainsString('migrations: the record matches the tree', strtolower($out));
     }
 
+    // ========================
+    // OPR-09 — the opcache posture gate (Decision 0087)
+    // ========================
+    //
+    // The seam carries the ini values as parameters, the zip preflight's
+    // pattern (OPR-14): the suite cannot rewrite the host's ini mid-process,
+    // and the doctor runs in the CLI — the gate measures the CLI's visible
+    // posture and names the boundary (the web SAPI's ini may differ).
+    // WARN, never FAIL: validate_timestamps=0 is a hardening choice, and a
+    // gate that fails hardening punishes the operator for hardening.
+
+    public function testOpcacheAbsentIsANamedNoteNotAFailure(): void
+    {
+        $result = DoctorChecks::opcachePosture(false);
+
+        $this->assertTrue($result['ok'], 'a build without opcache serves fine, slower');
+        $this->assertStringStartsWith('NOTE', $result['lines'][0]);
+        $this->assertStringContainsString('opcache posture', $result['lines'][0]);
+        $this->assertStringContainsString('compiles from source', $result['lines'][0],
+            'the consequence must be named');
+    }
+
+    public function testOpcacheDisabledWarns(): void
+    {
+        $result = DoctorChecks::opcachePosture(true, false);
+
+        $this->assertTrue($result['ok']);
+        $this->assertStringStartsWith('WARN', $result['lines'][0]);
+        $this->assertStringContainsString('opcache.enable=0', $result['lines'][0]);
+        $this->assertStringContainsString('opcache posture', $result['lines'][0]);
+    }
+
+    public function testValidateTimestampsOffWarnsAndNamesTheRestartStep(): void
+    {
+        // The row's failure class: with revalidation off, a pull changes
+        // nothing served until the pool restarts — the gate names it, the
+        // runbook's restart step closes it. Never a FAIL (0087).
+        $result = DoctorChecks::opcachePosture(true, true, '0', '0');
+
+        $this->assertTrue($result['ok'], 'validate_timestamps=0 is a posture choice, not a defect');
+        $this->assertStringStartsWith('WARN', $result['lines'][0]);
+        $this->assertStringContainsString('validate_timestamps=0', $result['lines'][0]);
+        $this->assertStringContainsString('restart', strtolower($result['lines'][0]),
+            'the WARN must name the discipline that closes the window');
+        $this->assertStringContainsString('opcache posture', $result['lines'][0]);
+    }
+
+    public function testTheHealthyPostureAnswersAnOkLineNamingTheMeasuredValues(): void
+    {
+        $result = DoctorChecks::opcachePosture(true, true, '1', '2');
+
+        $this->assertTrue($result['ok']);
+        $this->assertStringStartsWith('OK', $result['lines'][0]);
+        $this->assertStringContainsString('validate_timestamps=1', $result['lines'][0]);
+        $this->assertStringContainsString('revalidate_freq=2', $result['lines'][0]);
+        $this->assertStringContainsString('opcache posture', $result['lines'][0]);
+        // The boundary the CLI gate can never cross: the serving pool's ini
+        // may differ — the docblock and the runbook carry the sentence.
+        $this->assertStringContainsString('restart', strtolower(implode(' ', $result['lines'])));
+    }
+
+    public function testTheDoctorNamesTheOpcachePostureOnEveryInstall(): void
+    {
+        // The integration pin: whatever the host's posture, the line exists
+        // and the gate never fails an install for it (WARN class, 0087).
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+
+        $this->assertSame(0, $exit, $out);
+        $this->assertStringContainsString('opcache posture', $out);
+    }
+
     private function removeDir(string $dir): void
     {
         if (!is_dir($dir)) {

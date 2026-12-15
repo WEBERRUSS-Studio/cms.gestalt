@@ -117,6 +117,87 @@ final class DoctorChecks
     }
 
     /**
+     * OPR-09 — the opcache posture gate (Decision 0087). The git-deploy act
+     * swaps PHP files under `git pull`; with opcache.validate_timestamps=0 —
+     * a common production hardening — the old opcode is served until the PHP
+     * process pool restarts, and the deploy is invisible. The gate names the
+     * posture so the operator knows whether the act needs its restart step;
+     * the restart itself is the runbook's discipline, never this gate's act.
+     *
+     * WARN class, never FAIL: the setting is a posture choice, and a gate
+     * that fails hardening punishes the operator for hardening. The absence
+     * of the extension answers a NOTE — a build without opcache has no
+     * opcode window to close.
+     *
+     * The boundary, named in every branch's consequence: the doctor runs in
+     * the CLI, and the CLI's opcache is a different process from the pool
+     * that serves the site — the ini measured here may not be the serving
+     * SAPI's. The restart step is what makes the deploy's truth independent
+     * of any ini (the developer guide carries the same sentence).
+     *
+     * The ini values are parameters for the suite (the zip preflight's
+     * pattern): a process cannot rewrite its own ini mid-run, and the host's
+     * posture is whatever it is.
+     *
+     * @return array{ok: bool, lines: list<string>}
+     */
+    public static function opcachePosture(
+        ?bool $loaded = null,
+        ?bool $enabled = null,
+        ?string $validateTimestamps = null,
+        ?string $revalidateFreq = null
+    ): array {
+        $loaded ??= extension_loaded('opcache');
+        $enabled ??= ini_get('opcache.enable') === '1';
+        $validateTimestamps ??= (string) ini_get('opcache.validate_timestamps');
+        $revalidateFreq ??= (string) ini_get('opcache.revalidate_freq');
+
+        if (!$loaded) {
+            return [
+                'ok' => true,
+                'lines' => [
+                    'NOTE — opcache posture: the opcache extension is absent — PHP serves without '
+                    . 'an opcode cache; every request compiles from source and a deploy pull lands '
+                    . 'immediately (there is no opcode window to close)',
+                ],
+            ];
+        }
+
+        if (!$enabled) {
+            return [
+                'ok' => true,
+                'lines' => [
+                    'WARN — opcache posture: opcache.enable=0 — every request compiles from source; '
+                    . 'the deploy pull lands immediately, at full compile cost',
+                ],
+            ];
+        }
+
+        $validate = $validateTimestamps === '' ? '1' : $validateTimestamps;
+        if ($validate === '0') {
+            return [
+                'ok' => true,
+                'lines' => [
+                    'WARN — opcache posture: opcache.validate_timestamps=0 — after a git pull the '
+                    . 'old opcode is served until the PHP process pool restarts; the runbook\'s '
+                    . 'deploy act names the restart step (Decision 0087). A hardening choice, '
+                    . 'never a defect: the gate names it, doctor does not fail it',
+                ],
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'lines' => [
+                'OK — opcache posture: enabled, opcache.validate_timestamps=' . $validate
+                . ($revalidateFreq !== '' ? ' (revalidate_freq=' . $revalidateFreq . 's)' : '')
+                . ' — a pull lands within the revalidation window; the runbook\'s restart step '
+                . 'closes the opcode window under any posture',
+            ],
+        ];
+    }
+
+    /**
      * @return array{ok: bool, lines: list<string>}
      */
     public static function mbstring(): array

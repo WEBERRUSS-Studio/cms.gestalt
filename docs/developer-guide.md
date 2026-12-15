@@ -597,7 +597,10 @@ git pull
 # 3. run the migration door — the same Migrator the applier uses, converging
 #    content/.migrations.json to the pulled tree
 php cli/gestalt migrate:run
-# 4. smoke: the site renders, the panel loads, update:status reports the new
+# 4. restart the PHP process pool (an FPM reload or a service restart — the
+#    deploy's opcode half; with validate_timestamps=0 the pull is invisible
+#    until it happens — Decision 0087)
+# 5. smoke: the site renders, the panel loads, update:status reports the new
 #    version and no pending migrations
 ```
 
@@ -639,6 +642,11 @@ panel no longer shows the operator where these live.
   one stale case: a *manual content edit* of an existing flag file under
   `validate_timestamps=0` — reload FPM after it. The PHP default
   (`validate_timestamps=1`, `revalidate_freq=2`) picks edits up in ~2s.
+  The doctor gate names the posture on every install (OPR-09, Decision
+  0087): `validate_timestamps=0` answers a WARN pointing at the runbook's
+  restart step — the deploy act's opcode half. The gate measures the CLI's
+  ini; the serving pool's may differ, and the restart step is the
+  discipline that makes the deploy's truth independent of any ini.
 - **Refusals are not logged, by decision.** The managed-mode 403 gate
   sits *before* the rate limiter, so a log line per refusal would hand an
   unauthenticated caller unbounded log growth on every gated endpoint.

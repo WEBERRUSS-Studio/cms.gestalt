@@ -490,3 +490,10 @@ modules/content/src/pages/page.php 661
 # subsystem the wave decomposes together), not this UX row's scope. The line
 # leaves the list when the split pays it off.
 panel/js/components/entryActions.js 642
+# 2026-12-15: OPR-09 — doctor-checks.php 522 → 652. The migration-state gate
+# (UPDATE-03, Decision 0086) and the opcache-posture gate (OPR-09, Decision
+# 0087) landed on the checks file; the growth is the gates' and measured. The
+# file is one cohesive unit — every doctor check — and splitting it is
+# godfile-wave work, not a deploy-posture row's scope. The line leaves the
+# list when the split pays it off.
+core/cli/doctor-checks.php 652
