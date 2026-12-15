@@ -1,0 +1,127 @@
+<?php
+
+declare(strict_types=1);
+
+namespace gestalt\tests\core;
+
+use gestalt\ExtensionManager;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * QUALITY-81 — the event() helper rides the wiring facade.
+ *
+ * The QUALITY-71 review pass measured the one dispatch door the 25-site
+ * sweep did not cover: the global event() helper (core/helpers.php, beside
+ * e()), zero callers — dead sugar today, a raw-bus door a future caller
+ * would re-open: a content-lifecycle event (entry, page, file — the
+ * Decision 0085 set) dispatched through it registers no manifest hook,
+ * and an activated extension hears nothing. The decision named in the
+ * row: route through the facade, do not delete.
+ *
+ * Red first on main (measured): the helper dispatches on the bare bus, the
+ * manifest hooks never load, the activated stub hears nothing. The stub is
+ * the QUALITY-71 harness shape — a scratch extensions root with one
+ * activated stub, reflection-injected as the process singleton; tearDown
+ * deactivates it (C46 — the bus has no removeListener) and resets the
+ * singleton, so no listener leaks into later tests.
+ */
+final class EventHelperWiringTest extends TestCase
+{
+    private string $stubRoot = '';
+
+    private ?ExtensionManager $injected = null;
+
+    private string $marker = '';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        require_once BASE_PATH . '/cli/bootstrap.php';
+        $this->marker = sys_get_temp_dir() . '/gestalt-q81-marker-' . uniqid('', true) . '.log';
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->injected !== null) {
+            // C46 — detach every listener the stub registered; the bus has
+            // no removeListener, deactivation is the honest door.
+            $this->injected->deactivate('q81-stub');
+            (new \ReflectionProperty(ExtensionManager::class, 'instance'))->setValue(null, null);
+            $this->injected = null;
+        }
+        exec('rm -rf ' . escapeshellarg($this->stubRoot));
+        @unlink($this->marker);
+        parent::tearDown();
+    }
+
+    public function testTheHelperRidesTheFacadeSoTheActivatedStubHearsTheEvent(): void
+    {
+        $this->installActivatedStub();
+
+        event('q81.helper', 'the payload');
+
+        $this->assertStringContainsString(
+            'q81.helper',
+            (string) @file_get_contents($this->marker),
+            'the activated extension must hear the event the helper dispatches — the facade loads the manifest hook, the bare bus never does'
+        );
+    }
+
+    public function testTheHelperKeepsItsReturnShape(): void
+    {
+        $this->installActivatedStub();
+
+        $result = event('q81.helper', 'the payload');
+
+        $this->assertIsArray($result,
+            'Events::dispatch\'s shape is the facade\'s shape — the helper delegates, it does not translate');
+        $this->assertContains('the payload', $result,
+            'the listener ran with the payload and its result rides back');
+    }
+
+    // --- the harness (the QUALITY-71 stub shape, one test event) -----------
+
+    private function installActivatedStub(): void
+    {
+        $this->stubRoot = sys_get_temp_dir() . '/gestalt-q81-stub-' . uniqid('', true);
+        mkdir($this->stubRoot . '/extensions/q81-stub/hooks', 0777, true);
+        mkdir($this->stubRoot . '/.data', 0777, true);
+
+        file_put_contents(
+            $this->stubRoot . '/extensions/q81-stub/hooks/helper.php',
+            "<?php\n\ndeclare(strict_types=1);\n\n"
+            . "// QUALITY-81 pin — the marker path is baked in by the test.\n"
+            . "return static function (mixed \$payload = null): mixed {\n"
+            . "    @file_put_contents(" . var_export($this->marker, true) . ", 'q81.helper', FILE_APPEND | LOCK_EX);\n"
+            . "    return \$payload;\n"
+            . "};\n"
+        );
+
+        file_put_contents(
+            $this->stubRoot . '/extensions/q81-stub/extension.json',
+            json_encode([
+                'name' => 'Q81 Stub',
+                'slug' => 'q81-stub',
+                'version' => '1.0.0',
+                'gestalt_min_version' => '0.1.0',
+                'hooks' => ['q81.helper' => 'hooks/helper.php'],
+            ], JSON_PRETTY_PRINT)
+        );
+        file_put_contents(
+            $this->stubRoot . '/extensions/.settings.json',
+            json_encode(['q81-stub' => ['activated' => true]])
+        );
+
+        $reflection = new \ReflectionClass(ExtensionManager::class);
+        $manager = $reflection->newInstanceWithoutConstructor();
+        foreach ([
+            'extensionsDir' => $this->stubRoot . '/extensions',
+            'settingsFile' => $this->stubRoot . '/extensions/.settings.json',
+            'userStateFile' => $this->stubRoot . '/.data/extension-user-state.json',
+        ] as $property => $value) {
+            $reflection->getProperty($property)->setValue($manager, $value);
+        }
+        $reflection->getProperty('instance')->setValue(null, $manager);
+        $this->injected = $manager;
+    }
+}

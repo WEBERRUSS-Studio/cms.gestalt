@@ -189,15 +189,22 @@ if (!function_exists('logger')) {
 
 if (!function_exists('event')) {
     /**
-     * Dispatch an event.
+     * Dispatch an event through the extension wiring facade.
+     *
+     * Decision 0085: the facade is the one registration truth — it loads
+     * the manifest hooks for the event before dispatching, so an activated
+     * extension hears whatever this helper dispatches. The bare bus stays
+     * the bus's own (Events::dispatch); a door that skipped the wiring
+     * would re-open exactly the dead channel QUALITY-71 closed. The
+     * helper delegates — the return shape is Events::dispatch's shape.
      *
      * @param string $name Event name.
      * @param mixed $data Optional data to pass to listeners.
-     * @return mixed
+     * @return mixed Listener results (same shape as Events::dispatch).
      */
     function event(string $name, mixed $data = null): mixed
     {
-        return Events::dispatch($name, $data);
+        return ExtensionManager::instance()->dispatchEvent($name, $data);
     }
 }
 
