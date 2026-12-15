@@ -904,7 +904,10 @@ tool that no longer exists.
 
 Every `tools/call` is audit-recorded (actor, tool, target — names and ids
 only — result, timestamp) in `content/mcp_audit.jsonl`, the file the panel's
-MCP activity view reads. An MCP write never changes published content in
+MCP activity view reads. Retention is a configured posture applied by an
+explicit operator act (`cli/gestalt mcp:audit-prune`) — the boundary
+(product surface vs. operator duty) is written in
+[data-protection.md](data-protection.md). An MCP write never changes published content in
 place: the resulting state is always draft, or the call refuses on a published
 target by name. Publish, delete, trash, restore, file upload/move/delete,
 structure changes and user/token administration stay human acts in the panel —

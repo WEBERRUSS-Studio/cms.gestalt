@@ -1,0 +1,4 @@
+{
+    "audit_retention_days": 90,
+    "audit_retention_max": 0
+}

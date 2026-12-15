@@ -3,6 +3,17 @@
 All notable changes to this extension are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-15
+
+### Added
+- The audit retention posture (OPR-11): the config home carries
+  `audit_retention_days` (default 90; 0 keeps everything) and
+  `audit_retention_max` (newest-N cap; 0 = no cap), applied by the named
+  operator act `cli/gestalt mcp:audit-prune`. The recorder stays
+  append-only; the act is the explicit filtering act — the one writer
+  that rewrites the file. The boundary note sits in
+  `docs/data-protection.md`.
+
 ## [0.5.0] - 2026-12-12
 
 ### Added

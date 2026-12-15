@@ -46,6 +46,12 @@ redaction rule and the versioning contract. A drift pin
 live output. The worked example — a real export rebuilt with a different static
 site generator — sits in [`examples/exit/`](examples/exit/README.md).
 
+A position sits alongside the contracts too: [`data-protection.md`](data-protection.md) —
+the data-protection posture: what the product does with data on an install (one shared
+session cookie, the derived activity feed, the MCP audit file and its retention act)
+and what the operator of that install owes under the law that reaches them. Not legal
+advice — it names the surface so the operator's own statements can be true.
+
 ## What is authoritative
 
 The guides explain; they are not the source of truth. When a guide disagrees with
