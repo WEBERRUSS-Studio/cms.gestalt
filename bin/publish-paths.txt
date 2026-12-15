@@ -34,6 +34,7 @@ release  router.php
 release  router-entry.php
 release  .htaccess
 release  LICENSE
+release  composer.json
 release  THIRD-PARTY-NOTICES.md
 release  nginx.conf
 release  core
@@ -68,7 +69,6 @@ public   CONTRIBUTING.md
 public   docs
 public   .env.example
 public   .gitignore
-public   composer.json
 public   composer.lock
 public   package.json
 public   package-lock.json
