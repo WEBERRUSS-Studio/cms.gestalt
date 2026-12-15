@@ -9,7 +9,7 @@ use gestalt\Str; ?>
 <?php echo component('head', [], true) ?>
 <?php echo component('header', [], true) ?>
 
-<main class="container">
+<main id="main-content" class="container">
     <article class="page-content">
         <h1><?= e($page->title()) ?></h1>
 

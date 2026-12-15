@@ -27,7 +27,7 @@ if (!isset($entry, $collection)) {
 
 <link rel="stylesheet" href="<?= url('extensions/demo-design/css/design.css') ?>">
 
-<main class="container">
+<main id="main-content" class="container">
 
     <article class="entry-single--narrow demo-design-article">
         <p class="demo-design-badge" aria-label="rendered-by">Demo Design</p>
