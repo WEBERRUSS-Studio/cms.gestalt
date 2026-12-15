@@ -109,6 +109,61 @@ final class ImportCommandTest extends TestCase
         $this->assertStringContainsString('txt', $err, 'the refusal lists what IS available');
     }
 
+    public function testTheAvailableSourcesListCarriesTheDescriptionAtTheDoor(): void
+    {
+        // EXIT-11 — the importer's description never reached the operator:
+        // the door listed names only, and the top loss (attachments) lived
+        // in the file header. The list at the door carries each source's
+        // description — the word "wordpress" arrives with "attachments are
+        // skipped" attached.
+        [$exit, , $err] = $this->runCli();
+
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('wordpress', $err);
+        $this->assertStringContainsString(
+            'attachments are skipped',
+            $err,
+            'the top loss rides the list where the operator stands'
+        );
+    }
+
+    public function testTheUnknownSourceRefusalCarriesTheDescriptionToo(): void
+    {
+        [$exit, , $err] = $this->runCli('contentful');
+
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString(
+            'attachments are skipped',
+            $err,
+            'the refusal lists what exists — with the descriptions attached'
+        );
+    }
+
+    public function testAResolvedRunStatesTheImporterDescription(): void
+    {
+        // The place the operator stands: a resolved source states what it
+        // does BEFORE anything is validated or written — one sentence at the
+        // door, not only in the file header.
+        [$exit, $out] = $this->runCli('txt', '--dir=' . $this->source, '--collection=' . $this->slug);
+
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString(
+            (new \gestalt\TxtImporter())->getDescription(),
+            $out,
+            'the run states the importer\'s own description at the door'
+        );
+    }
+
+    public function testTheWxrDescriptionNamesTheTopLoss(): void
+    {
+        // The guard behind the door pins: the text itself keeps the loss
+        // named. If the description is ever trimmed, this fails first.
+        $this->assertStringContainsString(
+            'attachments are skipped',
+            (new \gestalt\WxrImporter())->getDescription()
+        );
+    }
+
     public function testAnInvalidConfigRefusesBeforeWritingAnything(): void
     {
         [$exit, , $err] = $this->runCli('txt', '--collection=' . $this->slug);
