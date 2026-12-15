@@ -90,6 +90,88 @@ final class DoctorCommandTest extends TestCase
     }
 
     // ========================
+    // OPR-07 — log retention, backup age, the --json health door
+    // ========================
+
+    public function testAnOldMonthlyLogIsNamedWithItsAge(): void
+    {
+        // Red first on main: nothing rotated or aged .logs at all — the
+        // house refuses silent growth (the .backups honesty pattern).
+        mkdir($this->root . '/.logs', 0777, true);
+        $old = $this->root . '/.logs/2020-01.log';
+        file_put_contents($old, "[2020-01-01 00:00:00] [INFO] old\n");
+        touch($old, time() - 40 * 86400);
+
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+        $this->assertSame(0, $exit, 'old logs are a WARN, not a deployment failure: ' . $out);
+        $this->assertStringContainsString('2020-01.log', $out, 'the oldest log is named');
+        $this->assertStringContainsString('WARN', $out);
+        $this->assertStringMatchesFormat('%a40 days%a', $out);
+    }
+
+    public function testFreshLogsAnswerByName(): void
+    {
+        mkdir($this->root . '/.logs', 0777, true);
+        file_put_contents($this->root . '/.logs/' . date('Y-m') . '.log', "[now] [INFO] fresh\n");
+
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+        $this->assertSame(0, $exit, $out);
+        $this->assertStringContainsString('retention', strtolower($out),
+            'the leg answers by name even when green');
+    }
+
+    public function testAMissingBackupStatusFileIsANoteNotASilence(): void
+    {
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+        $this->assertSame(0, $exit, 'no backup status is not a deployment failure: ' . $out);
+        // The SPECIFIC file, not the word 'backup' — .backups/ and the
+        // trusted-proxies WARN both contain enough to pass a weak pin.
+        $this->assertStringContainsString('backup-status.json', $out,
+            'the health story names the backup leg — its absence is stated, not silent');
+    }
+
+    public function testAStaleBackupStatusIsNamedWithItsAge(): void
+    {
+        mkdir($this->root . '/.logs', 0777, true);
+        file_put_contents($this->root . '/.logs/backup-status.json',
+            '{"status":"ok","finished_at":"' . date('c', time() - 45 * 86400) . '"}');
+
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+        $this->assertSame(0, $exit, 'a stale backup is a WARN, not a deployment failure: ' . $out);
+        $this->assertStringContainsString('backup-status.json', $out,
+            'the WARN names the file whose age is wrong — not a generic backup word');
+        $this->assertStringContainsString('45 days', $out,
+            'the age is measured, named — the operator reads the number');
+    }
+
+    public function testAFreshBackupStatusAnswersOk(): void
+    {
+        mkdir($this->root . '/.logs', 0777, true);
+        file_put_contents($this->root . '/.logs/backup-status.json',
+            '{"status":"ok","finished_at":"' . date('c', time() - 3600) . '"}');
+
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+        $this->assertSame(0, $exit, $out);
+        $this->assertStringContainsString('backup-status.json', $out,
+            'a fresh status answers OK-by-name (the leg does not go quiet)');
+    }
+
+    public function testTheJsonDoorEmitsTheSameChecksForMonitoring(): void
+    {
+        [$exit, $out] = $this->runCli('--root=' . $this->root, '--json');
+        $this->assertSame(0, $exit, $out);
+        $data = json_decode($out, true);
+        $this->assertIsArray($data, '--json must emit parseable JSON for cron monitoring: ' . substr($out, 0, 120));
+        $this->assertArrayHasKey('ok', $data);
+        $this->assertTrue($data['ok']);
+        $this->assertNotEmpty($data['checks'], 'the checks ride with the verdict');
+        $names = implode(' ', array_map(static fn(array $c): string => implode(' ', $c['lines']), $data['checks']));
+        // The legs THIS row adds — pins depend only on their own PR's surface
+        $this->assertStringContainsString('backup-status.json', $names,
+            'the backup-age leg rides the JSON door too');
+        $this->assertStringContainsString('log retention', strtolower($names));
+    }
+
     // OPR-10 — the missing legs: .logs, site/, curl
     // ========================
 
