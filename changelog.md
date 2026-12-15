@@ -163,6 +163,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 
 ### Fixed
 - **A created page answers its URL on the next request — the router's one-hour directory map now changes with the create (first content write) and the delete, and the removed page's content-cache entry is forgotten under the key form the cache actually writes** (issue #420).
+- **`doctor` covers its missing legs:** `.logs/` and `site/` writability with named consequences (silent `error_log` fallback; config and the managed flag stop writing), curl checked against the webhooks dispatcher — FAIL when active, WARN when not; the runbook sentence now agrees with the gate (issue #434).
 - **The third-party notices are paired to the tracked tree again — the row for a dropped bundle is gone, the shipped site font copies and the OFL text travelling beside them are listed, and a new gate refuses unlisted works and dead listings** (issue #426).
 - **`panel.login()` awaits the credential POST itself — a refused login fails with its status and body where it happens, not as a timeout on a view further down — and hand-built contexts are traced, so a failed auth run produces its artifact** (issue #395).
 - **The boot guard's ctx factories resolve component globals at call time — the wrapper pattern the schedulers already used — so a starved host dropping component script fetches no longer stops the boot with a cryptic `escapeHtml is not defined`** (issue #395).
