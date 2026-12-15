@@ -154,10 +154,11 @@ modules/content/src/pages/page.php path-accessor 2
 modules/content/src/pages/page-discovery.php content-const 1
 modules/content/src/pages/page-discovery.php scandir 2
 # GODFILE-03: the page deletion mechanics — the backup revision lands under
-# the revisions store, and the tree removal walks through the page's own
-# directory accessor (two call sites; the old body read the private property).
+# the revisions store, and the tree removal reads the page's own directory
+# accessor once (QUALITY-73 funneled the pair and the cache-key line into
+# one local; the old body read the private property).
 modules/content/src/pages/page-file-remover.php content-const 1
-modules/content/src/pages/page-file-remover.php path-accessor 2
+modules/content/src/pages/page-file-remover.php path-accessor 1
 modules/content/src/pages/page-file-remover.php scandir 1
 # Site/PageList: walks page directories to build the page tree.
 modules/content/src/pages/site.php content-const 1
