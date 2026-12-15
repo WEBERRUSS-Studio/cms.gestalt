@@ -91,7 +91,7 @@ final class AtomicWriteTest extends TestCase
         chmod($target, 0444); // the file itself resists the write
         chmod($dir, 0500);    // and no temp may land next to the target
 
-        $litterBefore = glob(sys_get_temp_dir() . '/.atomic_*') ?: [];
+        $litterBefore = $this->systemTempLitter();
         $written = atomicFilePutContents($target, 'THE NEW BYTES');
         chmod($dir, 0755);
         chmod($target, 0644);
@@ -100,8 +100,31 @@ final class AtomicWriteTest extends TestCase
         $this->assertSame('THE PREVIOUS BYTES', file_get_contents($target));
         $this->assertSame(
             $litterBefore,
-            glob(sys_get_temp_dir() . '/.atomic_*') ?: [],
+            $this->systemTempLitter(),
             'the failed write left a temp file behind'
+        );
+    }
+
+    public function testAFailedWriteLeavesNoLitterNextToTheTarget(): void
+    {
+        // The primary path's proof. tempnam($dir) falls back to the system
+        // temp dir when $dir is not writable (measured) — so the pin above
+        // only ever sees the fallback. Here the directory IS writable: the
+        // temp lands next to the target, and the failure injection is the
+        // target itself (a directory — the rename refuses with EISDIR and
+        // the copy fallback refuses with it too). The failure path must
+        // unlink the temp: no litter in the target's own directory.
+        $dir = $this->dir . '/blocked';
+        mkdir($dir, 0755, true);
+        mkdir($dir . '/isdir'); // the target name is taken by a directory
+
+        $written = atomicFilePutContents($dir . '/isdir', 'THE NEW BYTES');
+
+        $this->assertFalse($written);
+        $this->assertSame(
+            [],
+            glob($dir . '/.atomic_*') ?: [],
+            'the failed write left a temp file next to the target'
         );
     }
 
@@ -121,6 +144,26 @@ final class AtomicWriteTest extends TestCase
         fclose($handle);
 
         $this->assertFalse($written, 'a failed flush is not a success');
+    }
+
+    /**
+     * The system-temp litter, this process's own euid only: /tmp is shared
+     * on CI, and another user's `.atomic_*` must not flake the diff.
+     *
+     * @return array<int,string>
+     */
+    private function systemTempLitter(): array
+    {
+        $litter = [];
+        foreach (glob(sys_get_temp_dir() . '/.atomic_*') ?: [] as $file) {
+            if (function_exists('posix_geteuid') && fileowner($file) !== posix_geteuid()) {
+                continue;
+            }
+            $litter[] = $file;
+        }
+        sort($litter);
+
+        return $litter;
     }
 
     /** Register (once per test) the 10-byte short-write wrapper. */
