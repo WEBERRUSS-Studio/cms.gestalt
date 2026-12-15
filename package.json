@@ -1,6 +1,6 @@
 {
   "name": "cms.gestalt",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "description": "cms.gestalt — flat-file CMS; npm holds the panel JavaScript test tooling only",
   "license": "MIT",
