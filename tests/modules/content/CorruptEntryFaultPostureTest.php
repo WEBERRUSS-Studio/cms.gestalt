@@ -35,7 +35,7 @@ final class CorruptEntryFaultPostureTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->suffix = substr(md5((string) mt_rand()), 0, 6);
+        $this->suffix = uniqid('', true);
 
         // Log isolation (the ExtensionCommandTestBase pattern): the alarm
         // lines land in a per-test directory, readable for assertions.
@@ -68,6 +68,13 @@ final class CorruptEntryFaultPostureTest extends TestCase
             Collection::clearCache($this->collectionName);
         }
         cache()->forget('collections:list');
+
+        // Leave no residue: the log directory is per-test but the scratch
+        // tree outlives a run, and a colliding suffix would read the last
+        // run's lines as this one's.
+        if (is_dir($this->logDir)) {
+            exec('rm -rf ' . escapeshellarg($this->logDir));
+        }
         parent::tearDown();
     }
 
