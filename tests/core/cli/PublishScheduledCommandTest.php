@@ -105,6 +105,158 @@ final class PublishScheduledCommandTest extends TestCase
         );
     }
 
+    // ── OPR-08: the cron leg reports truth (exit classes, heartbeat, lock) ──
+
+    /** Make a whole collection read-only to its writes: the save fails, the scan reads. */
+    private function freezeCollectionDir(string $name): string
+    {
+        $dir = CONTENT_DIR . '/collections/' . $name;
+        chmod($dir, 0555);
+        return $dir;
+    }
+
+    private function heartbeatFile(): string
+    {
+        return \gestalt\CLI\PublishScheduledCommand::heartbeatPath();
+    }
+
+    private function isolateHeartbeatDir(): string
+    {
+        $dir = TESTS_DIR . '/tmp/q08-logs-' . substr(md5((string) mt_rand()), 0, 6);
+        mkdir($dir, 0755, true);
+        (new \ReflectionProperty(\gestalt\Log::class, 'logDir'))->setValue(null, $dir);
+        return $dir;
+    }
+
+    /** Hand the logs door back to its default and remove the scratch dir. */
+    private function releaseHeartbeatDir(string $dir): void
+    {
+        array_map('unlink', glob($dir . '/*') ?: []);
+        @rmdir($dir);
+        (new \ReflectionProperty(\gestalt\Log::class, 'logDir'))->setValue(null, null);
+    }
+
+    public function testAFailedPublishExitsNonZeroAndClassesTheFailure(): void
+    {
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            $this->markTestSkipped('a root writer is not stopped by chmod 0555');
+        }
+
+        $this->writeEntry('due', ['title' => 'Due now', 'status' => 'scheduled',
+            'publish_at' => date('Y-m-d\TH:i', time() - 120)]);
+
+        // A second, frozen collection: its one due entry cannot be saved.
+        // Both halves of the freeze are load-bearing (measured): the atomic
+        // writer renames over a target regardless of the TARGET's mode, so an
+        // unwritable file alone is written through; and it falls back to
+        // copy() when the rename is refused, so an unwritable DIRECTORY alone
+        // is written through too (copy overwrites an openable file). Only
+        // dir 0555 + file 0444 closes rename and copy together.
+        $frozenName = $this->collectionName . 'x';
+        $frozenDir = CONTENT_DIR . '/collections/' . $frozenName;
+        mkdir($frozenDir, 0777, true);
+        file_put_contents($frozenDir . '/_config.yml', "name: {$frozenName}\n");
+        file_put_contents($frozenDir . '/stuck.md',
+            "---\ntitle: Stuck\nstatus: scheduled\npublish_at: "
+            . date('Y-m-d\TH:i', time() - 120) . "\n---\nBody.\n");
+        chmod($frozenDir . '/stuck.md', 0444);
+
+        $this->freezeCollectionDir($frozenName);
+        try {
+            [$exit, $out, $err] = $this->runCommand();
+
+            $this->assertStringContainsString('published: ' . $this->collectionName . '/due', $out,
+                'the healthy leg still publishes');
+            // the per-entry failure line rides the error stream (the console's own
+            // split) — the summary counts it on the info stream
+            $this->assertStringContainsString('failed: ' . $frozenName . '/stuck', $err);
+            // Red first (measured on main): exit 0 over a failed publish —
+            // cron monitoring that trusts exit codes saw green over a dead leg.
+            $this->assertSame(1, $exit,
+                'one due entry failed among successes: the class is PARTIAL — non-zero, and distinguishable from ALL');
+        } finally {
+            chmod($frozenDir, 0755);
+            chmod($frozenDir . '/stuck.md', 0644);
+            exec('rm -rf ' . escapeshellarg($frozenDir));
+        }
+    }
+
+    public function testAllFailedPublishesExitsWithItsOwnClass(): void
+    {
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            $this->markTestSkipped('a root writer is not stopped by chmod 0555');
+        }
+
+        $frozenDir = CONTENT_DIR . '/collections/' . $this->collectionName;
+        // The entry lands before the freeze: readable, unwritable in place.
+        $this->writeEntry('stuck', ['title' => 'Stuck', 'status' => 'scheduled',
+            'publish_at' => date('Y-m-d\TH:i', time() - 120)]);
+        chmod($frozenDir . '/stuck.md', 0444); // see above: file and dir must be frozen together
+        $this->freezeCollectionDir($this->collectionName);
+        try {
+            [$exit] = $this->runCommand();
+            $this->assertSame(2, $exit,
+                'every due entry failed: a class of its own — an operator reading the code alone knows the whole leg is dead');
+        } finally {
+            chmod($frozenDir, 0755);
+            chmod($frozenDir . '/stuck.md', 0644);
+        }
+    }
+
+    public function testTheRunWritesAHeartbeatWithDueFiredAndFailedCounts(): void
+    {
+        $logDir = $this->isolateHeartbeatDir();
+
+        $this->writeEntry('due', ['title' => 'Due now', 'status' => 'scheduled',
+            'publish_at' => date('Y-m-d\TH:i', time() - 120)]);
+
+        [$exit] = $this->runCommand();
+        $this->assertSame(0, $exit);
+
+        // The backup-status.json posture, deliberately re-used: the last act
+        // is always recorded, even a failing one (a run that died before the
+        // record is what the OLD silence hid).
+        $heartbeat = $this->heartbeatFile();
+        $this->assertFileExists($heartbeat, 'the cron leg leaves a last-run marker — nothing else detects a dead cron');
+        $data = json_decode((string) file_get_contents($heartbeat), true);
+        $this->assertIsArray($data);
+        $this->assertGreaterThanOrEqual(time() - 30, (int) ($data['last_run'] ?? 0), 'the heartbeat carries last_run');
+        $this->assertSame(1, $data['due'] ?? null, 'due entries counted');
+        $this->assertSame(1, $data['fired'] ?? null, 'publishes counted');
+        $this->assertSame(0, $data['failed'] ?? null, 'failures counted');
+
+        $this->releaseHeartbeatDir($logDir);
+    }
+
+    public function testASecondLegWhileTheFirstHoldsTheLockNoOps(): void
+    {
+        // The overlap posture (the row decides it here): the heartbeat act
+        // takes the flock — one leg per moment, the second reports and leaves.
+        $logDir = $this->isolateHeartbeatDir();
+        $this->writeEntry('due', ['title' => 'Due now', 'status' => 'scheduled',
+            'publish_at' => date('Y-m-d\TH:i', time() - 120)]);
+
+        $hb = $this->heartbeatFile();
+        $dir = dirname($hb);
+        if (!is_dir($dir)) {
+            mkdir($dir, 0750, true);
+        }
+        $handle = fopen($hb, 'c');
+        $this->assertNotFalse($handle);
+        $this->assertTrue(flock($handle, LOCK_EX));
+        try {
+            [$exit, $out] = $this->runCommand();
+            $this->assertStringContainsString('lock', strtolower($out), 'the second leg says why it did nothing');
+            $this->assertStringNotContainsString('published:', $out, 'no double-dispatch — the entry.updated hook must not fire twice');
+            $this->assertStringNotContainsString('status: published', $this->bytes('due'), 'and nothing was written');
+            $this->assertSame(0, $exit, 'an overlapping cron is posture, not failure');
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+            $this->releaseHeartbeatDir($logDir);
+        }
+    }
+
     public function testAPastScheduledEntryBecomesPublishedThroughTheNormalPath(): void
     {
         $this->writeEntry('due', [
