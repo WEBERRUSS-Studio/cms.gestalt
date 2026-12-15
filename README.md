@@ -221,6 +221,16 @@ integrator, agent — is catalogued in [`docs/features.md`](docs/features.md).
 | API | REST, session or token authenticated |
 | Verification | PHPUnit, Jest, Playwright — test-first |
 
+**One identity, one place.** The product is **cms.gestalt**. The Composer
+package keeps the name `gestalt/cms`: a package name is an ecosystem
+identifier — Packagist, every install's lockfile, every `composer require`
+line — not the market name, and renaming it is an ecosystem-visible act; the
+inversion stays a named future path, not a surprise. The npm name `cms.gestalt`
+holds the panel's JavaScript test tooling only — the package is `private: true`
+and is not a distribution channel. The studio's home is
+**[weberruss.studio](https://weberruss.studio)**; the update platform answers
+at `releases.weberruss.studio`.
+
 ## Requirements
 
 - **PHP 8.3+**, minimum constraint in `composer.json`. `mbstring` is expected — a few

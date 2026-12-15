@@ -4,8 +4,8 @@
     "version": "1.0.0",
     "license": "MIT",
     "description": "Outbound webhooks for content events: subscribe an HTTPS URL to entry and page lifecycle events or file uploads, delivered as signed JSON (HMAC-SHA256). Managed in the extensions panel card; inert when deactivated.",
-    "author": "gestalt",
-    "website": "https://gestalt.dev",
+    "author": "WEBERRUSS Studio",
+    "website": "https://weberruss.studio",
     "gestalt_min_version": "0.1.0",
     "hooks": {
         "entry.created": "hooks/entry-created.php",

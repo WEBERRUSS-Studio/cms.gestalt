@@ -4,8 +4,8 @@
     "version": "1.3.0",
     "license": "MIT",
     "description": "Example extension demonstrating the gestalt extension system: lifecycle hooks, event listeners and manifest-declared settings. Logs each rendered page while active, at the log level its settings choose.",
-    "author": "gestalt",
-    "website": "https://gestalt.dev",
+    "author": "WEBERRUSS Studio",
+    "website": "https://weberruss.studio",
     "gestalt_min_version": "0.1.0",
     "settings": {
         "log_level": {
