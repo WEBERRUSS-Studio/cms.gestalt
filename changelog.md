@@ -34,22 +34,22 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **The third multi-role pass lands four rows, and records what it measured already paid** (QUALITY-41 … QUALITY-44).
 - **The same day's product pass adds five rows and the platform's own publication** (QUALITY-45 … QUALITY-49, UPDATE-02).
 - **Decision 0048: one public history on GitHub, the filtered branch retires — QUALITY-50 sequences it** (superseding 0029 at cutover).
-- **A design extension is an extension with a template directory — the template-override seam, v1.3 TASK-14** (`HookNames::TEMPLATE_FILE`, `Router::templateFile`, `ManifestValidator::validateTemplatesField`, `Extension::templatesDir`, the composite registration in `extension-hook-wiring.php`.
-- **Content arrives through a named seam — v1.3 TASK-16** (`modules/content/src/imports/` — `ContentImporter`, `ImportRegistry`, `ImporterBase`, `TxtImporter`, `WxrImporter`; `cli/commands/import-command.php`; `docs/migrations/wordpress-example.yml`.
-- **Blueprint documentation that cannot go stale, because it holds no schema of its own — v1.3 TASK-15** (`modules/content/src/docs/blueprint-docs.php`, `cli/commands/docs-command.php`, `api/blueprints/docs.php`, `BlueprintDocsTest` + `DocsCommandTest` + `BlueprintDocsEndpointTest`).
-- **The extensions page can create a package — the panel door onto the one generator, v1.3 TASK-11** (`core/extensions/extension-generator.php`, `api/extensions/generate.php`, `panel/js/components/extensionGenerator.js`.
-- **A command line that rides the shipped paths — closes v1.3 TASK-03 and unlocks its two dependents** (`cli/gestalt` + `cli/bootstrap.php`, mechanics in `core/cli/` — console, registry, command base — seven domain commands in `cli/commands/`, `tests/core/cli/` — 35 tests.
-- **Outbound webhooks shipped as `extensions/webhooks` — v1.3 TASK-07, and the row's sketch corrected against the three pillars** (manifest `hooks` for ten dispatched content/file events, `lib/{store,dispatcher,url-guard,conf,listener}.php`, `panel.php` + `api.php`, `tests/extensions/webhooks/` — 36 tests).
-- **Locale detection grew a strategy chain — packages join the one chain instead of forking it** (v1.3 TASK-08, `core/i18n/locale-detector.php`, `LocaleDetectorTest`).
+- **A design extension is an extension with a template directory — the template-override seam (v1.3)** (`HookNames::TEMPLATE_FILE`, `Router::templateFile`, `ManifestValidator::validateTemplatesField`, `Extension::templatesDir`, the composite registration in `extension-hook-wiring.php`.
+- **Content arrives through a named seam (v1.3)** (`modules/content/src/imports/` — `ContentImporter`, `ImportRegistry`, `ImporterBase`, `TxtImporter`, `WxrImporter`; `cli/commands/import-command.php`; `docs/migrations/wordpress-example.yml`.
+- **Blueprint documentation that cannot go stale, because it holds no schema of its own (v1.3)** (`modules/content/src/docs/blueprint-docs.php`, `cli/commands/docs-command.php`, `api/blueprints/docs.php`, `BlueprintDocsTest` + `DocsCommandTest` + `BlueprintDocsEndpointTest`).
+- **The extensions page can create a package — the panel door onto the one generator (v1.3)** (`core/extensions/extension-generator.php`, `api/extensions/generate.php`, `panel/js/components/extensionGenerator.js`.
+- **A command line that rides the shipped paths — the CLI two later rows were built to depend on (v1.3)** (`cli/gestalt` + `cli/bootstrap.php`, mechanics in `core/cli/` — console, registry, command base — seven domain commands in `cli/commands/`, `tests/core/cli/` — 35 tests.
+- **Outbound webhooks shipped as `extensions/webhooks` (v1.3) — and the shipping sketch corrected against the three pillars** (manifest `hooks` for ten dispatched content/file events, `lib/{store,dispatcher,url-guard,conf,listener}.php`, `panel.php` + `api.php`, `tests/extensions/webhooks/` — 36 tests).
+- **Locale detection grew a strategy chain — packages join the one chain instead of forking it** (v1.3, `core/i18n/locale-detector.php`, `LocaleDetectorTest`).
 
-- **A package's field type is pinned end to end, and two v1.3 rows close honestly** (`tests/core/entries/FieldRegistryPackageSeamTest.php`, v1.3 TASK-01/TASK-12 re-check).
-- **Extension settings became a real feature — the subsystem behind them had been unreachable at every seam** (v1.3 TASK-13, manifest `settings` key, `ExtensionSettingsValidator`, `window.ExtensionSettings`.
-- **Blueprints can now stop a translation from borrowing** (v1.3 TASK-10, `fallback: false`, `FieldFallbackConfigTest`).
-- **Field groups became a feature the shipped product uses** (v1.3 TASK-05).
-- **Blueprint conditional field visibility is real end to end, and the save path stopped silently deleting the values it governs** (v1.3 TASK-06, `panel/js/components/fieldConditions.js`, `ConditionEvaluator::normalize()/castValue()`, `BlueprintConditionalFieldsTest` + `panelFieldConditions.test.js`).
-- **The extension-host hardening guidance is public now** (v1.2 TASK-13).
-- **Every JSON response names its charset, and a scan refuses a header that doesn't** (`tests/api/ApiJsonContentTypeTest.php`, e2e wire assertion in `01-auth.spec.js`, v1.2 TASK-12).
-- **The bare XSS payloads `Str::markdown()` already neutralises are now pinned by name** (v1.2 TASK-05 closed).
+- **A package's field type is pinned end to end, and two v1.3 rows close honestly** (`tests/core/entries/FieldRegistryPackageSeamTest.php` — the seam and its dependent rows re-checked, v1.3).
+- **Extension settings became a real feature — the subsystem behind them had been unreachable at every seam** (v1.3, manifest `settings` key, `ExtensionSettingsValidator`, `window.ExtensionSettings`.
+- **Blueprints can now stop a translation from borrowing** (v1.3, `fallback: false`, `FieldFallbackConfigTest`).
+- **Field groups became a feature the shipped product uses** (v1.3).
+- **Blueprint conditional field visibility is real end to end, and the save path stopped silently deleting the values it governs** (v1.3, `panel/js/components/fieldConditions.js`, `ConditionEvaluator::normalize()/castValue()`, `BlueprintConditionalFieldsTest` + `panelFieldConditions.test.js`).
+- **The extension-host hardening guidance is public now** (v1.2).
+- **Every JSON response names its charset, and a scan refuses a header that doesn't** (`tests/api/ApiJsonContentTypeTest.php`, e2e wire assertion in `01-auth.spec.js`, v1.2).
+- **The bare XSS payloads `Str::markdown()` already neutralises are now pinned by name** (v1.2).
 - **A decision number is used once, and a board states its counts once** (`tests/core/DecisionNumberingTest.php`, the seventh check of `tests/core/TaskBoardCountsTest.php`). (QUALITY-22)
 - **One policy for "is this locale available", and a gate that refuses a second one** (`tests/core/ApiLocalePolicyGateTest.php`, `tests/core/i18n/LocalePolicySourceTest.php`, QUALITY-39).
 - **An attribute value that comes from content goes through the escaping sink, and the gate says so** (`tests/core/AttributeContextEscapingTest.php`, QUALITY-38 — the residual QUALITY-33 named).
@@ -97,7 +97,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **The content format is YAML frontmatter — the migration stack lands in five tasks and the hard cut ships** (FORMAT-01 … FORMAT-05, Decision [0050](.agents/decisions/0050-content-format-is-yaml-frontmatter.md)).
 - **The PHP floor is 8.3, raised from 8.2 by decision before its EOL** (QUALITY-45).
 - **Every pull request traces back to an issue** (QUALITY-51, Decision [0049](.agents/decisions/0049-every-pull-request-traces-back-to-a-forge-issue.md)).
-- **The Jest coverage floor is now an enforced CI gate — the last open row of the v1.2 board closes (TASK-07).** Measured before: 31.1 % statements over the five files in `collectCoverageFrom` — `theme.js` sat at **0 %** (its 16 old "tests" compared string literals with each other and never loaded the module) and…
+- **The Jest coverage floor is now an enforced CI gate — the last open item of the v1.2 board closes.** Measured before: 31.1 % statements over the five files in `collectCoverageFrom` — `theme.js` sat at **0 %** (its 16 old "tests" compared string literals with each other and never loaded the module) and…
 - **The `api/` alias seam reaches zero and the mechanism is retired — the row closes** (ARCH-11 instalment 25, Decision [0047](.agents/decisions/0047-api-alias-seam-empty-and-retired-endpoints-bind-by-import.md), superseding 0038).
 - **The `api/` alias seam shrinks 3 → 2: Page leaves — the model-surface path, four absorbing members** (ARCH-11 instalment 24).
 - **The `api/` alias seam shrinks 4 → 3: Auth leaves — the last core-owned name, the largest** (ARCH-11 instalment 23).
@@ -170,11 +170,16 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **The scheduled-publishing cron leg reports truth:** `publish:scheduled` exits with classes (1 partial, 2 dead), records a heartbeat with due/fired/failed counts on every run, locks overlap, and `doctor` reddens when an entry sits scheduled an hour past its date, naming it (issue #432).
 - **The SEO field groups reach the head:** `seo_title`/`seo_description`/`seo_image` ride `<title>`, the meta description and `og:*`/`twitter:*`; canonical and hreflang are absolute and self-referencing; unset fields keep the old fallbacks, an empty description omits its tag (issue #438).
 - **Blueprint CLI honesty on the collection scope — `validate`/`set --collection=` now checks the entry field-type table (shipped `news` carries `datetime` and failed its own check), `set` backs up stored fields when `_fields.yml` is absent, and `show` prints the raw map so show → edit → set round-trips** (issue #416).
+- **The atomic write refuses a short write — under disk pressure `fwrite()` succeeds short and the truncated buffer was renamed over the content file while the save reported success; the write seam now refuses short writes, failed writes and failed flushes, and the non-atomic `copy()` fallback is named** (issue #418).
+- **The docs index points only at records the public tree carries — the authority table's `SYSTEM.md` row (a file outside the public repository) is replaced by `SECURITY.md` and `CONTRIBUTING.md`, and a new docs gate refuses path names in `docs/README.md` that do not resolve** (issue #422).
+- **The third-party notices are paired to the tracked tree again — the row for a dropped bundle is gone, the shipped site font copies and the OFL text travelling beside them are listed, and a new gate refuses unlisted works and dead listings** (issue #426).
+- **The collection list cache survives a few thousand entries: the 1 MB store refusal now alarms (bounded, per key) instead of silently killing the cache, the blob stops carrying fields the reconstruction re-parses, and a measured N=3 000 second bound pins the real scale edge** (issue #428).
+- **The first hour for an outside contributor is coherent now:** CONTRIBUTING carries the measured bring-up sequence (and a corrected Playwright command), the issue picker routes security reports privately, private board ids left the public prose, and `package.json` carries the tree's own version (issue #430).
 - **The skip link reaches its target and the head stops overloading:** four templates rendering the header now carry `id="main-content"` (WCAG 2.4.1); the landing-only stylesheets load only on the landing page class and `print-essay.css` rides `media="print"` — entry pages screen-parse 38.8 % fewer bytes (issue #440).
 - **`panel.login()` awaits the credential POST itself — a refused login fails with its status and body where it happens, not as a timeout on a view further down — and hand-built contexts are traced, so a failed auth run produces its artifact** (issue #395).
 - **The boot guard's ctx factories resolve component globals at call time — the wrapper pattern the schedulers already used — so a starved host dropping component script fetches no longer stops the boot with a cryptic `escapeHtml is not defined`** (issue #395).
 - **Three hostile-input outages in the hand-rolled parsers, each fixed red-first with its measurement** (QUALITY-54, the parser-hardening row under Decision 0053's "no YAML or Markdown library" principle).
-- **Extension runtime state was served to the open web** (v1.3 TASK-07 security groundwork, `extensions/.htaccess`, `HtaccessSyntaxTest`).
+- **Extension runtime state was served to the open web** (v1.3, webhooks security groundwork, `extensions/.htaccess`, `HtaccessSyntaxTest`).
 - **The locale policy answered the wrong list on every API request** (QUALITY-39).
 - **Eight `<img src>` attributes took a content field straight into the markup** (QUALITY-38).
 - **A test that read the file mode from PHP's stat cache failed on the promised floor — while the product was right** (QUALITY-37).
