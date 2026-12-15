@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace gestalt\CLI;
 
+use gestalt\Migrator;
+
 /**
  * The doctor's checks — the mechanics of the deployment preflight
  * (QUALITY-48). Each check answers with a result shape and every line names
@@ -519,5 +521,51 @@ final class DoctorChecks
         return ['ok' => true, 'lines' => [
             "OK — last backup report {$ageDays} days old (backup-status.json: status {$status})",
         ]];
+    }
+
+    /**
+     * UPDATE-03 / Decision 0086 — the migration door's truth half: an install
+     * whose tree carries migrations at-or-below its version code that
+     * `content/.migrations.json` never ran is behind the pulled code, and a
+     * gate that calls it healthy is the lie this check exists to end.
+     *
+     * The pending rule is the decision's: no anchor exists after a pull, so
+     * the predicate converges the record to the tree — every available
+     * migration with `to <= currentCode` and no record runs, oldest target
+     * first; idempotence is the convention that makes that safe. Read-only by
+     * contract — the act is `migrate:run`, and the line names it.
+     *
+     * @return array{ok: bool, lines: list<string>, pending: list<string>}
+     */
+    public static function migrationState(string $root): array
+    {
+        $currentCode = defined('GESTALT_VERSION_CODE') ? GESTALT_VERSION_CODE : 0;
+
+        $migrator = new Migrator(
+            $root . '/core/migrations',
+            $root . '/content/.migrations.json',
+            $root
+        );
+
+        $pending = $migrator->pending(0, $currentCode);
+
+        if ($pending === []) {
+            return [
+                'ok' => true,
+                'lines' => ['OK — migrations: the record matches the tree (installed version code ' . $currentCode . ')'],
+                'pending' => [],
+            ];
+        }
+
+        $names = array_column($pending, 'name');
+
+        return [
+            'ok' => false,
+            'lines' => [
+                'FAIL — migrations: ' . count($names) . ' pending, the record lags the tree: '
+                    . implode(', ', $names) . ' — run: php cli/gestalt migrate:run',
+            ],
+            'pending' => $names,
+        ];
     }
 }

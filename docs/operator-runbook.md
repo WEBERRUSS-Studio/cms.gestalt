@@ -192,15 +192,20 @@ key, no signed channel:
 ```
 php cli/gestalt backup /path/to/backup-target  # back up first — the mode flag and trust file ride along
 git pull                                       # your git remote; the public repo is the vendor-free source
-# the one Migrator brings content/.migrations.json up to the pulled version
-# smoke: the site renders, the panel loads, update:status reports the new version
+php cli/gestalt migrate:run                    # the migration door: converges content/.migrations.json to the pulled tree
+# smoke: the site renders, the panel loads, update:status reports the new version and no pending migrations
 ```
 
 **Migrations are the load-bearing detail.** A core migration is a file in
 `core/migrations/`; the applier runs every pending migration in the version
-gap after the swap and records each in `content/.migrations.json`. On the git
-path the same `Migrator` runs after the pull — there is no separate migration
-command.
+gap after the swap, and the git path runs the same `Migrator` through
+`migrate:run` after the pull (Decision 0086). The git door converges the
+record to the tree: every migration whose target sits at-or-below the
+installed version and which the record never ran, oldest first — idempotence
+is the convention that makes re-runs safe, and a failed migration stays
+unrecorded so the retry is honest. `update:status` names the pending ids
+before the act; `doctor` fails an install whose record lags its tree. The
+debt is visible, never silent.
 
 ## Backup and restore
 

@@ -608,6 +608,39 @@ final class DoctorCommandTest extends TestCase
         }
     }
 
+    // ========================
+    // UPDATE-03 — the migration door's truth half (Decision 0086)
+    // ========================
+
+    public function testAMigrationBehindTheRecordFailsTheDoctorNamingTheRepair(): void
+    {
+        // Red first: the git path's migration promise was dead — the record
+        // could lag the pulled tree forever while doctor stayed green.
+        mkdir($this->root . '/core/migrations', 0777, true);
+        file_put_contents(
+            $this->root . '/core/migrations/50_to_60-doctor-fixture.php',
+            "<?php\n\nreturn function (string \$basePath): void {\n    file_put_contents(\$basePath . '/content/doctor-migration-marker.txt', \"ran\\n\");\n};\n"
+        );
+
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+
+        $this->assertSame(1, $exit, 'an install whose record lags its tree is not healthy: ' . $out);
+        $this->assertStringContainsString('50_to_60-doctor-fixture', $out, 'the failure names the migration id');
+        $this->assertStringContainsString('migrate:run', $out, 'the failure names the door that closes the gap');
+        $this->assertFileDoesNotExist($this->root . '/content/doctor-migration-marker.txt',
+            'the gate is read-only — it names the debt, the act runs it');
+    }
+
+    public function testTheHealthyFixtureAnswersTheMigrationLegToo(): void
+    {
+        // The fixture carries no migrations at-or-below its version code
+        // (the suite's 0.x codes sit below the shipped reference window),
+        // so the leg answers OK by name — the pin rides the JSON door too.
+        [$exit, $out] = $this->runCli('--root=' . $this->root, '--json');
+        $this->assertSame(0, $exit, $out);
+        $this->assertStringContainsString('migrations: the record matches the tree', strtolower($out));
+    }
+
     private function removeDir(string $dir): void
     {
         if (!is_dir($dir)) {

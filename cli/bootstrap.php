@@ -42,6 +42,7 @@ use gestalt\CLI\MediaUnprotectCommand;
 use gestalt\CLI\ManagedOffCommand;
 use gestalt\CLI\ManagedOnCommand;
 use gestalt\CLI\ManagedStatusCommand;
+use gestalt\CLI\MigrateRunCommand;
 use gestalt\CLI\RestoreCommand;
 
 /**
@@ -137,6 +138,7 @@ require_once __DIR__ . '/commands/media-unprotect-command.php';
 require_once __DIR__ . '/commands/managed-off-command.php';
 require_once __DIR__ . '/commands/managed-on-command.php';
 require_once __DIR__ . '/commands/managed-status-command.php';
+require_once __DIR__ . '/commands/migrate-run-command.php';
 require_once __DIR__ . '/commands/backup-command.php';
 require_once __DIR__ . '/commands/restore-command.php';
 require_once __DIR__ . '/commands/publish-scheduled-command.php';
@@ -179,6 +181,7 @@ $commands->register(new MediaUnprotectCommand());
 $commands->register(new ManagedOffCommand());
 $commands->register(new ManagedOnCommand());
 $commands->register(new ManagedStatusCommand());
+$commands->register(new MigrateRunCommand());
 $commands->register(new BackupCommand());
 $commands->register(new RestoreCommand());
 $commands->register(new PublishScheduledCommand());

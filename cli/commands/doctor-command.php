@@ -136,6 +136,7 @@ class DoctorCommand extends Command
             DoctorChecks::uploadMimeMap($root),
             DoctorChecks::logRetention($root),
             DoctorChecks::backupStatusAge($root),
+            DoctorChecks::migrationState($root),
         ];
     }
 
