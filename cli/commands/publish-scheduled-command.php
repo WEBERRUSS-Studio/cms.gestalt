@@ -54,63 +54,87 @@ class PublishScheduledCommand extends Command
 
         $dryRun = in_array('--dry-run', $args, true);
 
-        $timezone = (string) \app()->config('site.timezone', '');
-        if ($timezone !== '') {
-            date_default_timezone_set($timezone);
-        }
+        self::applyConfiguredTimezone();
         $now = time();
+
+        // The overlap posture (OPR-08, decided in this row): the heartbeat
+        // act IS the lock — one leg per moment. An overlapping cron leg
+        // reports why it did nothing and leaves green: overlap is posture,
+        // not failure. (Without this, two legs could double-dispatch
+        // entry.updated once the hook wiring lands.)
+        $heartbeat = null;
+        if (!$dryRun) {
+            $heartbeat = self::openHeartbeatLock($console);
+            if ($heartbeat === null) {
+                return 0;
+            }
+        }
 
         $published = 0;
         $undated = 0;
+        $due = 0;
+        $failed = 0;
 
-        foreach (Collection::all() as $collection) {
-            foreach ($collection->getEntries() as $entry) {
-                if (strtolower((string) $entry->status()) !== 'scheduled') {
-                    continue;
-                }
+        try {
+            foreach (Collection::all() as $collection) {
+                foreach ($collection->getEntries() as $entry) {
+                    if (strtolower((string) $entry->status()) !== 'scheduled') {
+                        continue;
+                    }
 
-                $at = $this->dueAt((string) $entry->get('publish_at', ''), $now);
-                if ($at === null) {
-                    $undated++;
-                    continue;
-                }
-                if ($at > $now) {
-                    continue;
-                }
+                    $at = $this->dueAt((string) $entry->get('publish_at', ''), $now);
+                    if ($at === null) {
+                        $undated++;
+                        continue;
+                    }
+                    if ($at > $now) {
+                        continue;
+                    }
+                    $due++;
 
-                $slug = method_exists($entry, 'slug') ? (string) $entry->slug() : (string) $entry->get('___id', '?');
-                if ($dryRun) {
-                    $console->info("would publish: {$collection->name()}/{$slug}");
-                    $published++;
-                    continue;
-                }
+                    $slug = method_exists($entry, 'slug') ? (string) $entry->slug() : (string) $entry->get('___id', '?');
+                    if ($dryRun) {
+                        $console->info("would publish: {$collection->name()}/{$slug}");
+                        $published++;
+                        continue;
+                    }
 
-                // The flip writes ONE trusted constant, so the caller carries
-                // the validation like update.php does ("blueprint already
-                // validated above") — required-field checks belong to the
-                // full-form transports, not to a status flip.
-                $result = $entry->save(['status' => 'published'], true);
-                if ($result === false || is_array($result)) {
-                    Log::error('publish:scheduled could not save', [
+                    // The flip writes ONE trusted constant, so the caller carries
+                    // the validation like update.php does ("blueprint already
+                    // validated above") — required-field checks belong to the
+                    // full-form transports, not to a status flip.
+                    $result = $entry->save(['status' => 'published'], true);
+                    if ($result === false || is_array($result)) {
+                        Log::error('publish:scheduled could not save', [
+                            'collection' => $collection->name(),
+                            'entry' => $slug,
+                        ]);
+                        $console->error("failed: {$collection->name()}/{$slug}");
+                        $failed++;
+                        continue;
+                    }
+
+                    // The transport's own sentence (api/entries/update.php does the
+                    // same after a successful save): the hook rides the published
+                    // flip so webhooks and package listeners hear it.
+                    Events::dispatch(HookNames::ENTRY_UPDATED, $entry);
+
+                    Log::info('Entry published on schedule', [
                         'collection' => $collection->name(),
                         'entry' => $slug,
+                        'publish_at' => (string) $entry->get('publish_at', ''),
                     ]);
-                    $console->error("failed: {$collection->name()}/{$slug}");
-                    continue;
+                    $console->info("published: {$collection->name()}/{$slug}");
+                    $published++;
                 }
-
-                // The transport's own sentence (api/entries/update.php does the
-                // same after a successful save): the hook rides the published
-                // flip so webhooks and package listeners hear it.
-                Events::dispatch(HookNames::ENTRY_UPDATED, $entry);
-
-                Log::info('Entry published on schedule', [
-                    'collection' => $collection->name(),
-                    'entry' => $slug,
-                    'publish_at' => (string) $entry->get('publish_at', ''),
-                ]);
-                $console->info("published: {$collection->name()}/{$slug}");
-                $published++;
+            }
+        } finally {
+            // The backup.sh habit, deliberately re-used (its note 1 is the
+            // measured lesson): the LAST ACT is always recorded, a failing
+            // one included — the old silence hid exactly the run that died
+            // before it could tell anyone. finally guarantees the record.
+            if ($heartbeat !== null) {
+                self::recordHeartbeat($heartbeat, $due, $published, $failed, $undated);
             }
         }
 
@@ -118,7 +142,26 @@ class PublishScheduledCommand extends Command
         if ($undated > 0) {
             $summary .= ", {$undated} scheduled entries carry no publish_at (left waiting)";
         }
+        if ($failed > 0) {
+            $summary .= ", {$failed} FAILED";
+        }
         $console->info($summary . '.');
+
+        if ($dryRun) {
+            return 0;
+        }
+
+        // Exit classes (OPR-08, red-first on main): cron monitoring trusts
+        // exit codes, so main's plain 0 over failed publishes was a green
+        // light over a dead scheduler. Nothing due (or all due fired) stays
+        // green; partial and all-failed are each a class of their own, so
+        // the number alone already says how dead the leg is.
+        if ($failed > 0) {
+            $console->error($published === 0
+                ? 'publish:scheduled: ALL due entries failed — the leg is dead, not flaky'
+                : "publish:scheduled: partial — {$published} published, {$failed} failed");
+            return $published === 0 ? 2 : 1;
+        }
 
         return 0;
     }
@@ -143,5 +186,107 @@ class PublishScheduledCommand extends Command
         }
 
         return $at;
+    }
+
+    /**
+     * The datetime grammar as one door (OPR-08): the command and the
+     * doctor's staleness gate read `publish_at` by the same rule — two
+     * parsers would drift (QUALITY-37's class). Silent here on purpose; the
+     * command's own read names unparseable values in its log.
+     */
+    public static function parseDueAt(string $publishAt): ?int
+    {
+        $publishAt = trim($publishAt);
+        if ($publishAt === '') {
+            return null;
+        }
+
+        $at = strtotime($publishAt);
+
+        return $at === false ? null : $at;
+    }
+
+    /**
+     * The timezone posture (0075) as one door — the command applies it, the
+     * doctor applies it before comparing, one rule for "passed".
+     */
+    public static function applyConfiguredTimezone(): void
+    {
+        $timezone = (string) \app()->config('site.timezone', '');
+        if ($timezone !== '') {
+            date_default_timezone_set($timezone);
+        }
+    }
+
+    /**
+     * How long a passed `publish_at` may sit unpublished before the doctor
+     * calls it a broken cron leg: 1 h — a 15-minute cycle missed four times
+     * is not a late tick, it is a dead leg. Named here, quoted in the
+     * operator runbook; tuning it is a decision, not a nudge.
+     */
+    public const OVERDUE_GRACE_SECONDS = 3600;
+
+    public const HEARTBEAT_FILE = 'publish-scheduled-status.json';
+
+    /** The heartbeat's place follows bin/backup.sh's status-file pattern: under the install's logs dir. */
+    public static function heartbeatPath(): string
+    {
+        return Log::dir() . '/' . self::HEARTBEAT_FILE;
+    }
+
+    /**
+     * Open the heartbeat file and hold it exclusively for the whole run —
+     * the lock and the record are one act (the row's overlap decision).
+     * Null means another leg holds it: the caller leaves green.
+     *
+     * @return resource|null
+     */
+    private static function openHeartbeatLock(Console $console)
+    {
+        $path = self::heartbeatPath();
+        $dir = dirname($path);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0750, true); // @ by intent — a failing mkdir surfaces in the record attempt, not as a warning
+        }
+
+        $handle = @fopen($path, 'c');
+        if ($handle === false || !flock($handle, LOCK_EX | LOCK_NB)) {
+            if ($handle !== false) {
+                fclose($handle);
+            }
+            $console->info('another publish:scheduled leg holds the lock — no-op (overlap is posture, not failure)');
+
+            return null;
+        }
+
+        return $handle;
+    }
+
+    /**
+     * Record the run over the lock handle, then release (fclose drops the
+     * flock). Written whole and atomically enough for a reader of the last
+     * act: truncate, write, flush — the counters of THIS run, whatever the
+     * run did (the fail-guard-first habit of backup.sh's note 1). No entry
+     * bodies — counts and the moment, the log privacy posture.
+     *
+     * @param resource $handle
+     */
+    private static function recordHeartbeat($handle, int $due, int $fired, int $failed, int $undated): void
+    {
+        $status = $failed === 0 ? 'ok' : ($fired === 0 ? 'all-failed' : 'partial');
+        $json = json_encode([
+            'status' => $status,
+            'last_run' => time(),
+            'due' => $due,
+            'fired' => $fired,
+            'failed' => $failed,
+            'undated' => $undated,
+        ], JSON_UNESCAPED_SLASHES);
+
+        rewind($handle);
+        ftruncate($handle, 0);
+        fwrite($handle, (string) $json . "\n");
+        fflush($handle);
+        fclose($handle);
     }
 }
