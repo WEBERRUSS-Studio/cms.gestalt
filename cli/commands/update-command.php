@@ -77,13 +77,33 @@ class UpdateCheckCommand extends Command
         $updater = Updater::instance();
         $result = $updater->checkForUpdates();
 
+        // The checker distinguishes success, a newer release, and a dead
+        // channel (and marks a cached fallback `stale`) — the door must keep
+        // all three. An unreachable platform answering "Up to date" is the
+        // exact lie the panel once shipped and fixed (OPR-13, measured
+        // 2026-12-15: dead channel → "Up to date" exit 0; cached candidate
+        // printed bare).
+        if (!($result['success'] ?? false)) {
+            $console->error(
+                ($result['message'] ?? '') !== ''
+                    ? $result['message']
+                    : 'Unable to check for updates: the update platform did not answer.'
+            );
+            return 1;
+        }
+
+        $stale = (bool) ($result['stale'] ?? false);
+        $staleNote = $stale ? ' [cached — the platform was not reachable]' : '';
+
         if (($result['update_available'] ?? false) === true) {
             $latest = $result['latest'] ?? $updater->latestVersion();
             $version = is_array($latest) ? ($latest['version'] ?? '?') : '?';
-            $console->info('Update available: ' . $version . ' (current ' . $updater->currentVersion() . ').');
+            $console->info('Update available: ' . $version . ' (current ' . $updater->currentVersion() . ').' . $staleNote);
+            // The candidate stays applicable: `update:apply` re-downloads and
+            // re-verifies at apply time, so a cached check does not weaken it.
             $console->info('Apply with: update:apply ' . $version);
         } else {
-            $console->info('Up to date (current ' . $updater->currentVersion() . ').');
+            $console->info('Up to date (current ' . $updater->currentVersion() . ').' . $staleNote);
         }
 
         return 0;
