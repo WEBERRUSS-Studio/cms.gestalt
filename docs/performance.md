@@ -140,6 +140,51 @@ slower than loopback `php -S` on a fresh install — and that is the point of
 naming the environment with every number: both travel, neither is quoted
 without its server.
 
+## Second bound — N = 3 000 (QUALITY-74, 2026-12-15)
+
+The first bound stops at N = 300 — the top of the old provisional assumption.
+Assessment N9 found a silent cliff between it and a real large site: the
+collection list cache stores each collection as one JSON blob, and the store
+refuses values over 1 MB with a plain `return false` the caller ignored —
+measured at N = 3 000 with the old full-fields blob format the blob was
+**1 150 681 bytes: refused**, the cache quietly stopped existing, and every
+request re-parsed every file, with no signal anywhere. The refusal is now loud
+(one bounded alarm line per key per minute, the 0068 posture) and the blob
+carries only what the reconstruction reads (directory + filename — the fields
+it re-parses from disk anyway): the same fixture's blob is now
+**470 002 bytes** — stored, cache alive.
+
+Method: the same harness as every number here —
+`php bin/perf-report.php --json --entries=3000 --runs=5` (ScaleFixture at
+N = 3 000 entries and pages, the 10% revision edit pattern). Dev host, PHP
+8.5.13 CLI, opcache enabled, median of 5, 2026-12-15:
+
+| Path | N = 300 (CI median, 2026-12-14) | N = 3 000 (dev median) |
+| --- | --- | --- |
+| Page-list scan, uncached | 1.63 ms | 6.0 ms |
+| Page-list, cached | 1.45 ms | 5.8 ms |
+| Page render, cached | 0.48 ms | 0.9 ms |
+| Search, cold | 160.7 ms | 370.2 ms |
+| Search, warm | 7.51 ms | 67.4 ms |
+| Entry list, cold | 159.0 ms | 347.1 ms |
+| Entry list, warm | 5.70 ms | 51.1 ms |
+
+The growth is linear-to-sublinear per entry — the cold paths land well under
+10× the N = 300 dev numbers (the file cache keeps repeat parses cheap), the
+warm paths grow right with N. Nothing needed fixing at N = 3 000 beyond the
+cache cliff above; the extrapolation of the row (“~10×”) was the assumption,
+these are the measurements.
+
+Enforced, cheap-only, in `ScaleTripwireTest` (the file skips under coverage
+instrumentation like the first bound): the blob fits the 1 MB store at
+N = 3 000, the warm read is really warm, entry-list-warm ≤ 160 ms and
+search-warm ≤ 300 ms (the house rule — 2.5× the median plus the 2.0 ms noise
+floor — from this dev host's medians; re-derive from the enforcing runner on
+the first CI samples, as QUALITY-68 did for the first bound). The cold legs
+cost seconds at this N and stay measured-not-asserted; a failing warm bound
+means the list cache stopped working at scale — the database-hook promise
+(Decision 0055) is then due, and this section is the record.
+
 ## What this is, and what it is not
 
 - **The claim:** on this machine, at N = 300, an anonymous page render completes

@@ -39,7 +39,7 @@ declare(strict_types=1);
 
 function perf_parse_args(array $argv): array
 {
-    $opts = ['runs' => 5, 'json' => false, 'base-url' => null];
+    $opts = ['runs' => 5, 'json' => false, 'base-url' => null, 'entries' => null];
     foreach (array_slice($argv, 1) as $arg) {
         if ($arg === '--json') {
             $opts['json'] = true;
@@ -47,8 +47,12 @@ function perf_parse_args(array $argv): array
             $opts['runs'] = max(1, (int) substr($arg, 7));
         } elseif (str_starts_with($arg, '--base-url=')) {
             $opts['base-url'] = rtrim(substr($arg, 11), '/');
+        } elseif (str_starts_with($arg, '--entries=')) {
+            // QUALITY-74: the same harness at the second bound (N=3 000) —
+            // the method behind the numbers in docs/performance.md.
+            $opts['entries'] = max(1, (int) substr($arg, 10));
         } elseif ($arg === '--help' || $arg === '-h') {
-            echo "Usage: php bin/perf-report.php [--base-url=URL] [--runs=N] [--json]\n";
+            echo "Usage: php bin/perf-report.php [--base-url=URL] [--runs=N] [--entries=N] [--json]\n";
             exit(0);
         } else {
             fwrite(STDERR, "unknown option: {$arg}\n");
@@ -74,13 +78,17 @@ use gestalt\Cache;
 
 // ── section A: the in-process paths (the tripwire's protocol) ──────────────
 
-function perf_inprocess(int $runs): array
+function perf_inprocess(int $runs, ?int $entries = null): array
 {
-    $fixture = new ScaleFixture(CONTENT_COLLECTIONS_DIR, CONTENT_REVISIONS_DIR, CONTENT_DIR);
+    // Same fixture, optional larger shape (the second bound): pages scale
+    // with entries, revisions stay at the 10% edit pattern.
+    $fixture = $entries === null
+        ? new ScaleFixture(CONTENT_COLLECTIONS_DIR, CONTENT_REVISIONS_DIR, CONTENT_DIR)
+        : new ScaleFixture(CONTENT_COLLECTIONS_DIR, CONTENT_REVISIONS_DIR, CONTENT_DIR, $entries, $entries, intdiv($entries, 10));
     $fixture->generate();
 
     try {
-        $n = ScaleFixture::N_ENTRIES;
+        $n = $fixture->nEntries;
         $out = [];
 
         // Path 1 — page-list render: scan uncached, list cached, one page render.
@@ -135,7 +143,7 @@ function perf_inprocess(int $runs): array
             return 'ok';
         }, $runs);
         $out['revision_walk'] = perf_measure(function () use ($fixture): string {
-            $expected = ScaleFixture::REV_ENTRIES * ScaleFixture::REVS_PER_ENTRY;
+            $expected = $fixture->revEntries * ScaleFixture::REVS_PER_ENTRY;
             if ($fixture->revisionWalk() !== $expected) {
                 throw new RuntimeException('revision walk count mismatch');
             }
@@ -456,15 +464,17 @@ function perf_render_markdown(array $inprocess, array $http, array $env, int $ru
     }
 }
 
-function perf_render_json(array $inprocess, array $http, array $env, int $runs): void
+function perf_render_json(array $inprocess, array $http, array $env, int $runs, ?int $entries = null): void
 {
     echo json_encode([
         'env' => $env,
         'runs' => $runs,
         'fixture' => [
-            'entries' => ScaleFixture::N_ENTRIES,
-            'pages' => ScaleFixture::N_PAGES,
-            'revisions' => ScaleFixture::REV_ENTRIES * ScaleFixture::REVS_PER_ENTRY,
+            'entries' => $entries ?? ScaleFixture::N_ENTRIES,
+            'pages' => $entries ?? ScaleFixture::N_PAGES,
+            'revisions' => ($entries !== null && $entries > ScaleFixture::N_ENTRIES
+                ? intdiv($entries, 10)
+                : ScaleFixture::REV_ENTRIES) * ScaleFixture::REVS_PER_ENTRY,
         ],
         'inprocess' => $inprocess,
         'http' => $http,
@@ -473,14 +483,14 @@ function perf_render_json(array $inprocess, array $http, array $env, int $runs):
 
 // ── run ─────────────────────────────────────────────────────────────────────
 
-$inprocess = perf_inprocess($opts['runs']);
+$inprocess = perf_inprocess($opts['runs'], $opts['entries']);
 $http = $opts['base-url'] !== null
     ? perf_http_remote($opts['base-url'], $opts['runs'])
     : perf_http_local(BASE_PATH, $opts['runs']);
 $env = perf_env();
 
 if ($opts['json']) {
-    perf_render_json($inprocess, $http, $env, $opts['runs']);
+    perf_render_json($inprocess, $http, $env, $opts['runs'], $opts['entries']);
 } else {
     perf_render_markdown($inprocess, $http, $env, $opts['runs']);
 }
