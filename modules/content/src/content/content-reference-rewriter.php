@@ -111,7 +111,7 @@ final class ContentReferenceRewriter
         try {
             $collection = new Collection($collectionName);
             $entry = new Entry($collection->directory(), $filename, $collection);
-            $fields = ContentReader::read((string) file_get_contents($contentDir . '/' . $relPath));
+            $fields = ContentReader::read((string) file_get_contents($contentDir . '/' . $relPath), $contentDir . '/' . $relPath);
             $changed = false;
             foreach ($fields as $name => $value) {
                 $rewritten = self::rewriteValue($value, $needle, $replacement);
@@ -149,7 +149,7 @@ final class ContentReferenceRewriter
         try {
             $slug = PageDiscovery::extractSlug($dirName);
             $page = new Page($contentDir . '/' . $dirName, $slug, null, $locale);
-            $fields = ContentReader::read((string) file_get_contents($contentDir . '/' . $relPath));
+            $fields = ContentReader::read((string) file_get_contents($contentDir . '/' . $relPath), $contentDir . '/' . $relPath);
             $changed = false;
             foreach ($fields as $name => $value) {
                 $rewritten = self::rewriteValue($value, $needle, $replacement);

@@ -238,7 +238,7 @@ class Content
      */
     protected function parseContentFile(string $raw): void
     {
-        $this->fields = ContentReader::read($raw);
+        $this->fields = ContentReader::read($raw, $this->getContentFilePath());
     }
 
     /**
@@ -297,7 +297,7 @@ class Content
                 // Parse into temporary fields without affecting $this->fields
                 // — through the one grammar (Decision 0050, FORMAT-01); this
                 // site carried its own copy of the `===` regex.
-                $this->defaultLocaleFields = ContentReader::read($content);
+                $this->defaultLocaleFields = ContentReader::read($content, $defaultFile);
             }
         }
     }
@@ -454,7 +454,7 @@ class Content
         clearstatcache(true, $filePath);
         $raw = @file_get_contents($filePath);
 
-        return $raw === false ? [] : ContentReader::read($raw);
+        return $raw === false ? [] : ContentReader::read($raw, $filePath);
     }
 
     /**

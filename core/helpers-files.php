@@ -35,7 +35,10 @@ if (!function_exists('atomicFilePutContents')) {
     {
         $dir = dirname($filename);
         if (!is_dir($dir)) {
-            if (!mkdir($dir, 0755, true)) {
+            // Failure returns false below — the caller decides; an unguarded
+            // mkdir warning would leak into a degraded-cache render (the
+            // store-missing path QUALITY-75 made survivable).
+            if (!@mkdir($dir, 0755, true)) {
                 return false;
             }
         }
