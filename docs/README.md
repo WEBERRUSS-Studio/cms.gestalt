@@ -57,7 +57,7 @@ any of the following, the following wins — and the guide is a bug:
 | `AGENTS.md`, `.agents/rules/` | coding and process rules |
 | `.agents/decisions/` | decisions that are not re-litigated (e.g. [0031](../.agents/decisions/0031-name-the-layers-core-modules-extensions.md) for the three pillars, [0012](../.agents/decisions/0012-spacing-ladder-variables-and-optical-corrections.md) for the spacing ladder) |
 | `changelog.md` | what changed for a human reader, per version |
-| `SYSTEM.md` | workflow, security posture, credentials |
+| `SECURITY.md`, `CONTRIBUTING.md` | security posture — model, credentials, disclosure — and how a change moves through the project |
 
 ## Status and scope
 
