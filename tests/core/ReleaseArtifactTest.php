@@ -228,6 +228,10 @@ class ReleaseArtifactTest extends TestCase
             // "the install is incomplete" when it is absent — the ZIP must
             // carry the file the shipped command calls.
             'bin/backup.sh',
+            // REL-07: `doctor` reads composer.json for the PHP floor — an
+            // artifact without it fails its own preflight (measured 2026-12-15
+            // on an operator walk: "FAIL — composer.json is missing").
+            'composer.json',
             'extensions/password/config.json',
             'extensions/password/extension.json',
             'content/01.home/index.md',
