@@ -204,7 +204,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 
 ### Security
 
-- **The ordinary log path strips CR/LF too — `Log::write` rides the alarm channel's escape: a submitted identity carrying a break (the failed-login first character) can no longer forge a monthly-log line, the payload stays visible as its escape; JSON-escaped context pinned safe** (SEC-14)
+- **The ordinary log path strips CR/LF too — `Log::write` rides the alarm channel's escape: a submitted identity carrying a break (the failed-login first character) can no longer forge a monthly-log line, the payload stays visible as its escape; JSON-escaped context pinned safe** (SEC-14, #452)
 
 - **Static `uploads/` responses answer `Content-Security-Policy: default-src 'none'` + `X-Content-Type-Options: nosniff` in both shipped server configs — a direct-opened SVG can fetch nothing, while its external references and every `<img>` embed stay legal** (Decision 0070, #322).
 
