@@ -70,4 +70,32 @@ final class CspPolicyTest extends TestCase
         $this->assertStringContainsString("script-src 'self' 'nonce-abc123';", $policy);
         $this->assertStringNotContainsString("script-src 'self' 'unsafe-inline'", $policy);
     }
+
+    /**
+     * QUALITY-76 / Decision 0088 — the nonce rides where inline code lives.
+     * The frontend templates carry no inline scripts (measured: the panel is
+     * the only surface reading Headers::getNonce()), and on a cacheable page
+     * the nonce is false comfort anyway — a shared cached nonce-pair is
+     * readable by any public fetch. The frontend posture drops the nonce
+     * source; the frontend's real injection defense is the escape-first
+     * content sink (Decision 0045), named as such.
+     */
+    public function testTheFrontendPostureCarriesNoNonceSource(): void
+    {
+        $policy = Headers::buildCspPolicy(null, 'frontend');
+        $this->assertStringContainsString("script-src 'self';", $policy);
+        $this->assertStringNotContainsString('nonce-', $policy,
+            'a surface without inline scripts must not carry a nonce source — it is dead configuration that reads as defense');
+    }
+
+    /**
+     * The app posture (panel, API) is unchanged by the frontend's flip: the
+     * panel ships inline scripts and keeps its per-request nonce (the row's
+     * acceptance: the panel's posture pinned unchanged).
+     */
+    public function testTheAppPostureKeepsItsNonceSource(): void
+    {
+        $policy = Headers::buildCspPolicy('abc123', 'app');
+        $this->assertStringContainsString("script-src 'self' 'nonce-abc123';", $policy);
+    }
 }

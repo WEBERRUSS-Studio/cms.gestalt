@@ -217,6 +217,61 @@ landing-sot-a.css 12 477, landing-sot-b.css 6 761); print-essay.css weighs
 it never painted — the skip-link fix (the `main-content` target on every
 template that renders the header) rides the same row.
 
+## Recorded run — 2026-12-15 (QUALITY-76: the page cache posture)
+
+The row (Decision 0088) flipped the anonymous page answer from uncachable to
+cacheable, and the measurement names what the flip bought — and what it cost.
+
+**Method.** Two scratch installs of the same content tree, one `php -S`
+instance each (loopback, `router.php`, opcache off the CLI), median of 15 per
+leg: the **before** tree at `a77a062a` (the posture before the seam) and the
+**after** tree at the row's head. The anonymous homepage (15 729 B rendered),
+the panel document, and the revalidation leg (`If-None-Match` with the
+answer's own ETag) measured with `curl -w time_starttransfer` /
+`size_download`.
+
+### Headers — the posture, measured
+
+| Leg | Before (`a77a062a`) | After (the row) |
+| --- | --- | --- |
+| Anonymous page CSP | `script-src 'self' 'nonce-…'` | `script-src 'self'` — no nonce source |
+| Anonymous page Cache-Control | `no-store, no-cache, must-revalidate` | `public, s-maxage=60, max-age=0, must-revalidate` |
+| Session-layer headers on the page | `Expires: 1981` + `Pragma: no-cache` (the `nocache` limiter) | none — the entry mutes the limiter; the router owns the story |
+| Validator | none | `ETag: w/"…"` — content identity (locale + content-file validators + template stat) |
+| Panel | nonce CSP + `no-store` | **unchanged** (measured: nonce CSP, `no-store`, `Pragma` all still ride) |
+
+The session layer is part of the honest story: the default `nocache` limiter
+emits `Expires`/`Pragma` on every request, and `Pragma: no-cache` alone is the
+HTTP/1.0 door that makes a cacheable answer uncachable. The frontend entry now
+mutes the limiter (`session_cache_limiter('')`); session data, the shared
+cookie and the panel's CSRF flow are untouched.
+
+### Timings — median of 15, loopback
+
+| Leg | TTFB (ms) | Body |
+| --- | --- | --- |
+| Before — anonymous page 200 | 3.61 | 15 729 B |
+| After — anonymous page 200 (validator computed) | 3.84 | 15 729 B |
+| After — anonymous page 304 (revalidation) | 3.44 | **0 B** |
+
+**What the flip bought.** The transfer story is the byte story: a revalidating
+client moves 0 B instead of 15 729 B, and the render itself is skipped. The
+shared-cache leg — `s-maxage=60` served by a front cache with zero PHP
+involvement — is the row's intended big win, and it is **not measurable in
+this environment** (no intermediate cache on the loopback); the number travels
+as a configured posture, not a measurement.
+
+**What it cost.** The 200 leg computes the validator before rendering:
++0.23 ms median (~6 % on a 3.8 ms answer) — bounded by hashing small content
+files and one template stat. The 304 leg's TTFB sits within the 200 leg's
+noise because the request bootstrap (session, locale, extension discovery)
+dominates a loopback answer; the saving there is the skipped render and the
+zero body, not the wall clock.
+
+**The self-healing leg, measured separately:** a stale `If-None-Match` answers
+200 with the fresh body (pinned by `RouterPageCacheTest`), and a content edit
+moves the validator — staleness never survives a revalidation.
+
 ## What this is, and what it is not
 
 - **The claim:** on this machine, at N = 300, an anonymous page render completes
