@@ -89,6 +89,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **The starter design's commerce demo surface leaves with it — three product templates, the dead `/product`+`/products` footer links, the header nav entry, two back links, eight commerce translation keys and three orphaned CSS rules go; the design ships 13 templates** (issue #388).
 
 ### Changed
+- **The import door states what it drops:** `gestalt import <source>` prints the importer's own description — the top loss ("attachments are skipped") included — before anything is written, and the available-sources list carries the descriptions; the exit specification gains the way-in position (issue #444).
 - **A theme is now called a design extension — the shipped reference is renamed `demo-theme` → `demo-design`** (Decision 0066 — category `design`, slug renamed pre-release, no migration).
 - **One API response path — the wave series closes: every folder converted, the baseline ends at the four named exceptions** (QUALITY-41, wave PRs #35–#47 + the import residual #48, issue #33).
 - **The autoloader follows its contract instead of guessing — dead shapes out, a symbol check in, duplicate module basenames refused** (QUALITY-42).
