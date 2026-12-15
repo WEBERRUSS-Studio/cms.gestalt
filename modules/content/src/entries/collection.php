@@ -58,9 +58,9 @@ class Collection implements ProviderCollection
      * Parse a YAML string into an associative or indexed array.
      * Delegates to YamlParser for reusable, DRY parsing logic.
      */
-    protected function parseYaml(string $yaml): array
+    protected function parseYaml(string $yaml, ?string $source = null): array
     {
-        return YamlParser::parse($yaml);
+        return YamlParser::parse($yaml, $source);
     }
 
     /**
@@ -265,7 +265,17 @@ class Collection implements ProviderCollection
                     preg_match('/^\d{4}-\d{2}-\d{2}[.\-].+\.md$/', $filename) ||
                     preg_match('/^[a-z0-9_-]+\.md$/', $filename)
                 ) {
-                    $entries[] = new Entry($this->directory, $filename, $this);
+                    // One bad file degrades one entry, never the collection
+                    // (QUALITY-75): an unreadable file (the wrong chown
+                    // after a root CLI run) used to throw out of this loop
+                    // and take the whole listing — and every page that
+                    // shows entries — into a 500. Skip it, alarm once,
+                    // name it.
+                    try {
+                        $entries[] = new Entry($this->directory, $filename, $this);
+                    } catch (\RuntimeException $e) {
+                        Log::warning('Unreadable entry file, skipped: ' . $this->directory . '/' . $filename);
+                    }
                 }
             }
             usort($entries, fn(Entry $a, Entry $b) => strcmp($a->id(), $b->id()));

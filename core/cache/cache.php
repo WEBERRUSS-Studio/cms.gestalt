@@ -105,12 +105,19 @@ class Cache
 
     /**
      * Ensure the cache directory exists.
+     *
+     * An unusable store is a degraded mode, not a fatal error (QUALITY-75):
+     * the corrupt-cache-FILE posture (miss, never fatal — the unlink-on-
+     * garbage below) extends to the store itself. A permission accident
+     * must not answer every request with a 500-wave; from here every
+     * operation misses naturally (the file functions handle a missing
+     * directory) and the alarm is one named log line.
      */
     protected function ensureCacheDir(): void
     {
         if (!is_dir($this->cacheDir)) {
-            if (!mkdir($this->cacheDir, 0700, true)) {
-                throw new \RuntimeException('Failed to create cache directory: ' . $this->cacheDir);
+            if (!@mkdir($this->cacheDir, 0700, true) && !is_dir($this->cacheDir)) {
+                Log::warning('Cache store unavailable, running uncached: ' . $this->cacheDir);
             }
         }
     }
@@ -539,7 +546,7 @@ class Cache
      */
     public function getStats(): array
     {
-        $files = glob($this->cacheDir . '/*.cache');
+        $files = glob($this->cacheDir . '/*.cache') ?: []; // degraded store: no files, no warning
         $totalSize = 0;
         $count = 0;
         foreach ($files as $file) {

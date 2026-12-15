@@ -116,7 +116,7 @@ class FieldGroupRegistry
                     continue;
                 }
 
-                $parsed = YamlParser::parse($content);
+                $parsed = YamlParser::parse($content, $filePath);
                 if (isset($parsed['fields']) && is_array($parsed['fields'])) {
                     $this->groups[$slug] = ['fields' => $parsed['fields']];
                 }
@@ -231,7 +231,7 @@ class FieldGroupRegistry
                 continue;
             }
 
-            $parsed = YamlParser::parse((string) @file_get_contents($target));
+            $parsed = YamlParser::parse((string) @file_get_contents($target), $target);
             if (!isset($parsed['fields']) || !is_array($parsed['fields'])) {
                 Log::warning('Extension field group refused - no fields: block', [
                     'extension' => $slug,

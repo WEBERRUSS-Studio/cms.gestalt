@@ -26,7 +26,7 @@ trait CollectionConfigLoad
         if (file_exists($configFile)) {
             $raw = @file_get_contents($configFile);
             if ($raw !== false) {
-                $parsed = $this->parseYaml($raw);
+                $parsed = $this->parseYaml($raw, $configFile);
                 $this->config = $parsed;
                 $this->fileConfig = $parsed;
             } else {
@@ -41,7 +41,7 @@ trait CollectionConfigLoad
         if (file_exists($fieldsFile)) {
             $raw = @file_get_contents($fieldsFile);
             if ($raw !== false) {
-                $fieldsConfig = $this->parseYaml($raw);
+                $fieldsConfig = $this->parseYaml($raw, $fieldsFile);
                 if (isset($fieldsConfig['fields']) && is_array($fieldsConfig['fields'])) {
                     $this->config['blueprint']['fields'] = $fieldsConfig['fields'];
                 }

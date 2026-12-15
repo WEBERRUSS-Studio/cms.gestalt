@@ -69,11 +69,14 @@ if (!function_exists('atomicFilePutContents')) {
      * @param string $data The data to write.
      * @return int|false Number of bytes written, or false on failure.
      */
+    // The unguarded mkdir warning would leak into the degraded-cache render
+    // (the store-missing path QUALITY-75 made survivable) — the failure
+    // returns false below; the caller decides.
     function atomicFilePutContents(string $filename, string $data): int|false
     {
         $dir = dirname($filename);
         if (!is_dir($dir)) {
-            if (!mkdir($dir, 0755, true)) {
+            if (!@mkdir($dir, 0755, true)) {
                 return false;
             }
         }

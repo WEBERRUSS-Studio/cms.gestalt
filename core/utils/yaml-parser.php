@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace gestalt\utils;
 
+use gestalt\Log;
+
 /**
  * YamlParser — lightweight YAML parser for gestalt.
  *
@@ -29,9 +31,11 @@ class YamlParser
      * (Decision 0050, FORMAT-02); folded scalars (>) are not supported.
      *
      * @param string $yaml Raw YAML content to parse.
+     * @param string|null $source File the content was read from, when known —
+     *                            the name the alarm line carries (QUALITY-75).
      * @return array Parsed data as a PHP array.
      */
-    public static function parse(string $yaml): array
+    public static function parse(string $yaml, ?string $source = null): array
     {
         // A byte-order mark is a file-encoding artifact, never content: left
         // in, it pollutes the first key (measured 2026-12-13, QUALITY-54).
@@ -40,6 +44,7 @@ class YamlParser
         }
 
         $lines = [];
+        $skipped = [];
         $rawLines = explode("\n", $yaml);
         $count = count($rawLines);
 
@@ -68,11 +73,42 @@ class YamlParser
                 } else {
                     $lines[] = ['type' => 'keyvalue', 'level' => $level, 'key' => $key, 'value' => self::parseScalar($rest)];
                 }
+            } else {
+                // A line this grammar cannot place. Tolerant read keeps
+                // skipping it — that stays the decision — but it stops
+                // being silent (QUALITY-75): count, then alarm once/read.
+                $skipped[] = $i + 1;
             }
         }
 
+        self::alarmSkipped($skipped, $source);
+
         $pos = [0];
         return self::parseBlock($lines, $pos, 0, 0);
+    }
+
+    /**
+     * One alarm line per read when the tokenizer skipped lines it could
+     * not place (QUALITY-75 — the half-written frontmatter must not
+     * degrade into a plausible partial entry in silence). Bounded: first
+     * eight line numbers, then the total.
+     *
+     * @param list<int> $skipped 1-based line numbers of the skipped lines.
+     */
+    private static function alarmSkipped(array $skipped, ?string $source): void
+    {
+        if ($skipped === []) {
+            return;
+        }
+
+        Log::warning(sprintf(
+            'YAML: skipped %d unplaceable line(s) in %s: line%s %s%s',
+            count($skipped),
+            $source ?? 'inline yaml',
+            count($skipped) > 1 ? 's' : '',
+            implode(', ', array_slice($skipped, 0, 8)),
+            count($skipped) > 8 ? ' (+more)' : ''
+        ));
     }
 
     /**
