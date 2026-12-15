@@ -6,6 +6,7 @@ namespace gestalt\tests\core\cli;
 
 use gestalt\CLI\Commands;
 use gestalt\CLI\Console;
+use gestalt\CLI\DoctorChecks;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -171,9 +172,121 @@ final class DoctorCommandTest extends TestCase
         $this->assertStringContainsString('log retention', strtolower($names));
     }
 
+    // OPR-10 — the missing legs: .logs, site/, curl
+    // ========================
+
+    public function testUnwritableLogsDirIsANamedFailure(): void
+    {
+        // Red first on main: .logs/ was not in the gate at all — an
+        // unwritable .logs leaves Log falling back to error_log SILENTLY,
+        // so the operator loses the product log without a complaint.
+        mkdir($this->root . '/.logs', 0777, true);
+        chmod($this->root . '/.logs', 0555);
+        try {
+            [$exit, $out] = $this->runCli('--root=' . $this->root);
+            $this->assertSame(1, $exit, 'an unwritable .logs must redden the preflight: ' . $out);
+            $this->assertStringContainsString('.logs', $out);
+            $this->assertStringContainsString('error_log', $out,
+                'the failure names the consequence it costs, not just the directory');
+        } finally {
+            chmod($this->root . '/.logs', 0755);
+        }
+    }
+
+    public function testUnwritableSiteDirIsANamedFailure(): void
+    {
+        // Red first on main: the runbook promised doctor reports site/
+        // writable; the gate never looked (the W-1 runbook-vs-code class).
+        // site/ carries site/config.php AND the managed-mode flag — an
+        // unwritable site/ cannot save settings nor write the flag.
+        chmod($this->root . '/site', 0555);
+        try {
+            [$exit, $out] = $this->runCli('--root=' . $this->root);
+            $this->assertSame(1, $exit, 'an unwritable site/ must redden the preflight: ' . $out);
+            $this->assertStringContainsString('site/', $out);
+            $this->assertStringContainsString('managed', $out,
+                'the failure names what the directory carries: config + the managed flag');
+        } finally {
+            chmod($this->root . '/site', 0755);
+        }
+    }
+
+    public function testTheCurlLegAnswersByName(): void
+    {
+        // The webhooks dispatcher calls curl_init unguarded: a missing curl
+        // is a runtime fatal on the first dispatch. The leg must answer —
+        // the test environment HAS curl, so the posture here is the OK one.
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+        $this->assertSame(0, $exit, $out);
+        $this->assertStringContainsString('curl', strtolower($out),
+            'the leg answers by name even when green — silence is the failure mode');
+    }
+
+    public function testTheCurlCheckFailsWhenWebhooksAreActiveAndCurlIsMissing(): void
+    {
+        $result = \gestalt\CLI\DoctorChecks::curlExtension(true, false);
+        $this->assertFalse($result['ok'], 'active webhooks + missing curl = a fatal on the first dispatch');
+        $this->assertStringContainsString('curl', implode(' ', $result['lines']));
+        $this->assertStringContainsString('webhook', strtolower(implode(' ', $result['lines'])));
+    }
+
+    public function testTheCurlCheckWarnsWhenNoWebhooksAreActive(): void
+    {
+        $result = \gestalt\CLI\DoctorChecks::curlExtension(false, false);
+        $this->assertTrue($result['ok'], 'no webhooks active: absence is a warning, not a failure');
+        $lines = implode(' ', $result['lines']);
+        $this->assertStringContainsString('WARN', $lines);
+        $this->assertStringContainsString('webhook', strtolower($lines),
+            'the warning names the door that would fatal on activation');
+    }
+
+    public function testTheCurlCheckAnswersWhenCurlIsPresent(): void
+    {
+        $result = \gestalt\CLI\DoctorChecks::curlExtension(true, true);
+        $this->assertTrue($result['ok']);
+        $this->assertStringContainsString('OK', implode(' ', $result['lines']));
+    }
+
     // ========================
     // The happy path
     // ========================
+
+    // --- ext-zip preflight (OPR-14) -------------------------------------------
+    //
+    // Measured 2026-12-15 (operator walk): the preflight ran green on a host
+    // WITHOUT the zip extension and the operator learned the truth only
+    // mid-flight — `Update failed: ZIP extension is required to apply
+    // updates.` The preflight must name it before the act. The seam carries
+    // the state as parameters: the suite cannot unload an extension
+    // mid-process, and the host's build either has it or does not.
+
+    public function testZipAbsentIsANamedNoteNotAFailure(): void
+    {
+        $result = DoctorChecks::zipExtension(false, false);
+
+        $this->assertTrue($result['ok'], 'a missing zip blocks one door, not the install');
+        $this->assertStringStartsWith('NOTE', $result['lines'][0]);
+        $this->assertStringContainsString('zip', $result['lines'][0]);
+        $this->assertStringContainsString('update:apply', $result['lines'][0], 'the consequence must be named');
+    }
+
+    public function testZipAbsentWhileSelfUpdateIsOnWarns(): void
+    {
+        $result = DoctorChecks::zipExtension(false, true);
+
+        $this->assertTrue($result['ok']);
+        $this->assertStringStartsWith('WARN', $result['lines'][0]);
+        $this->assertStringContainsString('update.enabled', $result['lines'][0]);
+    }
+
+    public function testZipPresentAnswersAnOkLine(): void
+    {
+        $result = DoctorChecks::zipExtension(true, true);
+
+        $this->assertTrue($result['ok']);
+        $this->assertStringStartsWith('OK', $result['lines'][0]);
+        $this->assertStringContainsString('zip', $result['lines'][0]);
+    }
 
     public function testAFixtureThatPassesEveryCheckExitsZero(): void
     {
@@ -183,7 +296,7 @@ final class DoctorCommandTest extends TestCase
         // Every check answers by name — floor, extensions, each directory,
         // config, shipped configs.
         foreach ([
-            'PHP', 'mbstring', 'content/', 'uploads/', '.backups/', '.cache/',
+            'PHP', 'mbstring', 'zip', 'content/', 'uploads/', '.backups/', '.cache/',
             'site/config.php', '.htaccess', 'nginx.conf',
         ] as $named) {
             $this->assertStringContainsString($named, $out);
