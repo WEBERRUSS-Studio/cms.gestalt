@@ -98,6 +98,74 @@ final class LinkHygieneTest extends TestCase
         );
     }
 
+    /**
+     * The docs index names records in code spans (the authority table's
+     * `SYSTEM.md` row, QUALITY-77: the file is not in the public tree — the
+     * curated public subset kept a pointer to private prose). Markdown links
+     * are already gated above; this is the same gate for the OTHER way prose
+     * names a path: an inline code span that reads as an in-tree path must
+     * resolve. Command spans (spaces) and bare identifiers (no slash, no
+     * extension) are not paths and stay out.
+     */
+    public function testEveryPathNamedInTheDocsIndexResolves(): void
+    {
+        $dead = [];
+
+        foreach ($this->namedCodePaths('docs/README.md') as $target) {
+            if ($this->resolvesFromDocsOrRoot($target) || isset(self::PATH_EXCEPTIONS[$target])) {
+                continue;
+            }
+            $dead[] = $target;
+        }
+
+        $this->assertSame(
+            [],
+            $dead,
+            'docs/README.md names a path that is not in the public tree — the reader follows the '
+            . 'index into a dead end. Name the public record that carries the substance, or list '
+            . 'the path in PATH_EXCEPTIONS with a reason.'
+        );
+    }
+
+    /** @var array<string, string> reviewed path exceptions: path => reason */
+    private const PATH_EXCEPTIONS = [];
+
+    /**
+     * Path-shaped inline code spans of one markdown file, code fences stripped:
+     * a token with a slash or a known file extension, no spaces, no scheme.
+     *
+     * @return list<string>
+     */
+    private function namedCodePaths(string $file): array
+    {
+        $text = $this->stripFences((string) file_get_contents(dirname(__DIR__, 2) . '/' . $file));
+        preg_match_all('/`([^`\n]+)`/', $text, $m);
+
+        $paths = [];
+        foreach ($m[1] as $token) {
+            $token = trim($token);
+            if (!preg_match('#^\.?[\w.\-]+([\w.\-/]*/[\w.\-]+)*$#', $token)) {
+                continue; // spaces, colons (commands), identifiers
+            }
+            $looksLikePath = str_contains($token, '/')
+                || preg_match('/\.(md|php|json|ya?ml|js|css|txt|zip|sh)$/i', $token) === 1;
+            if ($looksLikePath) {
+                $paths[] = $token;
+            }
+        }
+
+        return array_values(array_unique($paths));
+    }
+
+    /** Relative to docs/ (the index's own directory) or to the repository root. */
+    private function resolvesFromDocsOrRoot(string $target): bool
+    {
+        $root = dirname(__DIR__, 2);
+
+        return file_exists($root . '/docs/' . $target) || is_dir($root . '/docs/' . $target)
+            || file_exists($root . '/' . $target) || is_dir($root . '/' . $target);
+    }
+
     /** @return string[] repo-root-relative paths of the tracked markdown files that exist on disk */
     private function trackedMarkdownFiles(): array
     {
@@ -139,6 +207,13 @@ final class LinkHygieneTest extends TestCase
 
     private function stripCode(string $text): string
     {
+        return (string) preg_replace('/`[^`]+`/', '', $this->stripFences($text));
+    }
+
+    /** Drop fenced blocks only — inline code spans survive (they are what
+     *  the docs index uses to NAME a path; QUALITY-77). */
+    private function stripFences(string $text): string
+    {
         $out = [];
         $inFence = false;
         foreach (explode("\n", $text) as $line) {
@@ -151,7 +226,7 @@ final class LinkHygieneTest extends TestCase
             }
         }
 
-        return (string) preg_replace('/`[^`]+`/', '', implode("\n", $out));
+        return implode("\n", $out);
     }
 
     private function isExternal(string $target): bool
