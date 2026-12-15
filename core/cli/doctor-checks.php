@@ -27,6 +27,19 @@ final class DoctorChecks
     public const WRITABLE_DIRS = ['content', 'uploads', '.backups', '.cache'];
 
     /**
+     * OPR-10 — the directories the runbook promises but the gate never
+     * checked, each with the consequence it costs when unwritable. The
+     * runbook sentence is corrected to this list at the same commit: the
+     * guide and the gate must agree (the guide-is-a-bug rule).
+     *
+     * @var array<string,string> directory => consequence named in the failure
+     */
+    public const CONSEQUENCE_DIRS = [
+        '.logs' => 'the product log falls back to error_log silently (core/log/log.php) — the operator loses the product log without a complaint',
+        'site' => 'site/config.php cannot be written and managed mode cannot write its flag file',
+    ];
+
+    /**
      * @return array{ok: bool, lines: list<string>}
      */
     public static function phpFloor(string $root): array
@@ -55,6 +68,42 @@ final class DoctorChecks
         }
 
         return ['ok' => true, 'lines' => ['OK — PHP ' . PHP_VERSION . ' meets the floor ' . $floor]];
+    }
+
+    /**
+     * ext-zip — the signed-channel applier unpacks the package with the ZIP
+     * extension. Measured 2026-12-15 (operator walk): this preflight ran
+     * green on a host WITHOUT zip and the operator learned the truth only
+     * mid-act — `Update failed: ZIP extension is required to apply updates.`
+     * (REL-03 finding 5 had named the requirement undocumented and deferred
+     * it to the drill series; the drill found it again.) The preflight names
+     * it before the act: a NOTE while the door goes unused, a WARN when
+     * update.enabled is on. Never a failure — the git-deploy path and every
+     * other job work without it.
+     *
+     * The state is a parameter for the suite: a process cannot unload its
+     * own extension, and the host's PHP build either has it or does not.
+     *
+     * @return array{ok: bool, lines: list<string>}
+     */
+    public static function zipExtension(?bool $loaded = null, ?bool $updateEnabled = null): array
+    {
+        $loaded ??= extension_loaded('zip');
+        $updateEnabled ??= (bool) config('update.enabled', false);
+
+        if ($loaded) {
+            return ['ok' => true, 'lines' => ['OK — zip is present (the signed-channel applier can unpack)']];
+        }
+
+        $consequence = 'update:apply cannot unpack a signed-channel package — install the zip extension '
+            . 'before applying an update; the git-deploy path is unaffected';
+
+        return [
+            'ok' => true,
+            'lines' => [$updateEnabled
+                ? 'WARN — zip is absent while update.enabled is on: ' . $consequence
+                : 'NOTE — zip is absent: ' . $consequence],
+        ];
     }
 
     /**
@@ -168,7 +217,72 @@ final class DoctorChecks
             $ok = false;
         }
 
+        // OPR-10 — the dirs with a NAMED consequence: the failure says what
+        // the unwritable directory costs, not just that it is unwritable.
+        foreach (self::CONSEQUENCE_DIRS as $dir => $consequence) {
+            $path = $root . '/' . $dir;
+            if (is_dir($path)) {
+                if (is_writable($path)) {
+                    $lines[] = 'OK — ' . $dir . '/ is writable';
+                    continue;
+                }
+                $lines[] = 'FAIL — ' . $dir . '/ exists but is not writable: ' . $consequence;
+                $ok = false;
+                continue;
+            }
+            // .logs is created at runtime by Log::dir(); a missing one with a
+            // writable parent is the fresh install's shape, a NOTE. site/ is
+            // not created at runtime — it is where the config copy lands.
+            if ($dir === '.logs' && is_writable($root)) {
+                $lines[] = 'NOTE — .logs/ is missing; the parent is writable, Log::dir() creates it at runtime';
+                continue;
+            }
+            $lines[] = 'FAIL — ' . $dir . '/ is missing: ' . $consequence;
+            $ok = false;
+        }
+
         return ['ok' => $ok, 'lines' => $lines];
+    }
+
+    /**
+     * OPR-10 — curl against the webhooks dispatcher, which calls curl_init
+     * UNGUARDED (extensions/webhooks/lib/dispatcher.php): a missing curl is a
+     * runtime fatal on the FIRST dispatch, not a degraded mode. Posture per
+     * the existing level discipline: FAIL when the door that would fatal is
+     * active, WARN (green) when it is not — the consequence named, never
+     * judged.
+     *
+     * @param bool  $webhooksActive whether the webhooks extension is activated
+     * @param bool|null $curlLoaded test seam: null reads the real process
+     * @return array{ok: bool, lines: list<string>}
+     */
+    public static function curlExtension(bool $webhooksActive, ?bool $curlLoaded = null): array
+    {
+        $curlLoaded ??= extension_loaded('curl');
+
+        if ($curlLoaded) {
+            return ['ok' => true, 'lines' => ['OK — curl is present: the webhooks dispatcher can dispatch']];
+        }
+
+        if ($webhooksActive) {
+            return [
+                'ok' => false,
+                'lines' => [
+                    'FAIL — curl is missing and the webhooks extension is active: the dispatcher '
+                        . 'calls curl_init unguarded — the first dispatch is a runtime fatal '
+                        . '(extensions/webhooks/lib/dispatcher.php). Enable the extension or install curl.',
+                ],
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'lines' => [
+                'WARN — curl is missing: nothing dispatches today, but activating the webhooks '
+                    . 'extension without curl makes the first dispatch a runtime fatal '
+                    . '(extensions/webhooks/lib/dispatcher.php calls curl_init unguarded).',
+            ],
+        ];
     }
 
     /**
