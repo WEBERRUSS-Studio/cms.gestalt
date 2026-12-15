@@ -144,9 +144,29 @@ class Log
         $levelName = is_string($level) ? strtoupper($level) : (self::$levels[$level] ?? 'UNKNOWN');
 
         $contextString = !empty($context) ? ' ' . json_encode($context, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR) : '';
+        // The strip (SEC-14): the ordinary path learns the channel's escape.
+        // A CR/LF in the message could forge a line in the monthly log, and
+        // the measured callers interpolate request-controlled data — the
+        // failed-login message carries the submitted identity's first
+        // character, one break is enough. The string-level door passes
+        // strtoupper() through raw, so the level name rides the strip too.
+        // Context needs none: json_encode escapes control characters (pinned
+        // in LogWriteStripTest). The escape keeps content visible, kills the
+        // break.
         self::appendToMonthlyLog(
-            sprintf('[%s] [%s] %s%s' . PHP_EOL, date('Y-m-d H:i:s'), $levelName, $message, $contextString)
+            sprintf('[%s] [%s] %s%s' . PHP_EOL, date('Y-m-d H:i:s'), self::stripLineBreaks($levelName), self::stripLineBreaks($message), $contextString)
         );
+    }
+
+    /**
+     * The forgery strip — one helper for both worlds (SEC-14 extends
+     * OPR-07's review finding from the channel to the ordinary path):
+     * CR/LF become their literal escapes, the content stays visible and
+     * the break dies.
+     */
+    private static function stripLineBreaks(string $s): string
+    {
+        return str_replace(["\r", "\n"], ['\\r', '\\n'], $s);
     }
 
     /**
@@ -180,11 +200,10 @@ class Log
         // The strip (review finding on the row): an alarm, not a data sink —
         // a CR/LF in the tag or the message could forge a line in the monthly
         // log, a fake date prefix and level reading as a second alarm. The
-        // escape keeps the content visible and kills the break.
-        $safe = static fn (string $s): string => str_replace(["\r", "\n"], ['\\r', '\\n'], $s);
-
+        // escape keeps the content visible and kills the break. SEC-14 gave
+        // it a name: the same helper now serves the ordinary path too.
         self::appendToMonthlyLog(
-            sprintf('[%s] [ERROR] [%s] %s' . PHP_EOL, date('Y-m-d H:i:s'), $safe($tag), $safe($bounded))
+            sprintf('[%s] [ERROR] [%s] %s' . PHP_EOL, date('Y-m-d H:i:s'), self::stripLineBreaks($tag), self::stripLineBreaks($bounded))
         );
     }
 
