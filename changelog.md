@@ -91,7 +91,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **The starter design's commerce demo surface leaves with it — three product templates, the dead `/product`+`/products` footer links, the header nav entry, two back links, eight commerce translation keys and three orphaned CSS rules go; the design ships 13 templates** (issue #388).
 
 ### Changed
-- **The `event()` helper rides the extension wiring facade — Decision 0085's one registration truth now covers the last uncovered dispatch door: an event dispatched through the helper loads the manifest hooks, so an activated extension always hears it (zero callers measured)** (QUALITY-81)
+- **The `event()` helper rides the extension wiring facade — the last uncovered dispatch door closes; events through it load the manifest hooks, so activated extensions always hear them. Correction: one caller measured (the page-blueprint door), itself a raw-bus lifecycle event** (QUALITY-81)
 - **The import door states what it drops:** `gestalt import <source>` prints the importer's own description — the top loss ("attachments are skipped") included — before anything is written, and the available-sources list carries the descriptions; the exit specification gains the way-in position (issue #444).
 - **A theme is now called a design extension — the shipped reference is renamed `demo-theme` → `demo-design`** (Decision 0066 — category `design`, slug renamed pre-release, no migration).
 - **One API response path — the wave series closes: every folder converted, the baseline ends at the four named exceptions** (QUALITY-41, wave PRs #35–#47 + the import residual #48, issue #33).

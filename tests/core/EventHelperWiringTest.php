@@ -11,12 +11,18 @@ use PHPUnit\Framework\TestCase;
  * QUALITY-81 — the event() helper rides the wiring facade.
  *
  * The QUALITY-71 review pass measured the one dispatch door the 25-site
- * sweep did not cover: the global event() helper (core/helpers.php, beside
- * e()), zero callers — dead sugar today, a raw-bus door a future caller
- * would re-open: a content-lifecycle event (entry, page, file — the
- * Decision 0085 set) dispatched through it registers no manifest hook,
- * and an activated extension hears nothing. The decision named in the
- * row: route through the facade, do not delete.
+ * sweep did not cover: the global event() helper (core/helpers.php,
+ * beside e()) — a raw-bus door: a content-lifecycle event (entry, page,
+ * file — the Decision 0085 set) dispatched through it registered no
+ * manifest hook, and an activated extension heard nothing. The decision
+ * named in the row: route through the facade, do not delete.
+ *
+ * Correction recorded with the fix (fresh-eyes review of PR #457): the
+ * filing's "zero callers" measure was wrong — one production caller
+ * exists, api/pages/blueprint.php's `page.blueprint_updated`, itself a
+ * raw-bus lifecycle event the rule covers. The third pin here dispatches
+ * under that real name, so the caller's shape is pinned, not just a
+ * synthetic one.
  *
  * Red first on main (measured): the helper dispatches on the bare bus, the
  * manifest hooks never load, the activated stub hears nothing. The stub is
@@ -79,9 +85,26 @@ final class EventHelperWiringTest extends TestCase
             'the listener ran with the payload and its result rides back');
     }
 
+    public function testTheRealCallerEventShapeRidesTheFacadeToo(): void
+    {
+        // The one production caller (api/pages/blueprint.php) dispatches
+        // 'page.blueprint_updated' through the helper — a page.* lifecycle
+        // event, squarely inside Decision 0085's set. Pin the real name,
+        // not only a synthetic one.
+        $this->installActivatedStub('page.blueprint_updated');
+
+        event('page.blueprint_updated', ['slug' => 'p', 'fieldCount' => 3]);
+
+        $this->assertStringContainsString(
+            'page.blueprint_updated',
+            (string) @file_get_contents($this->marker),
+            'the real caller\'s event shape must ride the facade like any other'
+        );
+    }
+
     // --- the harness (the QUALITY-71 stub shape, one test event) -----------
 
-    private function installActivatedStub(): void
+    private function installActivatedStub(string $eventName = 'q81.helper'): void
     {
         $this->stubRoot = sys_get_temp_dir() . '/gestalt-q81-stub-' . uniqid('', true);
         mkdir($this->stubRoot . '/extensions/q81-stub/hooks', 0777, true);
@@ -90,9 +113,10 @@ final class EventHelperWiringTest extends TestCase
         file_put_contents(
             $this->stubRoot . '/extensions/q81-stub/hooks/helper.php',
             "<?php\n\ndeclare(strict_types=1);\n\n"
-            . "// QUALITY-81 pin — the marker path is baked in by the test.\n"
+            . "// QUALITY-81 pin — the marker path and event name are baked in by the test.\n"
             . "return static function (mixed \$payload = null): mixed {\n"
-            . "    @file_put_contents(" . var_export($this->marker, true) . ", 'q81.helper', FILE_APPEND | LOCK_EX);\n"
+            . "    @file_put_contents(" . var_export($this->marker, true) . ", "
+            . var_export($eventName, true) . ", FILE_APPEND | LOCK_EX);\n"
             . "    return \$payload;\n"
             . "};\n"
         );
@@ -104,7 +128,7 @@ final class EventHelperWiringTest extends TestCase
                 'slug' => 'q81-stub',
                 'version' => '1.0.0',
                 'gestalt_min_version' => '0.1.0',
-                'hooks' => ['q81.helper' => 'hooks/helper.php'],
+                'hooks' => [$eventName => 'hooks/helper.php'],
             ], JSON_PRETTY_PRINT)
         );
         file_put_contents(
