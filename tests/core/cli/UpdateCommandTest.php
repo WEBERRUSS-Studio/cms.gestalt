@@ -17,6 +17,8 @@ use gestalt\tests\TestCase;
  */
 final class UpdateCommandTest extends TestCase
 {
+    /** @var array<string, mixed> */
+    private array $savedConfig = [];
     protected function setUp(): void
     {
         parent::setUp();
@@ -78,6 +80,119 @@ final class UpdateCommandTest extends TestCase
 
         $this->assertFalse($result['success']);
         $this->assertStringNotContainsString('Download it first', $result['message']);
+    }
+
+    // --- update:check truthfulness (OPR-13) ------------------------------------
+    //
+    // Measured 2026-12-15 (operator walk on a scratch install): with the
+    // platform unreachable the CLI answered `Up to date (current 0.1.0).`
+    // exit 0, and with a cached answer it printed the candidate with no
+    // stale marker — the checker layer sets `success: false` / `stale: true`
+    // and the CLI door discarded both. The rule (recorded before this code
+    // existed): an unreachable platform must never render as "no update
+    // available". The offline world is pinned the UpdateCheckBehaviourTest
+    // way — an empty `update.platform_url` fails before any socket opens.
+
+    public function testCheckNamesTheChannelFailureAndExitsNonZero(): void
+    {
+        $this->pinOfflineChannel();
+        try {
+            [$exit, $out, $err] = $this->runCli('update:check');
+        } finally {
+            $this->releaseChannelPin();
+        }
+
+        $this->assertSame(1, $exit, 'a dead channel is not a green answer');
+        $this->assertStringContainsString('Unable to check for updates', $err);
+        $this->assertStringNotContainsString('Up to date', $out);
+    }
+
+    public function testCheckMarksTheCachedAnswerWhenThePlatformIsUnreachable(): void
+    {
+        $this->pinOfflineChannel();
+        // Older than the checker's 300 s TTL: not fresh, so the check reaches
+        // the (unreachable) platform and falls back to this cache entry.
+        cache()->set('update_channel_check', [
+            'ok' => true,
+            'checked_at' => date('c', time() - 400),
+            'latest_version' => '9.9.9',
+            'update_available' => true,
+            'channel' => 'stable',
+        ], 300);
+        try {
+            [$exit, $out] = $this->runCli('update:check');
+        } finally {
+            $this->releaseChannelPin();
+        }
+
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString('Update available', $out);
+        $this->assertStringContainsString('cached', $out, 'a stale answer must never print bare');
+    }
+
+    public function testCheckAnswersCurrentFromAFreshCacheWithoutThePlatform(): void
+    {
+        $this->pinOfflineChannel();
+        cache()->set('update_channel_check', [
+            'ok' => true,
+            'checked_at' => date('c'),
+            'latest_version' => null,
+            'update_available' => false,
+            'channel' => 'stable',
+        ], 300);
+        try {
+            [$exit, $out] = $this->runCli('update:check');
+        } finally {
+            $this->releaseChannelPin();
+        }
+
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString('Up to date', $out);
+        $this->assertStringNotContainsString('cached', $out, 'the current-success face carries no stale noise');
+    }
+
+    public function testCheckNamesTheCandidateFromAFreshCache(): void
+    {
+        $this->pinOfflineChannel();
+        cache()->set('update_channel_check', [
+            'ok' => true,
+            'checked_at' => date('c'),
+            'latest_version' => '9.9.9',
+            'update_available' => true,
+            'channel' => 'stable',
+        ], 300);
+        try {
+            [$exit, $out] = $this->runCli('update:check');
+        } finally {
+            $this->releaseChannelPin();
+        }
+
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString('Update available: 9.9.9', $out);
+        $this->assertStringNotContainsString('cached', $out);
+    }
+
+    /**
+     * The QUALITY-26 discipline: the ambient config is not this file's to
+     * inherit — pin `update.platform_url` empty so every platform reach fails
+     * fast and deterministically, and restore it after.
+     */
+    private function pinOfflineChannel(): void
+    {
+        $this->savedConfig = [];
+        $property = new \ReflectionProperty(\gestalt\Application::class, 'config');
+        $this->savedConfig = (array) $property->getValue(\gestalt\Application::instance());
+        $config = $this->savedConfig;
+        $config['update'] = array_merge((array) ($config['update'] ?? []), ['platform_url' => '']);
+        $property->setValue(\gestalt\Application::instance(), $config);
+        cache()->forget('update_channel_check');
+    }
+
+    private function releaseChannelPin(): void
+    {
+        $property = new \ReflectionProperty(\gestalt\Application::class, 'config');
+        $property->setValue(\gestalt\Application::instance(), $this->savedConfig);
+        cache()->forget('update_channel_check');
     }
 
     /** @return array{0: int, 1: string, 2: string} */
