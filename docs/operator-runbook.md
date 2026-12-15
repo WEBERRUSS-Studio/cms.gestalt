@@ -238,6 +238,23 @@ the timezone "passed" is decided in, otherwise the PHP default stands.
 php cli/gestalt publish:scheduled --dry-run   # name what WOULD publish, write nothing
 ```
 
+The leg watches itself (OPR-08):
+
+- **Exit codes are worth trusting.** `0` is green (nothing due, or every due
+  entry fired), `1` is partial (some published, some failed), `2` means the
+  whole leg failed — dead, not flaky. Cron monitoring that reads exit codes
+  sees the truth.
+- **A heartbeat records every non-dry run:** `.logs/publish-scheduled-status.json`
+  (the backup status file's neighbour and pattern) — last run, due/fired/failed
+  counts. It is written even when the run failed: the record of the act, not
+  of its success.
+- **`doctor` knows the leg.** Any entry still `scheduled` more than one hour
+  past its `publish_at` reddens the preflight, naming the entries and reading
+  the heartbeat: never-written says the cron line has never run, stale says
+  it stopped. Tune the hour only as a decision.
+- **One leg at a time:** the run holds an exclusive lock on the heartbeat
+  file; an overlapping cron reports the no-op and leaves green.
+
 ## Recovery
 
 - **Operator unreachable, structure frozen:** that is the mode working. The

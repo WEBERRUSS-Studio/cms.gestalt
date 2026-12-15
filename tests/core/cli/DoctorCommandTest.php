@@ -87,6 +87,64 @@ final class DoctorCommandTest extends TestCase
 
         return [$exit, (string) stream_get_contents($this->out), (string) stream_get_contents($this->err)];
     }
+    // ========================
+    // OPR-08 — the scheduled-publishing leg's staleness gate
+    // ========================
+
+    private function seedScheduled(string $name, string $slug, string $publishAt): string
+    {
+        $dir = CONTENT_DIR . '/collections/' . $name;
+        mkdir($dir, 0777, true);
+        file_put_contents($dir . '/_config.yml', "name: {$name}\n");
+        file_put_contents($dir . "/{$slug}.md",
+            "---\ntitle: Stale Scheduled\nstatus: scheduled\npublish_at: {$publishAt}\n---\nBody.\n");
+        \gestalt\Collection::clearCache($name);
+        return $name;
+    }
+
+    private function unseedScheduled(string $name): void
+    {
+        exec('rm -rf ' . escapeshellarg(CONTENT_DIR . '/collections/' . $name));
+        \gestalt\Collection::clearCache($name);
+        \gestalt\Cache::instance()->forget('collections:list');
+    }
+
+    public function testAnOverdueScheduledEntryFailsTheDoctorNamingIt(): void
+    {
+        // Red first: doctor did not know the cron leg existed — a dead
+        // scheduler left entries in `scheduled` forever, invisible (N14).
+        $name = $this->seedScheduled('q08doctor', 'stale', date('Y-m-d\TH:i', time() - 7200));
+        try {
+            [$exit, $out] = $this->runCli('--root=' . $this->root);
+            $this->assertSame(1, $exit, 'an entry two hours overdue must redden the preflight: ' . $out);
+            $this->assertStringContainsString('q08doctor', $out, 'the failure names the entry (collection/slug) — never the body');
+            $this->assertStringContainsString('stale', $out);
+            $this->assertStringContainsString('publish:scheduled', $out, 'the failure names the door that is not running');
+        } finally {
+            $this->unseedScheduled($name);
+        }
+    }
+
+    public function testAScheduledEntryWithinTheGraceStaysGreen(): void
+    {
+        $name = $this->seedScheduled('q08soon', 'soon', date('Y-m-d\TH:i', time() - 300));
+        try {
+            [$exit, $out] = $this->runCli('--root=' . $this->root);
+            $this->assertSame(0, $exit, 'five minutes past the date is the cron cycle breathing, not a failure: ' . $out);
+            $this->assertStringMatchesFormat('%a', $out);
+            $this->assertStringContainsString('scheduled', strtolower($out), 'the check answers by name even when green — silence is the failure mode this row kills');
+        } finally {
+            $this->unseedScheduled($name);
+        }
+    }
+
+    public function testTheHappyFixtureAnswersTheLegCheckToo(): void
+    {
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+        $this->assertSame(0, $exit, $out);
+        $this->assertStringContainsString('scheduled', strtolower($out),
+            'no scheduled entries: the leg reports OK-by-name, it does not go quiet');
+    }
 
     // ========================
     // The happy path
