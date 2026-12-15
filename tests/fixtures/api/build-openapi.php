@@ -136,10 +136,24 @@ function apiSpecMiddlewareFacts(): array
     ];
 }
 
-/** The gate's own refusal window: from its response code to the exit. */
-function apiSpecGateWindow(string $source, int $code): string
+/** The gate's own refusal window: anchored to its function, from its response code to the exit. */
+function apiSpecGateWindow(string $source, int $code, string $anchorFunction = ''): string
 {
-    $pos = strpos($source, 'http_response_code(' . $code . ')');
+    $from = 0;
+    if ($anchorFunction !== '') {
+        // The anchor is the attribution the contract makes: 403 rides three
+        // gates (requireRole, requirePermission, requireResourcePermission),
+        // and the surface's 403s are the PERMISSION gate's. A first-
+        // occurrence search would attribute requireRole's window — and drift
+        // the moment the two are reworded apart. An anchor that cannot be
+        // found answers '' — the contract must not guess.
+        $anchor = strpos($source, 'function ' . $anchorFunction . '(');
+        if ($anchor === false) {
+            return '';
+        }
+        $from = $anchor;
+    }
+    $pos = strpos($source, 'http_response_code(' . $code . ')', $from);
     if ($pos === false) {
         return '';
     }
@@ -252,8 +266,8 @@ function apiSpecBuild(): array
     ];
 
     $facts = apiSpecMiddlewareFacts();
-    $example401 = apiSpecRefusalExample(apiSpecGateWindow($facts['authSource'], 401));
-    $example403 = apiSpecRefusalExample(apiSpecGateWindow($facts['authSource'], 403));
+    $example401 = apiSpecRefusalExample(apiSpecGateWindow($facts['authSource'], 401, 'require'));
+    $example403 = apiSpecRefusalExample(apiSpecGateWindow($facts['authSource'], 403, 'requirePermission'));
     $example429 = apiSpecRefusalExample(apiSpecGateWindow($facts['limiterSource'], 429));
     $headersEvery = apiSpecHeaderMap(apiSpecRateLimitHeaders($facts['limiterSource'], false));
     $headersRefusal = apiSpecHeaderMap(apiSpecRateLimitHeaders($facts['limiterSource'], true));

@@ -248,17 +248,27 @@ final class ApiOpenApiDocsTest extends TestCase
         $auth = (string) file_get_contents(self::ROOT . '/core/security/auth-permissions.php');
         $limiter = (string) file_get_contents(self::ROOT . '/core/security/ratelimiter.php');
 
-        // The auth gate's own sentence + envelope shape (require()).
+        // The auth gate's own sentence + envelope shape (require()) — the
+        // anchor mirrors the builder's: a first-occurrence search would read
+        // whatever 401 site the file grows first.
         $this->assertMatchesRegularExpression("/'message'\s*=>\s*'([^']+)'/", $auth);
-        preg_match('/http_response_code\(401\)(.*?)exit;/s', $auth, $m401);
+        $requireAt = strpos($auth, 'function require(');
+        $this->assertNotFalse($requireAt, 'the 401 gate is findable by name');
+        preg_match('/http_response_code\(401\)(.*?)exit;/s', substr($auth, $requireAt), $m401);
         $this->assertNotEmpty($m401[1] ?? '');
         preg_match("/'message'\s*=>\s*'([^']+)'/", $m401[1], $msg);
         $keys401 = [];
         preg_match_all("/^[ \t]*'(\w+)'\s*=>/m", $m401[1], $km);
         $keys401 = $km[1];
 
-        // The permission gate's sentence (requirePermission()).
-        preg_match('/http_response_code\(403\)(.*?)exit;/s', $auth, $m403);
+        // The permission gate's sentence (requirePermission()) — anchored to
+        // the gate the contract names: 403 rides three gates (requireRole,
+        // requirePermission, requireResourcePermission), and an unanchored
+        // search would read requireRole's window (the mirror of the
+        // builder's anchor — the two must not drift apart).
+        $permAt = strpos($auth, 'function requirePermission(');
+        $this->assertNotFalse($permAt, 'the permission gate is findable by name');
+        preg_match('/http_response_code\(403\)(.*?)exit;/s', substr($auth, $permAt), $m403);
         preg_match("/'message'\s*=>\s*'([^']+)'/", $m403[1] ?? '', $msg403);
 
         // The limiter's sentence + envelope + headers (handleExceeded/applyHeaders).
