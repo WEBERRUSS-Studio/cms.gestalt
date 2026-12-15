@@ -39,36 +39,44 @@ class DoctorCommand extends Command
         }
         $url = isset($flags['url']) && $flags['url'] !== true ? (string) $flags['url'] : '';
 
+        // The checks are COLLECTED first, answered second — one list feeds
+        // both doors (OPR-07): the console's named lines and `--json` for
+        // cron monitoring. The posture decided in the row: no new
+        // unauthenticated /health endpoint; doctor --json IS the health
+        // story, and backup-status.json's age joins these checks.
+        $results = array_merge(self::installChecks($root), self::managedExpectation($flags));
+        $results[] = $url !== ''
+            ? $this->probeResult($root, $url)
+            : DoctorChecks::shippedConfigs($root);
+
+        $ok = true;
+        foreach ($results as $result) {
+            $ok = $result['ok'] && $ok;
+        }
+
+        if (isset($flags['json'])) {
+            // JSON is the whole answer: no header lines, the verdict and the
+            // checks in one parseable document.
+            $console->info((string) json_encode(
+                ['ok' => $ok, 'checks' => $results],
+                JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+            ));
+
+            return $ok ? 0 : 1;
+        }
+
         $console->info('cms.gestalt doctor — deployment preflight');
         $console->info('root: ' . $root);
         $console->info('');
 
-        $ok = true;
-        foreach (self::installChecks($root) as $result) {
-            $ok = self::report($result, $console) && $ok;
-        }
-
-        // --expect-managed (OPR-05): the expectation is the caller's, not a
-        // marker in the install — a marker would be a second source of truth
-        // that can drift from the flag, and travels with a copied install.
-        // The check reads the flag at its one address (ManagedMode::state).
-        if (isset($flags['expect-managed'])) {
-            $state = ManagedMode::state();
-            $result = $state === 'on'
-                ? ['ok' => true, 'lines' => ['OK — managed mode is on (' . ManagedMode::flagFile() . ')']]
-                : ['ok' => false, 'lines' => ['FAIL — expected managed mode, but the flag ('
-                    . ManagedMode::flagFile() . ') reads ' . $state
-                    . ' — this install runs UNMANAGED (structure acts are open to the panel)']];
-            $ok = self::report($result, $console) && $ok;
+        foreach ($results as $result) {
+            self::report($result, $console);
         }
 
         $console->info('');
         $console->info('Deny rules:');
-        if ($url !== '') {
-            $ok = $this->probe($root, $url, $console) && $ok;
-        } else {
-            $ok = self::report(DoctorChecks::shippedConfigs($root), $console) && $ok;
-        }
+        // The deny section already answered inside $results (probe or shipped
+        // configs) — the header names it, the lines above carry the answer.
 
         $console->info('');
         $console->info(
@@ -78,6 +86,29 @@ class DoctorCommand extends Command
         );
 
         return $ok ? 0 : 1;
+    }
+
+    /**
+     * --expect-managed (OPR-05): the expectation is the caller's, not a
+     * marker in the install — a marker would be a second source of truth
+     * that can drift from the flag, and travels with a copied install.
+     * The check reads the flag at its one address (ManagedMode::state).
+     *
+     * @return list<array{ok: bool, lines: list<string>}>
+     */
+    private static function managedExpectation(array $flags): array
+    {
+        if (!isset($flags['expect-managed'])) {
+            return [];
+        }
+
+        $state = ManagedMode::state();
+
+        return [$state === 'on'
+            ? ['ok' => true, 'lines' => ['OK — managed mode is on (' . ManagedMode::flagFile() . ')']]
+            : ['ok' => false, 'lines' => ['FAIL — expected managed mode, but the flag ('
+                . ManagedMode::flagFile() . ') reads ' . $state
+                . ' — this install runs UNMANAGED (structure acts are open to the panel)']]];
     }
 
     /**
@@ -96,6 +127,8 @@ class DoctorCommand extends Command
             DoctorChecks::siteConfig($root),
             DoctorChecks::trustedProxies($root),
             DoctorChecks::uploadMimeMap($root),
+            DoctorChecks::logRetention($root),
+            DoctorChecks::backupStatusAge($root),
         ];
     }
 
@@ -115,22 +148,26 @@ class DoctorCommand extends Command
      * Run the shipped probe against a live URL — the backup command's
      * pattern: the door runs the policy, keeps its words and its exit code.
      */
-    private function probe(string $root, string $url, Console $console): bool
+    /**
+     * The probe half as a result shape (OPR-07): the shipped script runs,
+     * its exit code and its words ride along — one probe list, one source,
+     * and the --json door answers the same question the console does.
+     *
+     * @return array{ok: bool, lines: list<string>}
+     */
+    private function probeResult(string $root, string $url): array
     {
         $script = $root . '/bin/check-public-paths.sh';
         if (!is_file($script)) {
-            $console->info('FAIL — the probe script is missing at bin/check-public-paths.sh — the install is incomplete.');
-            return false;
+            return ['ok' => false, 'lines' => [
+                'FAIL — the probe script is missing at bin/check-public-paths.sh — the install is incomplete.',
+            ]];
         }
 
-        $command = 'bash ' . escapeshellarg($script) . ' ' . escapeshellarg($url);
         $lines = [];
         $status = 0;
-        exec($command . ' 2>&1', $lines, $status);
-        foreach ($lines as $line) {
-            $console->info((string) $line);
-        }
+        exec('bash ' . escapeshellarg($script) . ' ' . escapeshellarg($url) . ' 2>&1', $lines, $status);
 
-        return $status === 0;
+        return ['ok' => $status === 0, 'lines' => array_map(static fn($l): string => (string) $l, $lines)];
     }
 }

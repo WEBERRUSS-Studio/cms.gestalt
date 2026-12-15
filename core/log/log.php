@@ -123,25 +123,64 @@ class Log
         // Normalize level to string name for output
         $levelName = is_string($level) ? strtoupper($level) : (self::$levels[$level] ?? 'UNKNOWN');
 
+        $contextString = !empty($context) ? ' ' . json_encode($context, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR) : '';
+        self::appendToMonthlyLog(
+            sprintf('[%s] [%s] %s%s' . PHP_EOL, date('Y-m-d H:i:s'), $levelName, $message, $contextString)
+        );
+    }
+
+    /**
+     * The alarm channel (OPR-07): the fatal-path companion of error_log().
+     *
+     * The two-worlds problem (assessment N13): uncaught throwables, PHP
+     * warnings, listener failures and the rate-limit alarm went through
+     * error_log() into the SERVER log only — after a 500, the product's own
+     * log directory held nothing. The decision, named in the row: the fatal
+     * paths write THIS too; the server log keeps its raw copy.
+     *
+     * Two disciplines ride with it:
+     *  - ALWAYS ON: log.level does not silence an alarm (0068's discipline —
+     *    an alarm silenced by configuration is no alarm). The knob stays a
+     *    knob for ordinary calls; the channel is not an ordinary call.
+     *  - BOUNDED: the message is truncated (CHANNEL_MAX_MESSAGE), context is
+     *    never carried, bodies never enter — the channel is an alarm, not a
+     *    data sink.
+     *
+     * Never throws: a logging failure must not compound the failure it was
+     * logging (the write path falls back to error_log itself).
+     */
+    public const CHANNEL_MAX_MESSAGE = 400;
+
+    public static function channel(string $tag, string $message): void
+    {
+        $bounded = strlen($message) > self::CHANNEL_MAX_MESSAGE
+            ? substr($message, 0, self::CHANNEL_MAX_MESSAGE) . '...[truncated]'
+            : $message;
+
+        self::appendToMonthlyLog(
+            sprintf('[%s] [ERROR] [%s] %s' . PHP_EOL, date('Y-m-d H:i:s'), $tag, $bounded)
+        );
+    }
+
+    /**
+     * The one append path for both worlds (write() and channel()): monthly
+     * file, directory created at runtime, @-suppressed by intent (an
+     * unwritable log file must not emit a PHP warning — the API error handler
+     * converts warnings into HTTP 500 and used to brick every logging
+     * request, panel incident 2026-09-20), with the failure named in the
+     * server log rather than silent.
+     */
+    private static function appendToMonthlyLog(string $entry): void
+    {
         try {
             $dir = self::getLogDir();
-            $date = date('Y-m');
-            $logFile = $dir . "/{$date}.log";
-            $directory = dirname($logFile);
+            $logFile = $dir . '/' . date('Y-m') . '.log';
 
-            if (!is_dir($directory)) {
-                @mkdir($directory, 0750, true);
+            if (!is_dir(dirname($logFile))) {
+                @mkdir(dirname($logFile), 0750, true);
             }
 
-            $contextString = !empty($context) ? ' ' . json_encode($context, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR) : '';
-            $logEntry = sprintf('[%s] [%s] %s%s' . PHP_EOL, date('Y-m-d H:i:s'), $levelName, $message, $contextString);
-
-            // @-suppressed by intent: an unwritable log file (DAC/SELinux on
-            // hardened hosts) must not emit a PHP warning — the API error
-            // handler converts warnings into HTTP 500 and used to brick every
-            // logging request (panel incident 2026-09-20). $result === false
-            // below remains the failure signal.
-            $result = @file_put_contents($logFile, $logEntry, FILE_APPEND | LOCK_EX);
+            $result = @file_put_contents($logFile, $entry, FILE_APPEND | LOCK_EX);
             if ($result === false) {
                 // Silent fallback — log failure without exposing internal paths
                 error_log('[gestalt] Failed to write to log file.');
