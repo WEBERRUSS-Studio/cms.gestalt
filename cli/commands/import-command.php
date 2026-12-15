@@ -37,15 +37,20 @@ class ImportCommand extends Command
 
         $source = (string) ($positional[0] ?? '');
         if ($source === '') {
-            $console->error('A source is required. Available: ' . implode(', ', ImportRegistry::names()) . '.');
+            $console->error('A source is required. Available: ' . $this->availableSources() . '.');
             return 1;
         }
 
         $importer = ImportRegistry::get($source);
         if ($importer === null) {
-            $console->error("Unknown source '$source'. Available: " . implode(', ', ImportRegistry::names()) . '.');
+            $console->error("Unknown source '$source'. Available: " . $this->availableSources() . '.');
             return 1;
         }
+
+        // EXIT-11 — the place the operator stands: a resolved source states
+        // what it does (and what it drops) BEFORE anything is validated or
+        // written. The importer's own sentence, not only its file header.
+        $console->info($source . ': ' . $importer->getDescription());
 
         $config = $this->readConfig($flags, $console);
         if ($config === null) {
@@ -77,6 +82,26 @@ class ImportCommand extends Command
         $console->info("Import from '{$source}' done: {$imported} imported, " . (count($report) - $imported) . ' not imported.');
 
         return 0;
+    }
+
+    /**
+     * The available sources WITH their descriptions (EXIT-11): the list at
+     * the door carries each importer's own sentence — the top loss
+     * (attachments) reaches the operator where they stand, not only in the
+     * file header.
+     */
+    private function availableSources(): string
+    {
+        ImportRegistry::registerBuiltins();
+        $entries = [];
+        foreach (ImportRegistry::names() as $name) {
+            $importer = ImportRegistry::get($name);
+            $entries[] = $importer === null
+                ? $name
+                : $name . ' — ' . $importer->getDescription();
+        }
+
+        return implode(' · ', $entries);
     }
 
     /**
