@@ -204,6 +204,8 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 
 ### Security
 
+- **The ordinary log path strips CR/LF too — `Log::write` rides the alarm channel's escape: a submitted identity carrying a break (the failed-login first character) can no longer forge a monthly-log line, the payload stays visible as its escape; JSON-escaped context pinned safe** (SEC-14, #452)
+
 - **Static `uploads/` responses answer `Content-Security-Policy: default-src 'none'` + `X-Content-Type-Options: nosniff` in both shipped server configs — a direct-opened SVG can fetch nothing, while its external references and every `<img>` embed stay legal** (Decision 0070, #322).
 
 - **A password rotation now kills every stale credential of that user — other browser sessions die at the auth door, and the user's API tokens are dropped and named in the answer; an admin reset does the same to the target and finally stamps the change** (SEC-07, Decision 0069, #315).
