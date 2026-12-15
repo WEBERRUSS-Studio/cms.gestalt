@@ -26,11 +26,11 @@ class Renderer
     /**
      * The content provider (PILLAR-08 Group C).
      *
-     * Static because the page API is reached from static context
-     * (invalidatePageTemplates) and from global helper functions. It reads the
-     * shared registry, which memoizes the resolution — this class keeps no
-     * cache of its own (the review counted three provider caches: registry,
-     * router, renderer; two of them could be a request behind the registry).
+     * Static because the page API is reached from static context and from
+     * global helper functions. It reads the shared registry, which memoizes
+     * the resolution — this class keeps no cache of its own (the review
+     * counted three provider caches: registry, router, renderer; two of
+     * them could be a request behind the registry).
      *
      * What a null answer really means, corrected here (review 2026-12-07):
      * this doc block used to promise "a template renders with a null site
@@ -108,69 +108,12 @@ class Renderer
         return ob_get_clean();
     }
 
-    /**
-     * Render a page template with caching.
-     *
-     * Caches the rendered HTML output to reduce file I/O on subsequent requests.
-     * Cache is invalidated when entry content changes.
-     *
-     * @param ProviderPage $page The page to render.
-     * @param array $data Additional template data.
-     * @param int|null $ttl Time-to-live in seconds. Uses default if null.
-     * @return string The rendered HTML.
-     */
-    public function renderCached(ProviderPage $page, array $data = [], ?int $ttl = null): string
-    {
-        // DES-07 guard three: a preview response never enters the store —
-        // neither read nor write. A key built from a previewed template
-        // file would still be a variant's markup sitting in a shared
-        // cache behind a signed link's timing; the bypass is the honest
-        // sentence ("preview responses never enter the page cache").
-        if (!cache_enabled() || DesignPreview::active()) {
-            return $this->render($page, $data);
-        }
-
-        $templateFile = $this->findTemplate($page);
-        if (!$templateFile) {
-            return '<h1>No template found for page: ' . $page->slug() . '</h1>';
-        }
-
-        // Generate cache key based on template file and page slug
-        $cacheKey = 'template:' . md5($templateFile) . ':' . $page->slug();
-
-        // Try to get cached output
-        $cached = cache()->get($cacheKey);
-        if ($cached !== null) {
-            return $cached;
-        }
-
-        // Render and cache the output
-        $output = $this->render($page, $data);
-        cache()->set($cacheKey, $output, $ttl);
-
-        return $output;
-    }
-
-    /**
-     * Invalidate all template caches for a given page.
-     *
-     * @param ProviderPage $page The page whose template caches should be invalidated.
-     */
-    public static function invalidatePageTemplates(ProviderPage $page): void
-    {
-        if (!cache_enabled()) {
-            return;
-        }
-
-        $templateDir = defined('SITE_TEMPLATES_DIR') ? SITE_TEMPLATES_DIR : __DIR__ . '/../../site/templates';
-        $slug = $page->slug();
-
-        // Invalidate all template caches for this page
-        foreach (glob($templateDir . '/*.php') as $templateFile) {
-            $cacheKey = 'template:' . md5($templateFile) . ':' . $slug;
-            cache()->forget($cacheKey);
-        }
-    }
+    // QUALITY-76 / Decision 0088: the renderer's page cache
+    // (renderCached/invalidatePageTemplates) was deleted here — it had no
+    // production caller and no invalidation wiring (nothing forgot its key
+    // on a content write). The page cache lives at the HTTP layer now: the
+    // router answers the anonymous page with a short-TTL Cache-Control and
+    // a content-identity validator; the preview answer goes around it.
 
     /**
      * Find the appropriate template file for a page

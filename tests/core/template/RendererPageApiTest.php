@@ -19,12 +19,16 @@ use gestalt\tests\TestCase;
  * the provider delegation (the allow-list entries for
  * core/template/renderer.php are removed in the same commit as the fix).
  *
+ * QUALITY-76 / Decision 0088 paid the survey's verdict for the dead cache
+ * half: renderCached()/invalidatePageTemplates() are deleted (no production
+ * caller, no invalidation wiring — dead cache code fails the house honesty
+ * rule); the page cache lives at the HTTP layer, pinned by
+ * RouterPageCacheTest. The render()/page_render()/globals() pins stay.
+ *
  * Pinned:
  *  - render() injects $page, $site, $content and the caller's data keys, and
  *    renders the template the page names;
  *  - findTemplate priority: the slug convention beats the template field;
- *  - renderCached() serves the cached output until
- *    invalidatePageTemplates() forgets it;
  *  - page_render() delegates to the shared render();
  *  - globals() degrades to the default for a collection nobody provides
  *    (the provider nullsafe path — GlobalsTest pins the positive path).
@@ -100,25 +104,6 @@ final class RendererPageApiTest extends TestCase
 
         $this->assertStringContainsString('PRI-SLUG', $out, 'the slug convention is the first candidate');
         $this->assertStringNotContainsString('PRI-FIELD', $out);
-    }
-
-    public function testRenderCachedServesUntilInvalidated(): void
-    {
-        $this->assertTrue(cache_enabled(), 'this pin requires caching on — config(cache.enabled) defaults to true');
-
-        $slug = 'zz-renderer-cache-' . $this->run;
-        $page = $this->makePage($slug, 'zz-renderer-tplC-' . $this->run, 'Cache Pin');
-        $template = 'zz-renderer-tplC-' . $this->run;
-        $this->writeTemplate($template, "<?php echo 'CACHE-V1';");
-
-        $this->assertSame('CACHE-V1', \gestalt\render()->renderCached($page), 'first render caches');
-
-        $this->writeTemplate($template, "<?php echo 'CACHE-V2';");
-        $this->assertSame('CACHE-V1', \gestalt\render()->renderCached($page), 'the cache is served before the file is read again');
-
-        Renderer::invalidatePageTemplates($page);
-
-        $this->assertSame('CACHE-V2', \gestalt\render()->renderCached($page), 'invalidation forgets the cache — the new template renders');
     }
 
     public function testPageRenderDelegatesToTheSharedRenderer(): void

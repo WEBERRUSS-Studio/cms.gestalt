@@ -497,3 +497,12 @@ panel/js/components/entryActions.js 642
 # godfile-wave work, not a deploy-posture row's scope. The line leaves the
 # list when the split pays it off.
 core/cli/doctor-checks.php 652
+# 2026-12-15: QUALITY-76 — router.php 570 → 686. The page-cache seam
+# (Decision 0088) landed in the router's page branch: the freshness
+# constants, the content-identity validator (pageCacheEtag) and the
+# 304/error posture. The seam belongs where the response class is known —
+# the router — and the template-chain resolution the validator rides is a
+# router protected method (pinned by reflection tests); extracting it is
+# godfile-wave work, not a cache-posture row's scope. The line leaves the
+# list when the split pays it off.
+core/router.php 686

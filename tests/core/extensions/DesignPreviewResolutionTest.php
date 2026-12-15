@@ -7,7 +7,6 @@ namespace gestalt\tests\core\extensions;
 use gestalt\Collection;
 use gestalt\DesignPreview;
 use gestalt\ExtensionManager;
-use gestalt\Page;
 use gestalt\Preview;
 use gestalt\Request;
 use gestalt\Router;
@@ -359,39 +358,12 @@ final class DesignPreviewResolutionTest extends TestCase
         $this->assertFalse($live->hasHeader('X-Robots-Tag'));
     }
 
-    public function testPreviewResponsesNeverEnterThePageCache(): void
-    {
-        // renderCached is the page-cache surface (its key hashes the
-        // resolved template file). The bypass is state-driven: while a
-        // preview answers, neither read nor write touches the store —
-        // proven by changing the template under a live cache and seeing
-        // the new body immediately.
-        $slug = $this->writePackage('p', ['zzdp-surface-' . $this->run => "<?php echo 'SURFACE';"]);
-        $tpl = 'zzdp-cached-' . $this->run;
-        $tplFile = SITE_TEMPLATES_DIR . '/' . $tpl . '.php';
-        file_put_contents($tplFile, "<?php echo 'CACHE-V1';\n");
-        $this->scratch[] = $tplFile;
-
-        $pageDir = CONTENT_DIR . '/99.' . $tpl;
-        $this->contentDirs[] = $pageDir;
-        mkdir($pageDir, 0777, true);
-        file_put_contents($pageDir . '/index.md', "---\ntitle: DP Cache\ntemplate: " . $tpl . "\n---\n");
-        $page = new Page($pageDir, $tpl, null, 'en');
-
-        DesignPreview::begin(Preview::designToken($slug));
-
-        $this->assertSame('CACHE-V1', \gestalt\render()->renderCached($page), 'the first preview render happens outside the store');
-
-        file_put_contents($tplFile, "<?php echo 'CACHE-V2';\n");
-        $this->assertSame('CACHE-V2', \gestalt\render()->renderCached($page), 'a preview read never hits the cache and a preview render never fills it');
-
-        // And the store still serves the live shape after the preview ends.
-        DesignPreview::end();
-        file_put_contents($tplFile, "<?php echo 'CACHE-V3';\n");
-        $this->assertSame('CACHE-V3', \gestalt\render()->renderCached($page), 'live render fills the cache');
-        file_put_contents($tplFile, "<?php echo 'CACHE-V4';\n");
-        $this->assertSame('CACHE-V3', \gestalt\render()->renderCached($page), 'the live cache was armed by the live render only');
-    }
+    // QUALITY-76 / Decision 0088: testPreviewResponsesNeverEnterThePageCache
+    // lived here against Renderer::renderCached — the app-level page cache
+    // died with the row (no production caller, no invalidation wiring). The
+    // bypass it pinned is now the router's page branch (no-store floor, no
+    // validator under preview), pinned by RouterPageCacheTest at its new
+    // home — the preview semantics stay pinned, the dead surface does not.
 
     public function testDesignPreviewDoesNotRevealDraftEntries(): void
     {

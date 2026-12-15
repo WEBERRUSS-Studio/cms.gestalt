@@ -89,10 +89,12 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **The dependency-audit gate exists** (QUALITY-09).
 
 ### Removed
+- **The renderer's dead page cache leaves the tree — `renderCached()`/`invalidatePageTemplates()` had no production caller and no invalidation wiring; dead cache code fails the house honesty rule. The page cache lives at the HTTP layer now, where the response class is known** (QUALITY-76, Decision 0088; issue #464).
 - **The bundled `shop` example module leaves the tree — `modules/` ships the `content` domain only** (issue #378). Discovery, the co-location rule and the manifest contract are unchanged; the wiring proof moved to a fixture module tree, and the developer guide carries a hypothetical manifest.
 - **The starter design's commerce demo surface leaves with it — three product templates, the dead `/product`+`/products` footer links, the header nav entry, two back links, eight commerce translation keys and three orphaned CSS rules go; the design ships 13 templates** (issue #388).
 
 ### Changed
+- **Anonymous page HTML becomes cacheable — `public, s-maxage=60, max-age=0, must-revalidate` plus a content-identity ETag; a matching `If-None-Match` answers 304 without rendering; the frontend CSP drops the nonce source, the panel keeps its per-request nonce** (QUALITY-76, Decision 0088; issue #464).
 - **The `event()` helper rides the extension wiring facade — the last uncovered dispatch door closes; events through it load the manifest hooks, so activated extensions always hear them. Correction: one caller measured (the page-blueprint door), itself a raw-bus lifecycle event** (QUALITY-81)
 - **The import door states what it drops:** `gestalt import <source>` prints the importer's own description — the top loss ("attachments are skipped") included — before anything is written, and the available-sources list carries the descriptions; the exit specification gains the way-in position (issue #444).
 - **A theme is now called a design extension — the shipped reference is renamed `demo-theme` → `demo-design`** (Decision 0066 — category `design`, slug renamed pre-release, no migration).

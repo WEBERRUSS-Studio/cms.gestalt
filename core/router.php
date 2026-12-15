@@ -12,6 +12,18 @@ namespace gestalt;
 
 class Router
 {
+    /**
+     * QUALITY-76 / Decision 0088 — the page answer's freshness posture.
+     * Shared caches hold the answer for the TTL; browsers revalidate every
+     * time (the 304 is the cheap half); the content-identity validator makes
+     * revalidation correct — an edit changes the hash, the next revalidation
+     * answers 200 with the fresh body.
+     */
+    private const PAGE_CACHE_CONTROL = 'public, s-maxage=60, max-age=0, must-revalidate';
+
+    /** The floor every non-page frontend answer keeps (errors, previews, discovery). */
+    private const NO_STORE_CACHE_CONTROL = 'no-store, no-cache, must-revalidate';
+
     protected Request $request;
 
     public function __construct(?Request $request = null)
@@ -83,6 +95,26 @@ class Router
         // answer including a 404 under preview.
         if (DesignPreview::active()) {
             $response = $response->withHeader('X-Robots-Tag', 'noindex, nosnippet, noarchive, noimageindex');
+        }
+
+        return $this->frontendCacheFloor($response);
+    }
+
+    /**
+     * QUALITY-76 / Decision 0088 — the frontend cache floor.
+     *
+     * Every frontend answer declares its cache posture: the frontend entry
+     * emits no floor (the router owns the story), so an answer without a
+     * Cache-Control of its own takes the no-store floor here — errors,
+     * discovery answers, collection and entry pages. The page answer carries
+     * its cacheable posture from the page branch; the preview answer carries
+     * no-store from its branch. No answer is silent, and no answer carries a
+     * duplicate.
+     */
+    private function frontendCacheFloor(Response $response): Response
+    {
+        if (!$response->hasHeader('Cache-Control')) {
+            return $response->withHeader('Cache-Control', self::NO_STORE_CACHE_CONTROL);
         }
 
         return $response;
@@ -267,9 +299,38 @@ class Router
         }
 
         if ($pageDir) {
-            $rendered = $this->renderPage($pageDir, $pageSlug);
-            if ($rendered !== false) {
-                return Response::html($rendered);
+            // QUALITY-76 / Decision 0088: the anonymous page answer is the
+            // one response class the cache earns. The frontend entry emits
+            // no Cache-Control floor (the posture above); the router applies
+            // it here, where the response class is known: the page answer
+            // cacheable with its content-identity validator, everything
+            // around it (errors, previews) at the no-store floor.
+            if (DesignPreview::active()) {
+                // DES-07's sentence at the HTTP layer: a previewed variant
+                // never enters a shared cache — the answer goes around the
+                // page cache, no-store and all.
+                $rendered = $this->renderPage($pageDir, $pageSlug);
+                if ($rendered !== false) {
+                    return Response::html($rendered)
+                        ->withHeader('Cache-Control', self::NO_STORE_CACHE_CONTROL);
+                }
+            } else {
+                // The validator rides before the render: a matching
+                // If-None-Match answers 304 without rendering at all —
+                // the transfer story the row measured.
+                $pageEtag = $this->pageCacheEtag($pageDir, $pageSlug);
+                if (Etag::validate(Etag::getClientEtag(), $pageEtag)) {
+                    return Response::make(304)
+                        ->withHeader('Cache-Control', self::PAGE_CACHE_CONTROL)
+                        ->withHeader('ETag', $pageEtag);
+                }
+
+                $rendered = $this->renderPage($pageDir, $pageSlug);
+                if ($rendered !== false) {
+                    return Response::html($rendered)
+                        ->withHeader('Cache-Control', self::PAGE_CACHE_CONTROL)
+                        ->withHeader('ETag', $pageEtag);
+                }
             }
         }
 
@@ -295,7 +356,11 @@ class Router
         }
 
         http_response_code(404);
-        return Response::html($this->renderNotFound(), 404);
+        // The error answer keeps the no-store floor (Decision 0088): a 404
+        // is not the page the cache earns — and a cached 404 would outlive
+        // the page that answers it once it exists.
+        return Response::html($this->renderNotFound(), 404)
+            ->withHeader('Cache-Control', self::NO_STORE_CACHE_CONTROL);
     }
 
     /**
@@ -316,7 +381,7 @@ class Router
         return Response::html(
             '<h1>Service Unavailable</h1><p>This site cannot serve content: no installed module provides it.</p>',
             503
-        );
+        )->withHeader('Cache-Control', self::NO_STORE_CACHE_CONTROL);
     }
 
     /**
@@ -410,6 +475,57 @@ class Router
         ob_start();
         require_once $templateFile;
         return Response::html(ob_get_clean());
+    }
+
+    /**
+     * QUALITY-76 / Decision 0088 — the page answer's content-identity ETag.
+     *
+     * The payload: the locale, plus the contentFileValidator hash (QUALITY-58's
+     * validator — the hash of the file's bytes, sound against every writer,
+     * including the ones that bypass the page door) over every content file
+     * the page directory carries, plus the resolved template's stat (mtime +
+     * size) so a design-package edit moves the validator too. The template
+     * resolves through the same chain renderPage() uses; the declared name
+     * comes from the page's frontmatter — a frontmatter edit changes the
+     * content hash anyway, so the two halves cover each other's blind spots.
+     *
+     * A content edit changes the hash: the next revalidation answers 200 with
+     * the fresh body; unchanged content answers 304 — staleness is
+     * self-healing (the QUALITY-73 lesson at the HTTP layer).
+     *
+     * The boundary, named: site-global edits (the globals collection) do not
+     * move this validator — they ride the deploy act or wait out s-maxage;
+     * the row's measurement is the page answer's transfer story.
+     */
+    private function pageCacheEtag(string $pageDir, string $slug): string
+    {
+        $payload = ['locale=' . Locale::current()];
+
+        foreach (glob($pageDir . '/index*.md') ?: [] as $file) {
+            $validator = contentFileValidator($file);
+            if ($validator !== null) {
+                $payload[] = basename($file) . '=' . $validator;
+            }
+        }
+
+        // The template half: the resolved template's stat. The provider is
+        // proven non-null above (routeFrontend's contentUnavailable guard),
+        // so the nullsafe is the same shape renderPage() carries.
+        $page = $this->contentProvider()?->page($pageDir, $slug, Locale::current());
+        if ($page !== null) {
+            $templateName = $page->template();
+            $candidates = array_values(array_filter([
+                $this->templateFile($templateName),
+                $this->templateFile($slug),
+                $this->templateFile('default'),
+            ]));
+            $templateFile = $candidates[0] ?? null;
+            if (is_string($templateFile) && is_file($templateFile)) {
+                $payload[] = 'tpl=' . filemtime($templateFile) . ':' . filesize($templateFile);
+            }
+        }
+
+        return Etag::generate(implode('|', $payload));
     }
 
     protected function renderPage(string $pageDir, string $slug): string|false
