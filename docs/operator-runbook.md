@@ -37,6 +37,7 @@ This runbook is the procedural layer; the guide is the explanatory one.
 ```
 php cli/gestalt doctor                   # PHP floor, extensions, writable dirs, site config, deny rules
 php cli/gestalt doctor --expect-managed  # the same, failing loudly if managed mode is off when you expect it on
+php cli/gestalt doctor --json            # the same checks, one parseable document — the health door for cron
 php cli/gestalt managed:status           # on/off, the flag path, an effect summary
 php cli/gestalt managed:status --json    # the same shape, for automation
 ```
@@ -44,7 +45,10 @@ php cli/gestalt managed:status --json    # the same shape, for automation
 `doctor` is the preflight: it names what is wrong before you act on it.
 `--expect-managed` is for the operator who expects the mode on and wants a
 loud, named failure when it is not — the expectation is yours, not a marker
-the install keeps.
+the install keeps. `--json` is the health story for monitoring: cron runs it,
+the verdict is `ok`, the named lines ride along (the posture decided in OPR-07:
+no separate unauthenticated `/health` endpoint — a new public door would need
+its own review, and doctor already answers every question it would ask).
 
 ## Proxy posture (rate-limit buckets)
 
@@ -268,6 +272,35 @@ The leg watches itself (OPR-08):
   it stopped. Tune the hour only as a decision.
 - **One leg at a time:** the run holds an exclusive lock on the heartbeat
   file; an overlapping cron reports the no-op and leaves green.
+
+## Logs and health
+
+Two channels, and after this row they agree on where to look:
+
+| Channel | Writes | What lands there |
+| --- | --- | --- |
+| **Product log** `.logs/YYYY-MM.log` | `gestalt\Log` and the fatal-path companions | Ordinary app logs per `log.level`; plus — ALWAYS, whatever the level says — the alarm companions: uncaught throwables, PHP warnings, event-listener failures, the rate-limit alarm (Decision 0068's signal), handled throwables, fatals |
+| **Server error log** (whatever `error_log()` reaches: Apache's error log, PHP's `error_log` ini) | PHP itself and the same companions' raw copies | The same lines, unbounded and unformatted — the raw copy |
+
+The decision (OPR-07): a 500 used to leave the product's own log directory
+holding nothing — the operator grepped the wrong file. Fatal paths now write
+BOTH: the product log's alarm channel (bounded — truncated at 400 chars, no
+context, no bodies) and the server log's raw copy. `log.level` in
+`site/config.php` is a knob for ordinary calls only; it never silences an
+alarm.
+
+Retention: doctor names the oldest monthly log and its age (WARN past 30
+days — the house refuses silent growth; removal stays a review act):
+
+```
+find .logs -name '*.log' -mtime +30     # candidates older than 30 days — review, then remove
+```
+
+Health for monitoring: `php cli/gestalt doctor --json` — one parseable
+document (`ok` + the named checks), including the age of the backup's last
+report (`.logs/backup-status.json`). No separate `/health` endpoint exists by
+decision: a new unauthenticated public door would need its own review, and
+doctor answers every question it would ask.
 
 ## Recovery
 
