@@ -140,6 +140,38 @@ slower than loopback `php -S` on a fresh install — and that is the point of
 naming the environment with every number: both travel, neither is quoted
 without its server.
 
+## Stylesheet selection — measured bytes (DES-10, 2026-12-15)
+
+The default design's head links thirteen package stylesheets (the partition
+order is the pinned cascade contract, `SiteHeadStylesheetOrderTest`). DES-10
+edits **which** load, never their order: the landing-only trio (measured:
+their classes appear in no template but `landing.php`) loads only for the
+landing page class, and `print-essay.css` — a print stylesheet — rides
+`media="print"` instead of being parsed for screen.
+
+Reproduce the byte counts with the tree's own file sizes:
+
+```bash
+cd extensions/default-design/css
+wc -c *.css                                        # 86 876 — the full cascade
+wc -c base.css components.css collections.css content-blocks.css chrome.css \
+      responsive-a.css responsive-b.css entry-detail.css essay-misc.css
+                                                    # 53 202 — the shared nine
+```
+
+Measured on this tree (raw bytes, unminified):
+
+| Page class | Before (13 sheets) | After | Screen-parsed after |
+| --- | --- | --- | --- |
+| Entry / list pages (news-item, event, default, news, events, …) | 86 876 | 61 624 downloaded (10 sheets) | **53 202** — −33 674 (−38.8 %) |
+| Landing | 86 876 | 86 876 (13 sheets — it owns the trio) | **78 454** — print-essay off the screen parse |
+
+The landing-only trio weighs 25 252 bytes (landing.css 6 014,
+landing-sot-a.css 12 477, landing-sot-b.css 6 761); print-essay.css weighs
+8 422. On the most-read page classes the screen no longer parses 33 674 bytes
+it never painted — the skip-link fix (the `main-content` target on every
+template that renders the header) rides the same row.
+
 ## What this is, and what it is not
 
 - **The claim:** on this machine, at N = 300, an anonymous page render completes

@@ -345,7 +345,7 @@ class Router
         $entries = $collection->getEntries($locale)->published()->sortByDate('desc');
         $site = $this->contentProvider()?->site();
 
-        Renderer::setScope(compact('collection', 'entries', 'site', 'locale'));
+        Renderer::setScope(compact('collection', 'entries', 'site', 'locale') + ['template' => basename($templateFile, '.php')]);
         // Template variables are already in local scope via require_once.
         // extract() removed — redundant and flagged by security linters.
 
@@ -398,7 +398,7 @@ class Router
 
         $site = $this->contentProvider()?->site();
 
-        Renderer::setScope(compact('collection', 'entry', 'site', 'locale'));
+        Renderer::setScope(compact('collection', 'entry', 'site', 'locale') + ['template' => basename($templateFile, '.php')]);
         // Template variables are already in local scope via require_once.
         // extract() removed — redundant and flagged by security linters.
 
@@ -440,7 +440,7 @@ class Router
             return false;
         }
 
-        Renderer::setScope(compact('page', 'site', 'locale'));
+        Renderer::setScope(compact('page', 'site', 'locale') + ['template' => basename($templateFile, '.php')]);
         // Template variables are already in local scope via require_once.
         // extract() removed — redundant and flagged by security linters.
 
