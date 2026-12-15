@@ -6,6 +6,7 @@ namespace gestalt\tests\core\cli;
 
 use gestalt\CLI\Commands;
 use gestalt\CLI\Console;
+use gestalt\CLI\DoctorChecks;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -92,6 +93,43 @@ final class DoctorCommandTest extends TestCase
     // The happy path
     // ========================
 
+    // --- ext-zip preflight (OPR-14) -------------------------------------------
+    //
+    // Measured 2026-12-15 (operator walk): the preflight ran green on a host
+    // WITHOUT the zip extension and the operator learned the truth only
+    // mid-flight — `Update failed: ZIP extension is required to apply
+    // updates.` The preflight must name it before the act. The seam carries
+    // the state as parameters: the suite cannot unload an extension
+    // mid-process, and the host's build either has it or does not.
+
+    public function testZipAbsentIsANamedNoteNotAFailure(): void
+    {
+        $result = DoctorChecks::zipExtension(false, false);
+
+        $this->assertTrue($result['ok'], 'a missing zip blocks one door, not the install');
+        $this->assertStringStartsWith('NOTE', $result['lines'][0]);
+        $this->assertStringContainsString('zip', $result['lines'][0]);
+        $this->assertStringContainsString('update:apply', $result['lines'][0], 'the consequence must be named');
+    }
+
+    public function testZipAbsentWhileSelfUpdateIsOnWarns(): void
+    {
+        $result = DoctorChecks::zipExtension(false, true);
+
+        $this->assertTrue($result['ok']);
+        $this->assertStringStartsWith('WARN', $result['lines'][0]);
+        $this->assertStringContainsString('update.enabled', $result['lines'][0]);
+    }
+
+    public function testZipPresentAnswersAnOkLine(): void
+    {
+        $result = DoctorChecks::zipExtension(true, true);
+
+        $this->assertTrue($result['ok']);
+        $this->assertStringStartsWith('OK', $result['lines'][0]);
+        $this->assertStringContainsString('zip', $result['lines'][0]);
+    }
+
     public function testAFixtureThatPassesEveryCheckExitsZero(): void
     {
         [$exit, $out] = $this->runCli('--root=' . $this->root);
@@ -100,7 +138,7 @@ final class DoctorCommandTest extends TestCase
         // Every check answers by name — floor, extensions, each directory,
         // config, shipped configs.
         foreach ([
-            'PHP', 'mbstring', 'content/', 'uploads/', '.backups/', '.cache/',
+            'PHP', 'mbstring', 'zip', 'content/', 'uploads/', '.backups/', '.cache/',
             'site/config.php', '.htaccess', 'nginx.conf',
         ] as $named) {
             $this->assertStringContainsString($named, $out);
