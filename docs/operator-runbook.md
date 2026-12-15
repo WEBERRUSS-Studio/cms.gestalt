@@ -19,8 +19,13 @@ This runbook is the procedural layer; the guide is the explanatory one.
 - **The shipped server configs.** The webserver denies `.backups/`, `site/`
   and the other state directories at the server level; those deny rules are
   part of what `doctor` checks.
-- **Writable directories.** `content/`, `uploads/`, `site/` and the runtime
-  cache must be writable by the PHP user. `doctor` reports what is not.
+- **Writable directories.** `content/`, `uploads/`, `site/`, `.backups/`,
+  `.cache/` and `.logs/` must be writable by the PHP user — `doctor` reports
+  each one by name, and the two whose loss is quiet (`site/`, `.logs/`) name
+  the consequence: settings and the managed flag stop writing, the product log
+  falls back to `error_log`. **The curl extension** is checked too: without it
+  the webhooks dispatcher fatals on the first dispatch (an inactive webhooks
+  extension downgrades that to a warning).
 - **The CLI.** Every command below runs as `php cli/gestalt <command>` from
   the installation root.
 
