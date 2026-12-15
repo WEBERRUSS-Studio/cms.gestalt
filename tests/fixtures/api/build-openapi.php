@@ -96,6 +96,136 @@ function apiSpecSummary(string $body): string
     return '';
 }
 
+/**
+ * The cross-cutting middleware facts (API-03), read from the gates' OWN
+ * source: the contract injects what the gates answer — it does not repeat
+ * hand-written prose per path. A gate that rewords, adds or removes a
+ * refusal moves the contract with it (the drift test pins the pairing).
+ *
+ *   - the auth gates (core/security/auth-permissions.php) answer 401
+ *     (require) and 403 (requirePermission);
+ *   - the limiter (core/security/ratelimiter.php) answers 429, and
+ *     api/bootstrap.php wires it over every API path except its skip list
+ *     (login/logout — neither is on the surface).
+ *
+ * @return array<string,mixed>
+ */
+function apiSpecMiddlewareFacts(): array
+{
+    $root = API_SPEC_ROOT;
+    $auth = (string) file_get_contents($root . '/core/security/auth-permissions.php');
+    $limiter = (string) file_get_contents($root . '/core/security/ratelimiter.php');
+    $bootstrap = (string) file_get_contents($root . '/api/bootstrap.php');
+
+    $skips = [];
+    if (preg_match('/\$skipEndpoints\s*=\s*\[(.*?)\];/s', $bootstrap, $m) === 1) {
+        preg_match_all("#'([^']+)'#", $m[1], $sm);
+        $skips = $sm[1];
+    }
+
+    return [
+        'auth401' => str_contains($auth, 'http_response_code(401)'),
+        'auth403' => str_contains($auth, 'http_response_code(403)'),
+        'limiter429' => str_contains($limiter, 'http_response_code(429)')
+            && str_contains($bootstrap, 'RateLimiter::check($path, $isWrite)')
+            && str_contains($bootstrap, 'RateLimiter::applyHeaders($rateInfo)')
+            && str_contains($bootstrap, 'RateLimiter::handleExceeded($path, $isWrite)'),
+        'limiterSkips' => $skips,
+        'authSource' => $auth,
+        'limiterSource' => $limiter,
+    ];
+}
+
+/** The gate's own refusal window: from its response code to the exit. */
+function apiSpecGateWindow(string $source, int $code): string
+{
+    $pos = strpos($source, 'http_response_code(' . $code . ')');
+    if ($pos === false) {
+        return '';
+    }
+    $window = substr($source, $pos, 900);
+    $end = strpos($window, 'exit;');
+
+    return $end === false ? $window : substr($window, 0, $end + 5);
+}
+
+/**
+ * The real envelope example for a refusal: the gate's own message and its
+ * envelope keys, read from the gate's source. Non-scalar values ride shape
+ * placeholders — the keys and the sentence are the gate's facts.
+ *
+ * @return array<string,mixed>
+ */
+function apiSpecRefusalExample(string $window): array
+{
+    $example = [];
+    if (preg_match("/'success'\s*=>\s*false/", $window) === 1) {
+        $example['success'] = false;
+    }
+    if (preg_match("/'message'\s*=>\s*'([^']+)'/", $window, $m) === 1) {
+        $example['message'] = $m[1];
+    }
+    if (preg_match_all("/^[ \t]*'(\w+)'\s*=>/m", $window, $km) > 0) {
+        foreach ($km[1] as $key) {
+            if ($key === 'success' || $key === 'message') {
+                continue;
+            }
+            // Nested inside rate_limit — consumed with it, not on top.
+            if ($key === 'endpoint' || $key === 'retry_after') {
+                continue;
+            }
+            $example[$key] = match ($key) {
+                'redirect' => '<the installation base URL>/panel/',
+                'rate_limit' => [
+                    'endpoint' => '<the rate-limited path>',
+                    'retry_after' => '<unix timestamp>',
+                ],
+                default => '<value>',
+            };
+        }
+    }
+
+    return $example;
+}
+
+/**
+ * The limiter's own header names (applyHeaders), in source order. The
+ * refusal leg carries Retry-After — applyHeaders sets it only when the
+ * bucket is empty; the success leg carries the three counting headers.
+ *
+ * @return string[]
+ */
+function apiSpecRateLimitHeaders(string $limiterSource, bool $refusal): array
+{
+    preg_match_all("/header\('(X-RateLimit-\w+|Retry-After)/", $limiterSource, $m);
+    $names = array_values(array_unique($m[1]));
+    if (!$refusal) {
+        $names = array_values(array_filter($names, static fn (string $n): bool => $n !== 'Retry-After'));
+    }
+
+    return $names;
+}
+
+/** @param string[] $names */
+function apiSpecHeaderMap(array $names): array
+{
+    $map = [];
+    foreach ($names as $name) {
+        $map[$name] = [
+            'schema' => ['type' => 'integer'],
+            'description' => match ($name) {
+                'X-RateLimit-Limit' => 'The bucket\'s request limit for this path class.',
+                'X-RateLimit-Remaining' => 'Requests left in the bucket.',
+                'X-RateLimit-Reset' => 'Unix timestamp when the bucket resets.',
+                'Retry-After' => 'Seconds until the bucket resets (refusals only).',
+                default => 'The limiter\'s header.',
+            },
+        ];
+    }
+
+    return $map;
+}
+
 /** @return array<string,mixed> the whole OpenAPI document */
 function apiSpecBuild(): array
 {
@@ -103,6 +233,12 @@ function apiSpecBuild(): array
     if (preg_match("/define\('GESTALT_VERSION',\s*'([^']+)'\)/", (string) file_get_contents(API_SPEC_ROOT . '/core/version.php'), $m)) {
         $version = $m[1];
     }
+
+    $securityAlternatives = [
+        ['apiTokenHeader' => []],
+        ['bearerToken' => []],
+        ['sessionCookie' => []],
+    ];
 
     $errorDescriptions = [
         '400' => 'The request is malformed (a named required value is missing).',
@@ -114,6 +250,13 @@ function apiSpecBuild(): array
         '422' => 'Validation failed — errors answer keyed by field.',
         '429' => 'Rate limited.',
     ];
+
+    $facts = apiSpecMiddlewareFacts();
+    $example401 = apiSpecRefusalExample(apiSpecGateWindow($facts['authSource'], 401));
+    $example403 = apiSpecRefusalExample(apiSpecGateWindow($facts['authSource'], 403));
+    $example429 = apiSpecRefusalExample(apiSpecGateWindow($facts['limiterSource'], 429));
+    $headersEvery = apiSpecHeaderMap(apiSpecRateLimitHeaders($facts['limiterSource'], false));
+    $headersRefusal = apiSpecHeaderMap(apiSpecRateLimitHeaders($facts['limiterSource'], true));
 
     $paths = [];
     foreach (apiSpecSurface() as $file => $meta) {
@@ -128,6 +271,11 @@ function apiSpecBuild(): array
         } else {
             $responses['200'] = ['description' => 'The success envelope.', 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/SuccessEnvelope']]]];
         }
+        // The limiter's counting headers ride EVERY response (applyHeaders
+        // runs before the endpoint answers) — including the 200.
+        if ($facts['limiter429'] && !in_array($path, $facts['limiterSkips'], true)) {
+            $responses['200']['headers'] = $headersEvery;
+        }
         foreach (apiSpecErrorCodes($body) as $code) {
             $responses[$code] = [
                 'description' => $errorDescriptions[$code],
@@ -135,10 +283,35 @@ function apiSpecBuild(): array
             ];
         }
 
+        // API-03 — the cross-cutting refusals, injected from the middleware
+        // facts: the file's call to the gate is the per-endpoint fact, the
+        // gate's own source answers the shape. A new endpoint inherits all
+        // of it without a word of per-path prose (the drift test plants one).
+        $authCalled = preg_match('/Auth::(?:require|requirePermission)\(/', $body) === 1;
+        if ($authCalled && $facts['auth401']) {
+            $responses['401'] = [
+                'description' => 'Not authenticated — a session or an API token is required (the auth gate: core/security/auth-permissions.php, before the endpoint\'s own code runs).',
+                'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/ErrorEnvelope'], 'example' => $example401]],
+            ];
+        }
+        if (preg_match("/Auth::requirePermission\('([^']+)'\)/", $body, $pm) === 1 && $facts['auth403']) {
+            $responses['403'] = [
+                'description' => 'Authenticated, but the permission "' . $pm[1] . '" refuses (the permission gate: core/security/auth-permissions.php).',
+                'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/ErrorEnvelope'], 'example' => $example403]],
+            ];
+        }
+        if ($facts['limiter429'] && !in_array($path, $facts['limiterSkips'], true)) {
+            $responses['429'] = [
+                'description' => 'Rate limited (the global limiter: core/security/ratelimiter.php, wired over every path by api/bootstrap.php).',
+                'headers' => $headersRefusal,
+                'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/ErrorEnvelope'], 'example' => $example429]],
+            ];
+        }
+
         $operation = [
             'operationId' => $meta['id'],
             'summary' => apiSpecSummary($body),
-            'description' => "Generated from {$file}: every parameter below is a name the file reads, every error code below is a code the file contains.",
+            'description' => "Generated from {$file}: every parameter below is a name the file reads, every error code below is a code the file contains or a cross-cutting refusal the middleware facts inject (401 auth, 403 permission, 429 rate limit — API-03).",
             'parameters' => array_map(static fn (string $name): array => [
                 'name' => $name,
                 'in' => 'query',
@@ -146,6 +319,10 @@ function apiSpecBuild(): array
                 'description' => 'A query parameter the endpoint reads by this name; a missing or invalid value is answered by the documented error codes.',
                 'schema' => ['type' => 'string'],
             ], apiSpecParams($body)),
+            // The endpoints answer BOTH auth doors (session or token) —
+            // every operation declares the alternatives itself, so one
+            // operation reads the whole auth story.
+            'security' => $securityAlternatives,
             'responses' => $responses,
         ];
 
@@ -164,7 +341,7 @@ function apiSpecBuild(): array
                 . "`tests/core/ApiOpenApiDocsTest` reddens on drift.",
         ],
         'servers' => [['url' => '/', 'description' => 'The installation itself — real wire paths under /api/, no version prefix (Decision 0073).']],
-        'security' => [['apiTokenHeader' => []], ['bearerToken' => []], ['sessionCookie' => []]],
+        'security' => $securityAlternatives,
         'components' => [
             'securitySchemes' => [
                 'apiTokenHeader' => [
