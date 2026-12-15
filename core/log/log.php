@@ -77,12 +77,42 @@ class Log
             $configFile = site_config_file();
             if (file_exists($configFile)) {
                 $config = include $configFile;
-                self::$minLevel = $config['log']['level'] ?? self::INFO;
+                $raw = $config['log']['level'] ?? self::INFO;
+                // OPR-07: the knob is written as a name ('info') in the
+                // config — the property is ?int, and a string assignment used
+                // to TypeError the whole request (the e2e measured it the day
+                // config.example.php documented the knob). One resolver.
+                self::$minLevel = is_int($raw) || is_string($raw)
+                    ? self::levelConstant($raw)
+                    : self::INFO;
             } else {
                 self::$minLevel = self::INFO;
             }
         }
         return self::$minLevel;
+    }
+
+    /**
+     * The one level-name door (OPR-07): names normalize to their constants,
+     * ints pass through, anything else is INFO. Both callers (the config read
+     * and the per-call check) resolve through it — a second mapping would
+     * drift (QUALITY-37's class).
+     */
+    private static function levelConstant(int|string $level): int
+    {
+        if (!is_string($level)) {
+            return $level;
+        }
+
+        $constants = [
+            'DEBUG' => self::DEBUG,
+            'INFO' => self::INFO,
+            'WARNING' => self::WARNING,
+            'ERROR' => self::ERROR,
+            'CRITICAL' => self::CRITICAL,
+        ];
+
+        return $constants[strtoupper($level)] ?? self::INFO;
     }
 
     /**
@@ -93,18 +123,8 @@ class Log
      */
     protected static function isLevelEnabled(int|string $level): bool
     {
-        // Normalize string levels to their numeric equivalent
-        if (is_string($level)) {
-            $constants = [
-                'DEBUG' => self::DEBUG,
-                'INFO' => self::INFO,
-                'WARNING' => self::WARNING,
-                'ERROR' => self::ERROR,
-                'CRITICAL' => self::CRITICAL,
-            ];
-            $level = $constants[strtoupper($level)] ?? self::INFO;
-        }
-        return $level >= self::getMinLevel();
+        // Normalize through the one door (OPR-07)
+        return self::levelConstant($level) >= self::getMinLevel();
     }
 
     /**

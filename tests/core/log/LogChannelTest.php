@@ -106,6 +106,22 @@ final class LogChannelTest extends TestCase
         $this->assertStringContainsString('store unreadable', $contents);
     }
 
+    public function testTheLevelNameDoorNormalizesStringsToInts(): void
+    {
+        // The e2e measured the defect the day config.example.php documented
+        // log.level: the config writes 'info' (a name), $minLevel is ?int —
+        // the raw assignment TypeErrored the whole request ("Cannot assign
+        // string to property gestalt\Log::$minLevel"). One resolver now.
+        // no setAccessible: PHP 8.1+ reflection is scope-independent (and
+        // 8.5 deprecates the call)
+        $m = new \ReflectionMethod(\gestalt\Log::class, 'levelConstant');
+        $this->assertSame(\gestalt\Log::INFO, $m->invoke(null, 'info'));
+        $this->assertSame(\gestalt\Log::WARNING, $m->invoke(null, 'WARNING'));
+        $this->assertSame(\gestalt\Log::CRITICAL, $m->invoke(null, 'critical'));
+        $this->assertSame(7, $m->invoke(null, 7));
+        $this->assertSame(\gestalt\Log::INFO, $m->invoke(null, 'nonsense'));
+    }
+
     public function testAFailingEventListenerRidesTheChannel(): void
     {
         \gestalt\Events::listen('q07.test', static function (): void {
