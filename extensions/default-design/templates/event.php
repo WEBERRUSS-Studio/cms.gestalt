@@ -10,7 +10,7 @@ use gestalt\Str; ?>
 <?php echo component('head', [], true) ?>
 <?php echo component('header', [], true) ?>
 
-<main class="container">
+<main id="main-content" class="container">
     <nav class="breadcrumb">
         <a href="<?= $collection->url() ?>"><?= e($collection->name()) ?></a>
         <span class="breadcrumb-sep">/</span>

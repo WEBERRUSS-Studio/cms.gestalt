@@ -14,6 +14,9 @@ use gestalt\Locale;
  * @var \gestalt\Collection|null $collection The collection, for entry doors.
  * @var \gestalt\Entry|null $entry The entry being rendered, for entry doors (DES-08 reads the SEO groups from it).
  * @var string|null $locale Current locale, defaulted below.
+ * @var string|null $template The resolved template's basename — the router's
+ *   third scope addition (DES-10's selection door). Null degrades to the
+ *   shared sheets, never to the landing-only trio.
  */
 
 $locale = $locale ?? $site->option('site.language', 'en');
@@ -129,7 +132,13 @@ $isRtl = Locale::isRtl($locale);
     <?php /* GODFILE-18: the frontend stylesheets, in cascade order — the
        order IS the contract (tests/core/SiteHeadStylesheetOrderTest pins
        it); the two responsive files carry the halves of the original
-       mobile @media block, same query, same rule order. */ ?>
+       mobile @media block, same query, same rule order.
+
+       DES-10 — selection, not reordering: the landing-only trio (measured:
+       their classes appear in no template but landing.php) loads only for
+       the landing page class; print-essay.css is entirely inside
+       @media print and rides media="print". The relative order of the
+       selected sheets is the partition order, untouched. */ ?>
     <link rel="stylesheet" href="<?= url('extensions/default-design/css/base.css') ?>">
     <link rel="stylesheet" href="<?= url('extensions/default-design/css/components.css') ?>">
     <link rel="stylesheet" href="<?= url('extensions/default-design/css/collections.css') ?>">
@@ -138,10 +147,14 @@ $isRtl = Locale::isRtl($locale);
     <link rel="stylesheet" href="<?= url('extensions/default-design/css/responsive-a.css') ?>">
     <link rel="stylesheet" href="<?= url('extensions/default-design/css/responsive-b.css') ?>">
     <link rel="stylesheet" href="<?= url('extensions/default-design/css/entry-detail.css') ?>">
+    <?php if (($template ?? '') === 'landing'): ?>
     <link rel="stylesheet" href="<?= url('extensions/default-design/css/landing.css') ?>">
+    <?php endif; ?>
     <link rel="stylesheet" href="<?= url('extensions/default-design/css/essay-misc.css') ?>">
-    <link rel="stylesheet" href="<?= url('extensions/default-design/css/print-essay.css') ?>">
+    <link rel="stylesheet" href="<?= url('extensions/default-design/css/print-essay.css') ?>" media="print">
+    <?php if (($template ?? '') === 'landing'): ?>
     <link rel="stylesheet" href="<?= url('extensions/default-design/css/landing-sot-a.css') ?>">
     <link rel="stylesheet" href="<?= url('extensions/default-design/css/landing-sot-b.css') ?>">
+    <?php endif; ?>
 </head>
 <body>
