@@ -54,6 +54,22 @@ class PageDiscovery
     }
 
     /**
+     * Forget the directory map (QUALITY-73) — the module's own
+     * invalidation door for the key above. A page directory that appears
+     * or disappears must change what the router resolves on the NEXT
+     * request, not when the one-hour TTL ages out. Called by the mutation
+     * points (the first content write in Page::save, PageFileRemover);
+     * the git-deploy case — a pull that adds or removes content
+     * directories — stays on the runbook's `clear:cache` step, the named
+     * cheap half (a validator over the map would need a scandir per read
+     * and defeat the cache's purpose).
+     */
+    public static function clearDirectoryMap(): void
+    {
+        Cache::instance()->forget('content_directories');
+    }
+
+    /**
      * Check if a directory contains any page content file.
      *
      * Detects both the default locale file (index.md) and per-locale files
