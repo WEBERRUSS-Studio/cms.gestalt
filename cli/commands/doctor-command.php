@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace gestalt\CLI;
 
+use gestalt\ExtensionManager;
 use gestalt\ManagedMode;
 
 /**
@@ -91,12 +92,25 @@ class DoctorCommand extends Command
             DoctorChecks::phpFloor($root),
             DoctorChecks::mbstring(),
             DoctorChecks::gd(),
+            DoctorChecks::zipExtension(),
         DoctorChecks::assetVariants($root),
             DoctorChecks::writableDirs($root),
+            DoctorChecks::curlExtension(self::webhooksActive()),
             DoctorChecks::siteConfig($root),
             DoctorChecks::trustedProxies($root),
             DoctorChecks::uploadMimeMap($root),
         ];
+    }
+
+    /**
+     * OPR-10 — the curl leg's posture input, read at the activation door
+     * (one source: the extension manager's own state, never a second read of
+     * .settings.json). An install without the webhooks extension answers
+     * false — the WARN posture.
+     */
+    private static function webhooksActive(): bool
+    {
+        return ExtensionManager::instance()->isExtensionActiveForUser('webhooks');
     }
 
     /**
