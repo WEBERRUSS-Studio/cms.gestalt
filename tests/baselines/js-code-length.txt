@@ -340,7 +340,10 @@ panel/js/components/entrySourcePanel.js::updateTranslationProgress 38
 panel/js/csrf.js::post 37
 panel/js/i18n.js::applyDataI18n 40
 panel/js/icons.js::icon 35
-panel/js/router.js::handleRoute 50
+# 2026-12-16 +6 lines: PANELUI-17 (issue #520) — handleRoute gained the
+# no-match branch (the not-found state the loop never had); measured,
+# corrected here per the ratchet's rule.
+panel/js/router.js::handleRoute 56
 panel/js/routes/admin.js::register 238
 # 2026-12-11 +10 lines: v1.3 TASK-06 — FieldConditions.enhance at the entry
 # form's two render sites.
