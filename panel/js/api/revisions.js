@@ -63,6 +63,17 @@ Object.assign(ApiClient.prototype, {
 	},
 
 
+	// EDT-10: the page half of the same seam — the page modal renders the
+	// selection answer the entry modal has. The wire is the endpoint's page
+	// branch (type=page, the slug is the resource); the answer shape is the
+	// entry's own (data.fields).
+	async getPageRevisionDiff(pageSlug, from, to, locale) {
+		const params = { slug: pageSlug, type: "page", from, to };
+		if (locale) params.locale = locale;
+		return this.get(this.path("/api/revisions/diff.php"), params);
+	},
+
+
 	async restoreRevision(collectionName, entryId, revisionId) {
 		return this.post(this.path("/api/revisions/restore.php"), {
 			collection: collectionName,

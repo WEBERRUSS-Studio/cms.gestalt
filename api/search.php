@@ -67,11 +67,44 @@ if ($collectionName !== '') {
 // Run the search through the site surface — the module applies the parsed
 // term, the field filter and the date range. The limit is fetched 3× the page
 // size because the endpoint filters and paginates after the fact.
-$results = Site::search($collections, $rawQuery, $field, $dateFrom, $dateTo, $limit * 3);
+//
+// EDT-11 (issue #530): the draft-visibility boundary. The audit measured the
+// structural exclusion (UX-FS-10): the search defaulted publishedOnly(true),
+// the flipper was never called, and an authenticated author searching their
+// own scheduled/draft content got a neutral empty state. The recorded
+// decision: the authenticated search path flips publishedOnly(false), scoped
+// to the caller's permissions — the resource model's own boundary (the gate
+// the entries API enforces): a caller sees the unpublished entries of the
+// collections they may edit; collections outside their permissions stay
+// published-only. Two disjoint scans (each entry scanned exactly once),
+// merged by relevance — each set's total_hits honest in the caller's visible
+// world. The empty-term 400 and the collection 404 keep their measured order
+// above; this decision runs after them.
+$editable = [];
+$locked = [];
+foreach ($collections as $collection) {
+    if (Auth::hasResourcePermission('collection', $collection->slug())) {
+        $editable[] = $collection;
+    } else {
+        $locked[] = $collection;
+    }
+}
+
+$fetchLimit = $limit * 3;
+$allResults = [];
+$totalHits = 0;
+foreach ([[$editable, false], [$locked, true]] as [$set, $onlyPublished]) {
+    if ($set === []) {
+        continue;
+    }
+    $found = Site::search($set, $rawQuery, $field, $dateFrom, $dateTo, $fetchLimit, $onlyPublished);
+    $allResults = array_merge($allResults, $found->toArray());
+    $totalHits += $found->getTotalHits();
+}
+// The merged window keeps Search's own relevance order across the two sets.
+usort($allResults, fn (array $a, array $b) => $b['score'] <=> $a['score']);
 
 // Apply pagination offset and limit
-$totalHits = $results->getTotalHits();
-$allResults = $results->toArray();
 $paginatedResults = array_slice($allResults, ($page - 1) * $limit, $limit);
 
 // Format results

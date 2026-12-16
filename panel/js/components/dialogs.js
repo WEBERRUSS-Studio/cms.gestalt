@@ -69,7 +69,7 @@
 	 * The default title goes through i18n: the static text in panel/index.php is
 	 * only the pre-boot fallback, this assignment is what the user actually reads.
 	 */
-	window.showConfirm = (message, title = i18n.t("confirm-title")) =>
+	window.showConfirm = (message, title = i18n.t("confirm-title"), enrichment = null) =>
 		new Promise((resolve) => {
 			const dialog = document.getElementById("confirm-dialog");
 			const titleEl = document.getElementById("confirm-title");
@@ -87,6 +87,26 @@
 			msgEl.textContent = message;
 			dialog.classList.remove("is-hidden");
 			cancelBtn.focus();
+
+			// EDT-10 (issue #528): the enrichment slot — an optional function
+			// whose suffix lands in the open dialog when it resolves. The
+			// dialog does not wait for it (the audit measured the silent
+			// fetches before the restore confirm). A failed fetch keeps the
+			// standing sentence (EDT-06's rule); a late arrival after the
+			// dialog closed is dropped. The default (null) keeps every
+			// existing caller byte-identical.
+			if (typeof enrichment === "function") {
+				Promise.resolve()
+					.then(enrichment)
+					.then((suffix) => {
+						if (suffix && !dialog.classList.contains("is-hidden")) {
+							msgEl.textContent = `${message} ${suffix}`;
+						}
+					})
+					.catch(() => {
+						// The standing sentence stays.
+					});
+			}
 
 			const cleanup = () => {
 				dialog.classList.add("is-hidden");

@@ -320,6 +320,11 @@ class Site extends Page
      * Run the search over the given collections, applying the field filter
      * and the date range. Returns the raw result set — pagination is the
      * caller's response shaping, not the model's.
+     *
+     * $publishedOnly carries the standing default (EDT-11: the search
+     * endpoint's authenticated path flips it to false, scoped to the
+     * caller's permissions — the boundary is the endpoint's decision, the
+     * surface carries the flag through).
      */
     public static function search(
         array $collections,
@@ -327,10 +332,11 @@ class Site extends Page
         string $field,
         string $dateFrom,
         string $dateTo,
-        int $limit
+        int $limit,
+        bool $publishedOnly = true
     ): SearchResults {
         $search = new Search($collections);
-        $search->fromQuery($rawQuery)->limit($limit);
+        $search->fromQuery($rawQuery)->limit($limit)->publishedOnly($publishedOnly);
 
         if ($field !== '') {
             $search->whereField($field, '');
