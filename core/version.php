@@ -29,7 +29,8 @@ if (!defined('GESTALT_VERSION_CODE')) {
 
 if (!defined('CMS_RELEASE_DATE')) {
     // The day this number was set on the build — NOT a publish date: 0.1.0 is
-    // unreleased. The publish act sets it to the release day (release-process step 1).
+    // unreleased. The publish act sets it to the release day — the act runs only after
+    // the release CI contract (.github/workflows/ci.yml) is green at the tag commit.
     define('CMS_RELEASE_DATE', '2026-11-25');
 }
 

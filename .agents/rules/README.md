@@ -21,7 +21,7 @@ topics that stay out; it is a reading guide, not an enforcement mechanism.
 | --- | --- |
 | `00-prime-directive.md` | `agent-orchestration.md` — task panel, subtasks, model routing |
 | `naming-and-structure.md` | `version-control.md` — branch and commit mechanics of this repository |
-| `php.md` | `release-process.md` — version bump, tag, CI of this project |
+| `php.md` | `release-process.md` — version bump, tag, CI of this project (internal procedure documents are authored in the operations repository since the 2026-12-11 working-records move; this one **exists there** — a published file citing the path is pre-cutover residue; the public substance of the procedure is Decision [0023](../decisions/0023-first-public-release-is-0-1-0.md) and the CI contract in `.github/workflows/ci.yml`) |
 | `javascript.md` | `changelog.md` — how this project writes its changelog (written 2026-12-13, QUALITY-56) |
 | `css.md` | `README.md` — this file's own maintenance history |
 | `security.md` | |
