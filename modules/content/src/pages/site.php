@@ -230,11 +230,11 @@ class Site extends Page
         return null;
     }
 
-    public function home(): ?Page
-    {
-        $homepageSlug = app()->config('site.homepage', 'home');
-        return $this->findBySlug($homepageSlug) ?? $this->children()->first();
-    }
+    // QUALITY-97 (issue #526): the dead reader is gone. Site::home() read
+    // site.homepage — the key the example config carried — and had zero
+    // callers; the router serves "first directory in content/" at `/`
+    // (core/router.php). The config no longer promises a door it does not
+    // have; the directory-order rule is documented in site/config.example.php.
 
     /**
      * A page instance for a directory that already exists — the surface

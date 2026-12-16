@@ -15,7 +15,9 @@ return [
     'site' => [
         'title' => 'My Site',
         'debug' => false,
-        'homepage' => 'home',
+        // The front door is the FIRST directory in content/ (NN.slug order) —
+        // the router serves it at `/`. There is no homepage key: the config
+        // does not promise a door the router does not serve (QUALITY-97).
         // Pins the timezone publish:scheduled decides "passed" in (Decision 0075);
         // publish_at itself is stored as written, no offset, no conversion.
         'timezone' => 'Europe/Berlin',
