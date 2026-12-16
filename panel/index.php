@@ -45,7 +45,7 @@ if (!defined('CONTENT_DIR')) {
 if (!defined('SITE_DIR')) {
     define('SITE_DIR', BASE_PATH . '/site');
 }
-// The site config has one address (Decision 0016); see index.php.
+// The site config has one address ; see index.php.
 if (!defined('SITE_CONFIG_FILE')) {
     define('SITE_CONFIG_FILE', SITE_DIR . '/config.php');
 }

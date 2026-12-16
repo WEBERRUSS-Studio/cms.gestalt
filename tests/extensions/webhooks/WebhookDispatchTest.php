@@ -46,7 +46,7 @@ final class WebhookDispatchTest extends TestCase
         Store::useStateFileForTests($this->stateFile);
         Store::useConfigForTests(null);
         $this->sent = [];
-        // SEC-11 / Decision 0090 §2: hostnames resolve-then-check at BOTH
+       // SEC-11 §2: hostnames resolve-then-check at BOTH
         // doors — the suite never opens a socket either, so the resolver
         // seam answers a public address by default; the dispatch-door pins
         // below swap it mid-test (the rebinding shape).
@@ -219,7 +219,7 @@ final class WebhookDispatchTest extends TestCase
         // QUALITY-71 — the bypass retold: the same delivery, proven through
         // the real wiring (facade → manifest hook → registered listener →
         // Dispatcher::fire) instead of Dispatcher::fire called directly. The
-        // write doors ride this seam from Decision 0085 on, so the pin holds
+       // write doors have ridden this seam since the wiring facade, so the pin holds
         // the seam itself honest: the REAL webhooks extension, activated on
         // disk, hears the event dispatched through the manager and delivers
         // the normalized body.
@@ -283,7 +283,7 @@ final class WebhookDispatchTest extends TestCase
         };
     }
 
-    // ── SEC-11 / Decision 0090 §2: the dispatch door ────────────────────────
+   // ── SEC-11 §2: the dispatch door ────────────────────────
 
     /**
      * The rebinding shape, measured: the name passed the create-time door

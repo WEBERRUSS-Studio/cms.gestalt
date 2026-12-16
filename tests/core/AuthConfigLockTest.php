@@ -143,7 +143,7 @@ final class AuthConfigLockTest extends TestCase
 
     /**
      * Write a scratch config next to the temp dir — never the real
-     * site/config.php (Decision 0016).
+    * site/config.php.
      */
     private function writeConfig(array $users): void
     {

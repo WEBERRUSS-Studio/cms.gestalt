@@ -18,7 +18,7 @@ use PHPUnit\Framework\TestCase;
  *
  * The endpoint now runs the whole cycle inside withSiteConfigLock(). These
  * tests fork a child that runs the real endpoint against a scratch config
- * (Decision 0016): while this process holds <config>.lock, the write must
+ * : while this process holds <config>.lock, the write must
  * not happen; a GET must NOT block, because only the write path needs the
  * lock.
  */
@@ -125,7 +125,7 @@ final class LocalesConfigLockTest extends TestCase
     }
 
     /**
-     * Scratch config — never the real site/config.php (Decision 0016).
+    * Scratch config — never the real site/config.php.
      */
     private function writeConfig(): void
     {

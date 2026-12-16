@@ -7,7 +7,7 @@ namespace gestalt\tests\core;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The generated permission catalogue (API-04, Decision 0092 §5's posture:
+ * The generated permission catalogue (API-04's posture:
  * the permission names are code-only today — the catalogue is the integrator's
  * first read of what the API can be asked to do).
  *

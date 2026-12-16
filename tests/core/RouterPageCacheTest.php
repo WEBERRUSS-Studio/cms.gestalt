@@ -18,7 +18,7 @@ use gestalt\tests\TestCase;
 require_once __DIR__ . '/../PreviewKeyHygiene.php';
 
 /**
- * QUALITY-76 — the HTML cache posture (Decision 0088).
+ * QUALITY-76 — the HTML cache posture.
  *
  * Measured before the flip: every response carried
  * `Cache-Control: no-store, no-cache, must-revalidate` because the CSP
@@ -116,7 +116,7 @@ final class RouterPageCacheTest extends TestCase
             'the row\'s pin: anonymous page HTML answers without no-store');
         $this->assertStringContainsString('public', $cacheControl);
         $this->assertStringContainsString('s-maxage=60', $cacheControl,
-            'the shared-cache TTL is the named starting posture (Decision 0088)');
+           'the shared-cache TTL is the named starting posture');
         $this->assertStringContainsString('must-revalidate', $cacheControl,
             'browsers revalidate — the validator makes revalidation correct');
         $this->assertStringContainsString('max-age=0', $cacheControl,
@@ -185,7 +185,7 @@ final class RouterPageCacheTest extends TestCase
 
     public function testAnAnswerWithoutItsOwnPostureTakesTheNoStoreFloor(): void
     {
-        // The catch-all door (Decision 0088): the frontend entry emits no
+       // The catch-all door : the frontend entry emits no
         // floor, so every answer that declares no Cache-Control of its own —
         // the discovery answers are the cheapest pin of that class — takes
         // the no-store floor at the dispatch boundary. No frontend answer
@@ -201,7 +201,7 @@ final class RouterPageCacheTest extends TestCase
 
     public function testThePreviewAnswerGoesAroundThePageCache(): void
     {
-        // DES-07's sentence at the HTTP layer (Decision 0088): a previewed
+       // DES-07's sentence at the HTTP layer : a previewed
         // variant never enters a shared cache — the preview answer carries
         // the no-store floor and no validator; the live answer carries the
         // cache posture once the preview ends. The token rides the request's

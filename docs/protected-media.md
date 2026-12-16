@@ -2,8 +2,8 @@
 
 **Status:** normed 2026-12-12 by Decision
 [0057](../.agents/decisions/0057-protected-media-is-an-extension-with-signed-urls.md).
-This is the contract the MEDIA rows (ops board `.agents/tasks/media/`,
-MEDIA-02…08) implement against — a reader who has seen no other session can
+This is the contract the protected-media implementation was written
+against — a reader who has seen no other session can
 state the storage rule, the token contract and the header set from this
 document alone.
 

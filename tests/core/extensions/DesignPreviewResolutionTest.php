@@ -358,7 +358,7 @@ final class DesignPreviewResolutionTest extends TestCase
         $this->assertFalse($live->hasHeader('X-Robots-Tag'));
     }
 
-    // QUALITY-76 / Decision 0088: testPreviewResponsesNeverEnterThePageCache
+   // QUALITY-76: testPreviewResponsesNeverEnterThePageCache
     // lived here against Renderer::renderCached — the app-level page cache
     // died with the row (no production caller, no invalidation wiring). The
     // bypass it pinned is now the router's page branch (no-store floor, no

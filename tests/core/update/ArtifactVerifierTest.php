@@ -10,7 +10,7 @@ use gestalt\tests\TestCase;
 /**
  * The last gate before an update touches the installation: bytes the platform
  * handed over, judged against a key the installation pinned itself
- * (.agents/decisions/0027).
+ * (.agents/decisions/0032).
  *
  * What this suite refuses to let through:
  *  - bytes whose digest differs from the announced one;

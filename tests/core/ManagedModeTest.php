@@ -14,7 +14,7 @@ use ReflectionProperty;
  *
  * Isolation: the suite's SITE_MANAGED_FILE points at tests/tmp/site/managed.php
  * (tests/bootstrap.php), so a test toggles the flag file itself and the real
- * installation state is never read or written (the Decision 0016 pattern).
+ * installation state is never read or written (the test-isolation pattern).
  * The log is pointed at a temp dir and forced to INFO so the flag's warning
  * lines are readable; both statics are restored in tearDown.
  */
@@ -236,7 +236,7 @@ final class ManagedModeTest extends TestCase
 
     public function testTheSuiteNeverReadsTheRealFlag(): void
     {
-        // The Decision 0016 pattern applied to the flag: the suite's address
+       // The test-isolation pattern applied to the flag: the suite's address
         // is the scratch path, never the installation's.
         $this->assertSame(TESTS_DIR . '/tmp/site/managed.php', site_managed_file());
         $this->assertNotSame(BASE_PATH . '/site/managed.php', site_managed_file());

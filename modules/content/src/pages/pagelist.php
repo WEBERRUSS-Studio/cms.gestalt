@@ -164,7 +164,7 @@ class PageList implements \IteratorAggregate, \Countable
         $total = count($this->pages);
         $totalPages = (int) ceil($total / $limit);
 
-        // The house REST list meta (API-04, Decision 0092 §2): the wire
+       // The house REST list meta (API-04): the wire
         // answers ONE shape — `current_page`/`has_prev` and their companions,
         // the pair the panel consumes. The old camelCase meta
         // (`current`/`limit`/`lastPage`/`hasPrev`/`hasNext`/`offset`) had no

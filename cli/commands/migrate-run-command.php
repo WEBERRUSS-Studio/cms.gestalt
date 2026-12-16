@@ -7,7 +7,7 @@ namespace gestalt\CLI;
 use gestalt\Migrator;
 
 /**
- * migrate:run — the git-deploy path's migration door (UPDATE-03, Decision 0086).
+ * migrate:run — the git-deploy path's migration door (UPDATE-03).
  *
  * The assessment measured the dead promise: the core Migrator's one call site
  * is the ZIP applier's finish step, which refuses git installs — so a

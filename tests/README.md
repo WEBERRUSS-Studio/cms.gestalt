@@ -51,7 +51,7 @@ afterwards. Reason: before this guard a plain `phpunit` run left four revision
 files in `content/` (Decision 0014).
 
 `SITE_DIR` still points at the real repo, **except** the site config: that file
-holds the installation's login credentials and runs in a copy too (Decision 0016,
+holds the installation's login credentials and runs in a copy too (the isolation rule,
 see the next section). Tests that need their own base dir (uploads) use the
 isolated environment instead:
 
@@ -81,7 +81,7 @@ after every test.
   and points `SITE_CONFIG_FILE` at it, rebuilt per run, removed at process exit
   (`TESTS_KEEP_TMP=1` keeps it). A test has no reason to name
   `site/config.php` itself: an interrupted Auth run once replaced the real file
-  with its fixture and killed that installation's login (Decision 0016).
+ with its fixture and killed that installation's login.
 - Production code resolves the config through `site_config_file()`
   (`core/helpers.php`) or `Auth::configFile()` — never a hand-built
   `SITE_DIR`/`BASE_PATH`/`__DIR__` path. `SiteConfigIsolationTest` scans `api/`,

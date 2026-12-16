@@ -73,7 +73,7 @@ class ExtensionPreviewCommand extends Command
             return 1;
         }
         if ($extension->templatesDir() === '' && $extension->componentsDir() === '') {
-            $console->error("'$slug' declares no design surface (templates/ or components/) — there is nothing to preview. ext:preview is the design category (Decision 0066).");
+           $console->error("'$slug' declares no design surface (templates/ or components/) — there is nothing to preview. ext:preview is the design category.");
             return 1;
         }
 

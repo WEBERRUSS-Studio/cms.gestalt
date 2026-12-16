@@ -16,7 +16,7 @@ declare(strict_types=1);
  * permission + CSRF on every write + a rate limit. NOT listed in any
  * public_paths — the Password Gate refuses it during a lockdown, which is
  * correct: managing outbound integrations is never a public need.
- * Destination wiring is operator work (SEC-11, Decision 0090 §3): the
+ * Destination wiring is operator work (SEC-11): the
  * gate was `file.edit` — wider than the admin plumbing the row names.
  */
 

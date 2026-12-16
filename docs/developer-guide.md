@@ -125,7 +125,7 @@ matter when writing one:
   endpoints (the webhooks `api.php` shape) sit outside the presentation
   roots and keep answering. The shipped reference is
   `extensions/demo-design/` (named "design extension" by
-  Decision 0066 — a WordPress theme corresponds to a design extension in
+ the design-extension naming — a WordPress theme corresponds to a design extension in
   cms.gestalt).
 - **A design package may also declare `"components": "components"`** (DES-03):
   one package-relative directory whose `{name}.php` files join the component
@@ -575,7 +575,7 @@ hiding them:
 migration in the version gap after the file swap, and records each in
 `content/.migrations.json` (user-owned). `update:apply` drives that run and
 prints what it applied. On the git path the migration door is
-`cli/gestalt migrate:run` (Decision 0086): after the pull it converges the
+`cli/gestalt migrate:run` : after the pull it converges the
 record to the tree — every migration whose target sits at-or-below the
 installed version and which the record never ran, oldest first. Idempotence
 is the convention that makes re-runs safe; a failed migration stays
@@ -598,7 +598,7 @@ git pull
 php cli/gestalt migrate:run
 # 4. restart the PHP process pool (an FPM reload or a service restart — the
 #    deploy's opcode half; with validate_timestamps=0 the pull is invisible
-#    until it happens — Decision 0087)
+#   until it happens)
 # 5. smoke: the site renders, the panel loads, update:status reports the new
 #    version and no pending migrations
 ```
@@ -641,8 +641,7 @@ panel no longer shows the operator where these live.
   one stale case: a *manual content edit* of an existing flag file under
   `validate_timestamps=0` — reload FPM after it. The PHP default
   (`validate_timestamps=1`, `revalidate_freq=2`) picks edits up in ~2s.
-  The doctor gate names the posture on every install (OPR-09, Decision
-  0087): `validate_timestamps=0` answers a WARN pointing at the runbook's
+  The doctor gate names the posture on every install (OPR-09): `validate_timestamps=0` answers a WARN pointing at the runbook's
   restart step — the deploy act's opcode half. The gate measures the CLI's
   ini; the serving pool's may differ, and the restart step is the
   discipline that makes the deploy's truth independent of any ini.

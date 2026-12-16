@@ -16,7 +16,7 @@ class AuthTest extends TestCase
 {
     use \gestalt\tests\SiteConfigHygiene;
 
-    /** Die Config des Laufs — der Kratzbaum, nie site/config.php (Decision 0016). */
+   /** Die Config des Laufs — der Kratzbaum, nie site/config.php. */
     private string $configFile = '';
 
     protected function setUp(): void

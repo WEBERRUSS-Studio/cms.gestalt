@@ -15,7 +15,7 @@ declare(strict_types=1);
  *     accepts signed artifacts and its download response can name the key;
  *   - every installation pins the PUBLIC half in CMS_UPDATE_TRUSTED_KEYS
  *     (core/version.php) — that map, not the platform, is what an update is
- *     trusted against (.agents/decisions/0027).
+ *     trusted against (.agents/decisions/0032).
  *
  * The secret key must NEVER enter the repository or the webroot. It lives as a
  * CI secret of this repository (UPDATE_SIGNING_KEY) and nowhere else. Keep an

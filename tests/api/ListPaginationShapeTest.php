@@ -7,7 +7,7 @@ namespace gestalt\tests\api;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The REST list meta is ONE shape (API-04, Decision 0092 §2).
+ * The REST list meta is ONE shape (API-04).
  *
  * The measured drift: entries/index and collections/show answer the house
  * meta `{current_page, per_page, total, total_pages, has_more, has_prev}`,

@@ -20,7 +20,7 @@ use PHPUnit\Framework\TestCase;
  * Endpoints run in real child processes (the harness established by
  * tests/api/LocalesConfigLockTest.php and PageUpdatePreservesAbsentFieldsTest):
  * fake session, CSRF pool, request globals — everything past the require is
- * production code. Writes land in tests/tmp/ (Decision 0016). The child
+ * production code. Writes land in tests/tmp/. The child
  * cannot carry HTTP status codes (output precedes headers), so the bodies
  * are the assertions; they are distinct per refusal class.
  */

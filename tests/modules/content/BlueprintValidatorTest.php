@@ -108,7 +108,7 @@ final class BlueprintValidatorTest extends TestCase
                 $result['errors']
             );
 
-            // EDT-08 / Decision 0083: the same door, in the editor's locale.
+           // EDT-08: the same door, in the editor's locale.
             \gestalt\Locale::set('de');
             $de = $validator->validate(['one' => 'zzz', 'many' => ['a', 'zzz']]);
             $this->assertSame(

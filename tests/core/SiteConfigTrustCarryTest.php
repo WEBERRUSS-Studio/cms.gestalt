@@ -42,7 +42,7 @@ final class SiteConfigTrustCarryTest extends TestCase
     public function testTheScratchConfigIsAFileTheSuiteOwns(): void
     {
         // The scratch is the run's copy, never the real site config: a class
-        // writing SITE_DIR/config.php directly is the Decision 0016 bug this
+       // writing SITE_DIR/config.php directly is the real-config-clobber bug this
         // whole scratch arrangement exists to prevent.
         $scratch = realpath(SITE_CONFIG_FILE);
         $real = realpath(SITE_DIR . '/config.php');

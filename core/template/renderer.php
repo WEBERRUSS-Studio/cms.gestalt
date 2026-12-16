@@ -108,7 +108,7 @@ class Renderer
         return ob_get_clean();
     }
 
-    // QUALITY-76 / Decision 0088: the renderer's page cache
+   // QUALITY-76: the renderer's page cache
     // (renderCached/invalidatePageTemplates) was deleted here — it had no
     // production caller and no invalidation wiring (nothing forgot its key
     // on a content write). The page cache lives at the HTTP layer now: the

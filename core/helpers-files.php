@@ -222,7 +222,7 @@ if (!function_exists('site_config_file')) {
      *
      * SITE_CONFIG_FILE is defined by every entry point that defines SITE_DIR,
      * and the test suite defines it as a scratch copy: a test must never write
-     * the file that carries the real login credentials (Decision 0016). Every
+    * the file that carries the real login credentials. Every
      * reader and writer of the config goes through here — a hand-built
      * SITE_DIR/BASE_PATH . '/config.php' silently bypasses that scratch copy.
      *
@@ -247,7 +247,7 @@ if (!function_exists('site_managed_file')) {
      *
      * SITE_MANAGED_FILE is defined by every entry point that defines SITE_DIR,
      * and the test suite points it at a scratch path: the suite never reads or
-     * writes the real installation state (the Decision 0016 isolation pattern
+    * writes the real installation state (the test-isolation pattern
      * applied to the flag). ManagedMode is the only reader in core/; the CLI
      * is the only writer (managed:on|off, MGD-04). A hand-built
      * SITE_DIR . '/managed.php' silently bypasses the scratch copy.

@@ -18,7 +18,7 @@ use PHPUnit\Framework\TestCase;
  * Token-User-Entfernung und CSRF-Entschärfung bei Token-Auth.
  *
  * Die Config des Laufs ist der Kratzbaum der Suite (SITE_CONFIG_FILE) — die
- * echte site/config.php mit den Login-Daten wird nicht berührt (Decision 0016).
+ * echte site/config.php mit den Login-Daten wird nicht berührt.
  */
 class AuthApiTokenTest extends TestCase
 {

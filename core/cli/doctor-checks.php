@@ -117,7 +117,7 @@ final class DoctorChecks
     }
 
     /**
-     * OPR-09 — the opcache posture gate (Decision 0087). The git-deploy act
+    * OPR-09 — the opcache posture gate. The git-deploy act
      * swaps PHP files under `git pull`; with opcache.validate_timestamps=0 —
      * a common production hardening — the old opcode is served until the PHP
      * process pool restarts, and the deploy is invisible. The gate names the
@@ -180,7 +180,7 @@ final class DoctorChecks
                 'lines' => [
                     'WARN — opcache posture: opcache.validate_timestamps=0 — after a git pull the '
                     . 'old opcode is served until the PHP process pool restarts; the runbook\'s '
-                    . 'deploy act names the restart step (Decision 0087). A hardening choice, '
+                  . 'deploy act names the restart step. A hardening choice, '
                     . 'never a defect: the gate names it, doctor does not fail it',
                 ],
             ];
@@ -437,7 +437,7 @@ final class DoctorChecks
      * terminating at a reverse proxy in front of the install; behind one,
      * REMOTE_ADDR is the proxy and `security.trusted_proxies: []` makes the
      * limiter believe nothing — every visitor then shares ONE login bucket
-     * (the failure class Decision 0020 exists to prevent, defeated by config
+    * (the failure class the trusted-proxies rule exists to prevent, defeated by config
      * silence). A warning, not a failure: behind a direct Apache an empty
      * list is the right answer. What a too-wide value costs — spoofable
      * attribution, every client its own bucket — is the other half of the
@@ -605,7 +605,7 @@ final class DoctorChecks
     }
 
     /**
-     * UPDATE-03 / Decision 0086 — the migration door's truth half: an install
+    * UPDATE-03 — the migration door's truth half: an install
      * whose tree carries migrations at-or-below its version code that
      * `content/.migrations.json` never ran is behind the pulled code, and a
      * gate that calls it healthy is the lie this check exists to end.

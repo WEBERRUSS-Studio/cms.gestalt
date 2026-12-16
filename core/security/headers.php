@@ -28,7 +28,7 @@ class Headers
     /**
      * Set security headers on the current response.
      *
-     * The posture (QUALITY-76 / Decision 0088) decides two things: the CSP's
+    * The posture (QUALITY-76) decides two things: the CSP's
      * nonce source ('app' embeds the per-request nonce — the panel and API
      * ship inline scripts; 'frontend' carries none — the frontend templates
      * ship no inline scripts, measured) and the cache floor ('app' emits
@@ -94,7 +94,7 @@ class Headers
         header('X-Frame-Options: SAMEORIGIN');
 
         // Content-Security-Policy: restricts resource loading. The posture
-        // decides the nonce source (QUALITY-76 / Decision 0088): the app
+       // decides the nonce source (QUALITY-76): the app
         // posture (panel, API) keeps the per-request nonce — those surfaces
         // ship inline scripts; the frontend posture carries none — the
         // frontend templates ship no inline scripts (measured), and on a
@@ -178,7 +178,7 @@ class Headers
      * Public for introspection/tests; the header itself is emitted via
      * self::security(). The posture decides the nonce source: 'app' embeds
      * the nonce in script-src (the panel's inline scripts); 'frontend'
-     * carries no nonce source (QUALITY-76 / Decision 0088 — the frontend
+    * carries no nonce source (QUALITY-76 — the frontend
      * ships no inline scripts, and a cached nonce-pair is public).
      *
      * @param string|null $nonce The nonce to embed in script-src (app posture)
@@ -192,7 +192,7 @@ class Headers
             return HEADERS_CSP_POLICY;
         }
 
-        // Default CSP policy. QUALITY-76 / Decision 0088: the nonce source
+       // Default CSP policy. QUALITY-76: the nonce source
         // rides where inline code lives — the frontend templates carry no
         // inline scripts (measured: the panel is the only surface reading
         // getNonce()), and on a cacheable page the nonce is false comfort
@@ -220,7 +220,7 @@ class Headers
         // exfiltration target - only objects this origin created.
         $policy .= "media-src 'self' blob:; ";
         $policy .= "connect-src 'self'; ";
-        // SEC-12 / Decision 0089: frame-src — default-deny stays. The shipped
+       // SEC-12: frame-src — default-deny stays. The shipped
         // video block renders youtube-nocookie/vimeo iframes; with no frame-src
         // the fallback refused every cross-origin frame and the block loaded
         // empty. The declared hosts (the design packages' manifests, aggregated
@@ -244,7 +244,7 @@ class Headers
     }
 
     /**
-     * SEC-12 / Decision 0089 — the embed hosts the activated design packages
+    * SEC-12 — the embed hosts the activated design packages
      * declare. The declaration surface is the manifest (`embed_hosts`): the
      * package that renders an embed declares the hosts it renders. Default-deny
      * stays — a package declaring nothing contributes nothing, and the policy's

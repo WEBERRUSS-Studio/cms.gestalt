@@ -14,14 +14,14 @@ namespace Webhooks;
  *   - no credentials in the URL (user:pass@ is an exfiltration trick and
  *     curl would echo nothing useful back anyway);
  *   - obfuscated IP literals refused at the door — decimal, octal, hex
- *     (SEC-11 / Decision 0090 §1: the form IS the finding; canonicalising
+ *    (SEC-11 §1: the form IS the finding; canonicalising
  *     would add a second IP parser the house does not own);
  *   - the host must not be loopback, RFC1918, link-local (169.254.169.254
  *     is the cloud metadata hop), carrier-grade NAT (100.64/10), the
  *     unspecified address, or the IPv6 loopback/link-local — unless
  *     allow_private_hosts says this is a development machine;
  *   - hostnames resolve-then-check at BOTH doors — create and dispatch
- *     (SEC-11 / Decision 0090 §2): every resolved address runs the same
+ *    (SEC-11 §2): every resolved address runs the same
  *     private/reserved check the literals run; fail-closed — a resolver
  *     failure refuses, it never passes through. Rebinding between
  *     resolution and connect is the named residual, bounded by
@@ -30,7 +30,7 @@ namespace Webhooks;
  */
 final class UrlGuard
 {
-    /** @var callable|null fn(string $host): array<int, string>|false — resolver seam (Decision 0090 §4) */
+   /** @var callable|null fn(string $host): array<int, string>|false — resolver seam */
     private static $resolver = null;
 
     /** The resolver seam: the suite never opens a socket either. */
@@ -63,7 +63,7 @@ final class UrlGuard
             return 'A valid absolute URL is required.';
         }
 
-        // SEC-11 / Decision 0090 §1 — the measured red probes: decimal,
+       // SEC-11 §1 — the measured red probes: decimal,
         // octal and hex literal forms fail FILTER_VALIDATE_IP and fall
         // through as "ordinary hostnames", and the HTTP stack resolves them
         // to private space. Refused at the door: an IP literal in disguise
@@ -76,7 +76,7 @@ final class UrlGuard
             return 'Private, loopback and link-local targets are refused (set allow_private_hosts for development).';
         }
 
-        // SEC-11 / Decision 0090 §2 — resolve-then-check: the attacker-DNS
+       // SEC-11 §2 — resolve-then-check: the attacker-DNS
         // class (a hostname whose A record points at private space) is
         // refused here and again at dispatch. Fail-closed: a resolver
         // failure refuses, it never passes through.
@@ -91,7 +91,7 @@ final class UrlGuard
     }
 
     /**
-     * SEC-11 / Decision 0090 §1 — an IP literal in disguise. The shapes the
+    * SEC-11 §1 — an IP literal in disguise. The shapes the
      * row measured: a single all-decimal token (2130706433 = 127.0.0.1, 0),
      * hex parts (0x7f.0.0.1), leading-zero octal parts (0177.0.0.1). The
      * bracketed oddities (http://[0177.0.0.1]/) FILTER_VALIDATE_URL already
@@ -117,7 +117,7 @@ final class UrlGuard
     }
 
     /**
-     * SEC-11 / Decision 0090 §2 — every resolved address runs the same
+    * SEC-11 §2 — every resolved address runs the same
      * private/reserved/link-local check the literals run. Fail-closed: no
      * answer at all refuses (a resolver failure is not a pass-through).
      */

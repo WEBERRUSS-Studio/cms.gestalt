@@ -19,7 +19,7 @@ use gestalt\tests\TestCase;
  * the provider delegation (the allow-list entries for
  * core/template/renderer.php are removed in the same commit as the fix).
  *
- * QUALITY-76 / Decision 0088 paid the survey's verdict for the dead cache
+ * QUALITY-76 paid the survey's verdict for the dead cache
  * half: renderCached()/invalidatePageTemplates() are deleted (no production
  * caller, no invalidation wiring — dead cache code fails the house honesty
  * rule); the page cache lives at the HTTP layer, pinned by

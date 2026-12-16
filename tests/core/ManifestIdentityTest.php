@@ -7,7 +7,7 @@ namespace gestalt\tests\core;
 use PHPUnit\Framework\TestCase;
 
 /**
- * One canonical product identity (PRD-05, Decision 0093's posture).
+ * One canonical product identity (PRD-05's posture).
  *
  * The measured tangle: three shipped manifests carried `https://gestalt.dev`
  * as their website and `gestalt` as their author, while the other five named

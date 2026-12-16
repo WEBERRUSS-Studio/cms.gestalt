@@ -7,7 +7,7 @@ namespace gestalt\tests\api;
 use PHPUnit\Framework\TestCase;
 
 /**
- * QUALITY-71 / Decision 0085 — the API entry door rides the wiring facade.
+ * QUALITY-71 — the API entry door rides the wiring facade.
  *
  * Red first on main (measured): the door dispatched on the bare bus, and an
  * API process registers no extension listener — `loadActivated()` runs only

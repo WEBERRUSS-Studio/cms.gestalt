@@ -72,7 +72,7 @@ final class CspPolicyTest extends TestCase
     }
 
     /**
-     * QUALITY-76 / Decision 0088 — the nonce rides where inline code lives.
+    * QUALITY-76 — the nonce rides where inline code lives.
      * The frontend templates carry no inline scripts (measured: the panel is
      * the only surface reading Headers::getNonce()), and on a cacheable page
      * the nonce is false comfort anyway — a shared cached nonce-pair is
@@ -99,7 +99,7 @@ final class CspPolicyTest extends TestCase
         $this->assertStringContainsString("script-src 'self' 'nonce-abc123';", $policy);
     }
 
-    // ── SEC-12 / Decision 0089: frame-src — default-deny stays ──────────────
+   // ── SEC-12: frame-src — default-deny stays ──────────────
 
     /**
      * The shipped video block renders youtube-nocookie/vimeo iframes while
@@ -163,7 +163,7 @@ final class CspPolicyTest extends TestCase
 
     /**
      * The declaration surface: the starter design's manifest names the hosts
-     * its video block actually renders (Decision 0089). State-free read —
+    * its video block actually renders. State-free read —
      * the manifest is the declaration, the builder is the admission.
      */
     public function testTheStarterDesignDeclaresItsEmbedHosts(): void

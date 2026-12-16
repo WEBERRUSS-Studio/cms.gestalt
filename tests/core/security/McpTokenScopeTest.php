@@ -27,7 +27,7 @@ use PHPUnit\Framework\TestCase;
  *
  * Harness as AuthApiTokenTest: the run's scratch config (SITE_CONFIG_FILE) is
  * the scratching post — the real site/config.php is never touched
- * (Decision 0016).
+ *.
  */
 class McpTokenScopeTest extends TestCase
 {

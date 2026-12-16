@@ -55,7 +55,7 @@ class UpdateStatusCommand extends Command
         $backups = $updater->getBackups();
         $console->info('Backups: ' . (count($backups) > 0 ? count($backups) : 'none'));
 
-        // UPDATE-03 / Decision 0086 — the debt is named before the act: the
+       // UPDATE-03 — the debt is named before the act: the
         // pending ids ride the same predicate the doctor gate uses, so the
         // status line and the gate can never tell different stories.
         $migrations = DoctorChecks::migrationState(defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__, 2));

@@ -127,6 +127,74 @@ final class LinkHygieneTest extends TestCase
         );
     }
 
+    /**
+     * Decision citations carry substance, and only substance the reader can
+     * reach. QUALITY-88 (issue #488): the public tree grew 117 citations of
+     * decision records it does not carry — bare "Decision 00NN" prose and
+     * `.agents/decisions/00NN` path comments, neither visible to the link
+     * scan. The rule (recorded in this tree's own Decision 0079): a public
+     * file cites a decision number only when this tree carries the record.
+     * The fix is the form 0079 names: state the substance inline, no number.
+     * Decision records themselves are exempt — they are curated here and
+     * their numbered links are already gated by the markdown scan.
+     * Measured false-positive cost after the sweep: zero; no exception list.
+     */
+    public function testEveryDecisionNumberCitationResolvesInThisTree(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $words = 'Decision';        // split so this file's own source is not a citation
+        $path = 'decisions';
+        $citation = '/\b' . $words . '\s+(00\d{2})\b/';
+        $pointer = '#\.' . 'agents/' . $path . '/(00\d{2})#';
+
+        $unresolved = [];
+        foreach ($this->trackedTextFiles() as $file) {
+            if (str_starts_with($file, '.agents/' . $path . '/')) {
+                continue;
+            }
+            $text = (string) file_get_contents($root . '/' . $file);
+            foreach (array_merge($this->uniqueMatches($citation, $text), $this->uniqueMatches($pointer, $text)) as $number) {
+                $glob = glob($root . '/.agents/' . $path . '/' . $number . '-*.md');
+                if ($glob === [] || $glob === false) {
+                    $unresolved[] = "{$file} cites {$number}";
+                }
+            }
+        }
+
+        $this->assertSame(
+            [],
+            $unresolved,
+            'A tracked file cites a decision number this tree does not carry. State the substance '
+            . 'inline without the number (the published rule for the public tree), or curate the '
+            . 'record into .agents/' . $path . '/.'
+        );
+    }
+
+    /** @return list<string> */
+    private function uniqueMatches(string $pattern, string $text): array
+    {
+        preg_match_all($pattern, $text, $m);
+
+        return array_values(array_unique($m[1]));
+    }
+
+    /**
+     * Tracked text files (the shapes that carry prose and comments).
+     *
+     * @return list<string>
+     */
+    private function trackedTextFiles(): array
+    {
+        $root = dirname(__DIR__, 2);
+        $out = [];
+        exec('git -C ' . escapeshellarg($root)
+            . " ls-files -- '*.md' '*.php' '*.sh' '*.js' '*.txt' '*.html' '*.json' 2>/dev/null", $out);
+
+        return array_values(array_filter(array_map('trim', $out), static function (string $f) use ($root): bool {
+            return $f !== '' && is_file($root . '/' . $f);
+        }));
+    }
+
     /** @var array<string, string> reviewed path exceptions: path => reason */
     private const PATH_EXCEPTIONS = [];
 

@@ -18,7 +18,7 @@ use PHPUnit\Framework\TestCase;
  * among them a 40 MB editor tool cache, another CMS's complete source tree
  * under a proprietary licence, and a customer's photography.
  *
- * Since the single-public-history cutover (Decision 0048) the file has ONE
+ * Since the single-public-history cutover the file has ONE
  * reader — bin/build-release.sh, the install ZIP. The list still has to name
  * every tracked path, in either scope: a tracked top-level that appears
  * unnamed has had nobody decide whether it belongs in an installation, and
@@ -187,7 +187,7 @@ class PublishPathsTest extends TestCase
 
     public function testTheBuildReadsTheOneList(): void
     {
-        // The single reader (Decision 0048) must actually read this file;
+       // The single reader must actually read this file;
         // a build with its own hardcoded include list is Decision 0025's
         // drift story again.
         $build = (string) file_get_contents(self::$repoRoot . '/bin/build-release.sh');

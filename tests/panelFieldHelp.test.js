@@ -167,7 +167,7 @@ describe("field rendering with help text (E33)", () => {
 		},
 	);
 
-	// EDT-08 / Decision 0083: a select/multiselect without blueprint help still
+	// EDT-08: a select/multiselect without blueprint help still
 	// names its door — the option set is structure the admin edits, so the
 	// default hint renders and the aria link is to a real element, never dangling.
 	test.each([["select"], ["multiselect"]])(

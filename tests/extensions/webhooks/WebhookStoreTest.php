@@ -39,7 +39,7 @@ final class WebhookStoreTest extends TestCase
         $this->stateFile = $dir . '/webhooks.json';
         Store::useStateFileForTests($this->stateFile);
         Store::useConfigForTests(null); // portable defaults
-        // SEC-11 / Decision 0090 §2: hostnames resolve-then-check — the
+       // SEC-11 §2: hostnames resolve-then-check — the
         // suite never opens a socket either, so the resolver seam answers
         // a public address for every create in this file.
         UrlGuard::useResolverForTests(static fn(string $host): array => ['93.184.216.34']);

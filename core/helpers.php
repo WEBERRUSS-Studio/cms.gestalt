@@ -191,7 +191,7 @@ if (!function_exists('event')) {
     /**
      * Dispatch an event through the extension wiring facade.
      *
-     * Decision 0085: the facade is the one registration truth — it loads
+    * The facade is the one registration truth — it loads
      * the manifest hooks for the event before dispatching, so an activated
      * extension hears whatever this helper dispatches. The bare bus stays
      * the bus's own (Events::dispatch); a door that skipped the wiring
