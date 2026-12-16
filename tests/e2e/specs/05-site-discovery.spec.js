@@ -90,4 +90,24 @@ test.describe("The served discovery seam (DES-12)", () => {
 		);
 		expect(hreflangOf(deBody, "x-default")).toBe(`${base}/`);
 	});
+
+	test("the served feed title reads the collection's display name (DES-15)", async ({
+		page,
+	}) => {
+		// DES-15 (issue #538): the audit measured the split on the served
+		// sandbox (OUT-FS-8) — /news/feed.xml read "News — …" while the
+		// collection is named "Journal" (content/collections/news/_config.yml:
+		// name: Journal, the nav's own label). Readers saw a different name
+		// than the site does.
+		const res = await page.request.get(`${cfg.BASE_URL}/news/feed.xml`);
+		expect(res.status()).toBe(200);
+		const xml = await res.text();
+
+		const m = xml.match(/<feed[^>]*>[\s\S]*?<title>([^<]*)<\/title>/);
+		expect(m, "the served feed carries a title").toBeTruthy();
+		expect(
+			m[1],
+			"the feed title reads the collection name, not the slug",
+		).toBe("Journal — gestalt E2E");
+	});
 });
