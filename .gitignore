@@ -136,3 +136,8 @@ design/
 
 # Removed from history on owner instruction 2026-12-11 — never re-track
 site/assets/landing/topology.png
+
+# PHPUnit junit logs from manual/reversed verification runs land in the working
+# tree root; regenerable, never committed (SEC-16, 2026-12-16).
+*.junit.xml
+control-reversed.xml
