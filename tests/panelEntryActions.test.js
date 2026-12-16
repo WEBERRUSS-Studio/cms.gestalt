@@ -80,7 +80,16 @@ function resetStore() {
 	});
 	global.store.createEntry = jest.fn(async () => ({
 		success: true,
-		data: { id: "e9" },
+		// PANELUI-11 (issue #510): the measured create wire double-wraps —
+		// jsonApiSuccess(['message', 'data' => entry]) wraps again in
+		// core/helpers-api.php, so the entry sits at data.data (QUALITY-41
+		// preserved the wire shape). The spec's old mock single-wrapped
+		// (data: { id }) — it never matched the wire, which is how the
+		// client's one-level-up read stayed invisible.
+		data: {
+			message: "Entry created successfully.",
+			data: { id: "e9", base_id: "e9" },
+		},
 	}));
 	global.store.updateEntry = jest.fn(async () => ({ success: true }));
 	global.store.deleteEntry = jest.fn(async () => ({ success: true }));

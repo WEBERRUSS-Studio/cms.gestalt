@@ -504,7 +504,13 @@
 				// Stay in the editor after saving. Only a freshly created entry
 				// navigates — to its own editor URL, so subsequent saves are updates.
 				if (!entryId) {
-					const newId = result.data?.base_id || result.data?.id;
+					// PANELUI-11 (issue #510): the create wire double-wraps
+					// (jsonApiSuccess wraps its argument again), so the entry sits at
+					// result.data.data — reading one level up yielded undefined and
+					// the creator landed on the list. No wire change (QUALITY-41).
+					const envelope = result.data || {};
+					const created = envelope.data || envelope;
+					const newId = created.base_id || created.id;
 					router.navigate(
 						newId
 							? `/collections/${collectionName}/entries/${newId}`

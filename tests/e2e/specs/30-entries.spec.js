@@ -127,6 +127,36 @@ test.describe("Entries", () => {
 		);
 	});
 
+	// PANELUI-11 (issue #510): after create→save the creator lands on the
+	// new entry's own editor — the create wire double-wraps and the client
+	// read one level up (undefined → the collection-list fallback).
+	test("create lands on the new entry's editor, not the collection list", async ({
+		page,
+		api,
+		sweep,
+	}) => {
+		const title = panel.unique("E2E Landing");
+		await panel.goto(page, `#/collections/${NEWS}/entries/new`);
+		await page.fill("#field-title", title);
+		await page.click("#save-entry-btn");
+		await panel.waitForToast(page);
+
+		// The landing is the entry editor — the URL names the new entry.
+		await expect(page).toHaveURL(
+			new RegExp(`#/collections/${NEWS}/entries/.+`),
+		);
+
+		// And the entry is the one created (not a coincidence of the regex).
+		const entry = await findEntry(page, NEWS, title);
+		expect(entry, `entry "${title}" is listed`).toBeTruthy();
+		sweep.push(async () => {
+			await api.del("/api/entries/delete.php", {
+				collection: NEWS,
+				entryId: entry.id,
+			});
+		});
+	});
+
 	test("the entry editor renders every blueprint field", async ({ page }) => {
 		await panel.goto(page, `#/collections/${TEAM}/entries/new`);
 		for (const id of [

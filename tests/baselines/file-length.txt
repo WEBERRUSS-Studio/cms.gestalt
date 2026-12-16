@@ -489,7 +489,9 @@ modules/content/src/pages/page.php 661
 # is godfile-wave work (entryActions/entryEditor/entryFields are one
 # subsystem the wave decomposes together), not this UX row's scope. The line
 # leaves the list when the split pays it off.
-panel/js/components/entryActions.js 642
+# 2026-12-16: PANELUI-11 — entryActions.js 642 → 648: the create landing's
+# envelope read (the wire double-wraps; see js-code-length.txt's note).
+panel/js/components/entryActions.js 648
 # 2026-12-15: OPR-09 — doctor-checks.php 522 → 652. The migration-state gate
 # (UPDATE-03) and the opcache-posture gate (OPR-09, Decision
 # 0087) landed on the checks file; the growth is the gates' and measured. The
