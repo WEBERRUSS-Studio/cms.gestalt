@@ -795,5 +795,7 @@
     "collection.wizard_default": "(default)",
     "collection.wizard_no_fields": "None (will use defaults)",
     "toast.wizard_field_added": "Added \"{name}\" field.",
-    "toast.collection_create_failed": "Failed to create collection."
+    "toast.collection_create_failed": "Failed to create collection.",
+    "route.not_found": "Route not found",
+    "route.not_found_hint": "No panel route matches \"{path}\"."
 }

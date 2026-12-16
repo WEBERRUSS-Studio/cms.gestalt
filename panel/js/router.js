@@ -97,6 +97,48 @@ class Router {
 				return;
 			}
 		}
+
+		// PANELUI-17 (issue #520): the no-match branch the loop never had —
+		// an unknown hash used to keep the previous view rendered, so a
+		// deep-link typo looked like a working link. The not-found state
+		// names the failure and offers one way home.
+		this.renderRouteNotFound(raw);
+	}
+
+	/**
+	 * The not-found state (PANELUI-17): a named 404 view carrying the path
+	 * and one way home. Built with createElement + textContent — the path
+	 * comes from the hash (user-controllable), so the view is XSS-safe by
+	 * construction, with no escape dependency.
+	 */
+	renderRouteNotFound(raw) {
+		const host = document.getElementById("content-area");
+		if (typeof window.i18n === "undefined") {
+			// The panel always carries the catalog; without it there is
+			// nothing honest to say — fail visibly to the developer rather
+			// than ad-hoc.
+			console.error("Route not found and no catalog to name it: " + raw);
+			return;
+		}
+		if (!host) {
+			return;
+		}
+		host.innerHTML = "";
+		const view = document.createElement("div");
+		view.className = "empty-state";
+		view.id = "route-not-found";
+		const heading = document.createElement("h3");
+		heading.textContent = window.i18n.t("route.not_found");
+		const hint = document.createElement("p");
+		hint.textContent = window.i18n.t("route.not_found_hint", { path: raw });
+		const home = document.createElement("a");
+		home.className = "btn btn-primary";
+		home.href = "#/dashboard";
+		home.textContent = window.i18n.t("managed.back_to_dashboard");
+		view.append(heading, hint, home);
+		host.appendChild(view);
+		// The view takes focus like every matched route.
+		host.focus();
 	}
 
 	start() {

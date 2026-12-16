@@ -795,5 +795,7 @@
     "collection.wizard_default": "(Standard)",
     "collection.wizard_no_fields": "Keine (Standards werden verwendet)",
     "toast.wizard_field_added": "Feld \"{name}\" hinzugefügt.",
-    "toast.collection_create_failed": "Sammlung konnte nicht erstellt werden."
+    "toast.collection_create_failed": "Sammlung konnte nicht erstellt werden.",
+    "route.not_found": "Route nicht gefunden",
+    "route.not_found_hint": "Keine Panel-Route passt zu \"{path}\"."
 }
