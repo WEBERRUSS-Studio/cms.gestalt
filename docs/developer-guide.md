@@ -17,7 +17,7 @@ All three exist and are shipped.
 | --- | --- | --- | --- |
 | **Core** | `core/` | Mechanics: request, routing, template rendering, cache, events, security, file IO, and the *runtime* of both package layers (`core/modules/`, `core/extensions/`) | a content model, a package name, a package's storage layout |
 | **Module** | `modules/<slug>/` | A domain: its data model, its collections, its services. Installed: `content` (entries, pages, blueprints, collections, revisions, search) — any module directory of your own follows the same contract | – |
-| **Extension** | `extensions/<slug>/` | Behavior through hooks and lifecycle: `hello-world`, `img-alt`, `password`, `webhooks` | a data domain; a marketplace (decided against, and its machinery is deleted) |
+| **Extension** | `extensions/<slug>/` | Behavior through hooks and lifecycle: the shipped eight — `default-design`, `demo-design`, `hello-world`, `img-alt`, `mcp`, `password`, `protected-media`, `webhooks` (inventory: [features.md § Developers](features.md#developers)) | a data domain; a marketplace (decided against, and its machinery is deleted) |
 
 The boundary is not prose: `tests/core/CoreBoundaryTest.php` fails when Core
 names a package — at token level, and since the PILLAR-08 review fixes (#52,

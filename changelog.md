@@ -103,6 +103,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **The starter design's commerce demo surface leaves with it — three product templates, the dead `/product`+`/products` footer links, the header nav entry, two back links, eight commerce translation keys and three orphaned CSS rules go; the design ships 13 templates** (issue #388).
 
 ### Changed
+- **The editor-facing docs catch the shipped features: the user guide now explains the scheduled badge and the presence banner / Take over, features.md gains the presence row, and the field-type and extension inventories are re-counted (19 types, eight packages)** (QUALITY-86; issue #484).
 - **The guides describe the shipped tree: Known-gaps re-measured from the live gate ledgers, the pre-cutover framing of `bin/` retired, the CI job list corrected, a retired tool's live claim given a dated note** (QUALITY-84; issue #480).
 - **Anonymous page HTML becomes cacheable — `public, s-maxage=60, max-age=0, must-revalidate` plus a content-identity ETag; a matching `If-None-Match` answers 304 without rendering; the frontend CSP drops the nonce source, the panel keeps its per-request nonce** (QUALITY-76, Decision 0088; issue #464).
 - **The `event()` helper rides the extension wiring facade — the last uncovered dispatch door closes; events through it load the manifest hooks, so activated extensions always hear them. Correction: one caller measured (the page-blueprint door), itself a raw-bus lifecycle event** (QUALITY-81)

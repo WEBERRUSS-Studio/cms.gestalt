@@ -76,9 +76,9 @@ The field-type registry is Core mechanics
 module and register themselves into it
 (`modules/content/src/entries/field-types.php`):
 
-`text` · `textarea` · `number` · `email` · `url` · `date` · `time` · `checkbox`
-· `select` · `multiselect` · `tags` · `file` · `image` · `tel` · `structure` ·
-`markdown` · `blocks` · `section`
+`text` · `textarea` · `number` · `email` · `url` · `date` · `datetime` · `time` ·
+`checkbox` · `select` · `multiselect` · `tags` · `file` · `image` · `tel` ·
+`structure` · `markdown` · `blocks` · `section`
 
 - `structure` holds nested, repeatable groups — the answer to "a card has a
   title, an image and three of these".
