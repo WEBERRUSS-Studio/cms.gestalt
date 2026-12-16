@@ -149,69 +149,9 @@
 	};
 	registerAction("closeRevisionHistory", closeRevisionHistory);
 
-	// ── EDT-06 — the selection answer: what changed between two versions ──
-	//
-	// The diff is computed on demand (the diff endpoint, the 0063
-	// fingerprint as the change oracle) and never stored; a second click
-	// collapses the region. Both legs a selection answers render: older →
-	// this and this → newer.
-	const renderDiffLeg = (leg, fields) => {
-		const names = Object.keys(fields);
-		let html = `<div class="revision-diff-leg"><strong>v${leg.from} → v${leg.to}</strong>`;
-		if (names.length === 0) {
-			return html + `<p>${escapeHtml(i18n.t("revision.diff_no_changes"))}</p></div>`;
-		}
-		html += "<ul>";
-		for (const name of names) {
-			const field = fields[name];
-			const label =
-				field.status === "added"
-					? i18n.t("revision.diff_added")
-					: field.status === "removed"
-						? i18n.t("revision.diff_removed")
-						: i18n.t("revision.diff_changed");
-			html += `<li><span class="revision-diff-field">${escapeHtml(name)}</span> <span class="revision-diff-status">${escapeHtml(label)}</span>`;
-			if (field.lines) {
-				const added = field.lines.filter((line) => line.op === "+").length;
-				const removed = field.lines.filter((line) => line.op === "-").length;
-				html += ` <span class="revision-diff-counts">${escapeHtml(i18n.t("revision.diff_lines", { added, removed }))}</span><pre class="revision-diff-lines">`;
-				for (const line of field.lines) {
-					html += `${line.op}${escapeHtml(line.text)}\n`;
-				}
-				html += "</pre>";
-			}
-			html += "</li>";
-		}
-		return html + "</ul></div>";
-	};
-
-	const showRevisionDiff = async (collectionName, entryId, version, older, newer) => {
-		const anchor = document.getElementById(`revision-item-${version}`);
-		if (!anchor) {
-			return;
-		}
-		const existing = document.getElementById(`revision-diff-${version}`);
-		if (existing) {
-			existing.remove();
-			return;
-		}
-		const locale = store.get("currentLocale") || "";
-		const legs = [];
-		if (older) legs.push({ from: older, to: version });
-		if (newer) legs.push({ from: version, to: newer });
-		let html = `<div class="revision-diff" id="revision-diff-${version}">`;
-		for (const leg of legs) {
-			try {
-				const res = await api.getRevisionDiff(collectionName, entryId, leg.from, leg.to, locale);
-				html += renderDiffLeg(leg, (res && res.data && res.data.fields) || {});
-			} catch {
-				html += `<p class="revision-diff-error">${escapeHtml(i18n.t("toast.failed_load_revisions"))}</p>`;
-			}
-		}
-		html += "</div>";
-		anchor.insertAdjacentHTML("afterend", html);
-	};
-	registerAction("showRevisionDiff", showRevisionDiff);
+	// EDT-10: the diff region — the selection answer both modals render —
+	// lives in components/revisionDiff.js (the file-ceiling mechanics the
+	// row's issue records; the region registers its own actions).
 
 	/**
 	 * Open revision history for a page.
@@ -237,19 +177,26 @@
 					</div>`;
 			} else {
 				html += '<div class="revision-timeline">';
-				revisions.forEach((rev) => {
+				revisions.forEach((rev, index) => {
 					const date = rev.createdAtFormatted || "unknown";
 					const author = rev.changedBy || "unknown";
 					const summary = rev.changeSummary || i18n.t("revision.no_summary");
 					const revId = rev.version || "";
+					// EDT-10: the page half grows the same selection answer
+					// the entry half has (EDT-06) — the two legs a selection
+					// answers, older → this and this → newer (the history
+					// is newest-first, the entry's own arithmetic).
+					const older = revisions[index + 1] ? revisions[index + 1].version : null;
+					const newer = revisions[index - 1] ? revisions[index - 1].version : null;
 					html += `
-						<div class="revision-item">
+						<div class="revision-item" id="revision-item-${revId}">
 							<div class="revision-header">
 								<span class="revision-author">${escapeHtml(author)}</span>
 								<span class="revision-date">v${revId} — ${escapeHtml(date)}</span>
 							</div>
 							<div class="revision-summary">${escapeHtml(summary)}</div>
 							<div class="revision-actions">
+								<button class="btn btn-sm btn-outline" data-action="showPageRevisionDiff" data-params='{"pageSlug":"${escapeHtml(pageSlug)}","version":${revId},"older":${older ?? "null"},"newer":${newer ?? "null"}}'>${escapeHtml(i18n.t("revision.what_changed"))}</button>
 								<button class="btn btn-sm btn-outline" data-action="restorePageRevision" data-params='{"pageSlug":"${escapeHtml(pageSlug)}","revisionId":${revId}}'>${escapeHtml(i18n.t("revision.restore"))}</button>
 							</div>
 						</div>`;
@@ -272,12 +219,69 @@
 	};
 	registerAction("openPageRevisionHistory", openPageRevisionHistory);
 
+	// EDT-10: the enrichment builder both restore confirms share — the field
+	// names between the target and the latest version, fetched on demand.
+	// "" when there is nothing to name (an empty list, the target already
+	// the latest, no changed fields) or the fetches fail: the confirm keeps
+	// its standing sentence — EDT-06's rule. The audit measured the old
+	// shape: the confirm waited on the fetches before it appeared.
+	const buildRestoreEnrichment = (fetchRevisions, fetchDiff, targetVersion) => async () => {
+		try {
+			const revisions = await fetchRevisions();
+			const latest = Math.max(...revisions.map((rev) => rev.version || 0));
+			if (latest <= targetVersion) {
+				return "";
+			}
+			const res = await fetchDiff(targetVersion, latest);
+			const names = Object.keys((res && res.data && res.data.fields) || {});
+			if (names.length === 0) {
+				return "";
+			}
+			return i18n.t("revision.diff_undone", { fields: names.join(", ") });
+		} catch {
+			return "";
+		}
+	};
+
+	// EDT-10: the two confirms' enrichment closures — the entry's fetches
+	// ride the store, the page's ride the page-keyed API.
+	const entryRestoreEnrichment = (collectionName, entryId, revisionId) =>
+		buildRestoreEnrichment(
+			() => store.loadRevisions(collectionName, entryId),
+			(from, to) =>
+				api.getRevisionDiff(
+					collectionName,
+					entryId,
+					from,
+					to,
+					store.get("currentLocale") || "",
+				),
+			revisionId,
+		);
+
+	const pageRestoreEnrichment = (pageSlug, revisionId) =>
+		buildRestoreEnrichment(
+			() =>
+				api
+					.getRevisionsWithType("", pageSlug, "page")
+					.then((res) => (res && res.data && res.data.revisions) || []),
+			(from, to) =>
+				api.getPageRevisionDiff(pageSlug, from, to, store.get("currentLocale") || ""),
+			revisionId,
+		);
+
 	/**
 	 * Restore a page revision.
 	 */
 	const restorePageRevision = async (pageSlug, revisionId) => {
+		// EDT-10: the page confirm carries the entry's own enrichment — what
+		// the restore would undo, arriving in place when it resolves.
 		if (
-			!(await showConfirm(i18n.t("revision.restore_confirm")))
+			!(await showConfirm(
+				i18n.t("revision.restore_confirm"),
+				undefined,
+				pageRestoreEnrichment(pageSlug, revisionId),
+			))
 		)
 			return;
 		showLoading();
@@ -300,30 +304,19 @@
 	registerAction("restorePageRevision", restorePageRevision);
 
 	const restoreRevision = async (collectionName, entryId, revisionId) => {
-		// EDT-06: the confirm keeps its standing sentence and gains what the
+		// EDT-06: the confirm keeps its standing sentence and names what the
 		// restore would undo — the field names between the target and the
-		// latest version, fetched on demand. A failed fetch keeps the sentence.
-		let message = i18n.t("revision.restore_confirm");
-		try {
-			const revisions = await store.loadRevisions(collectionName, entryId);
-			const latest = Math.max(...revisions.map((rev) => rev.version || 0));
-			if (latest > revisionId) {
-				const res = await api.getRevisionDiff(
-					collectionName,
-					entryId,
-					revisionId,
-					latest,
-					store.get("currentLocale") || "",
-				);
-				const names = Object.keys((res && res.data && res.data.fields) || {});
-				if (names.length > 0) {
-					message += " " + i18n.t("revision.diff_undone", { fields: names.join(", ") });
-				}
-			}
-		} catch {
-			// The confirm keeps its standing sentence.
-		}
-		if (!(await showConfirm(message))) return;
+		// latest version. EDT-10: the name arrives in place, when the fetches
+		// resolve — the dialog no longer waits for them (the audit measured
+		// the wait). A failed fetch keeps the standing sentence.
+		if (
+			!(await showConfirm(
+				i18n.t("revision.restore_confirm"),
+				undefined,
+				entryRestoreEnrichment(collectionName, entryId, revisionId),
+			))
+		)
+			return;
 		showLoading();
 		try {
 			const result = await store.restoreRevision(
