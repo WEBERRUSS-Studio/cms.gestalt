@@ -147,9 +147,16 @@ for whoever has access to the server's files, not a button.
 
 Saving an existing page keeps a revision of the version it replaces; entries do
 the same as long as their collection has revisions on, which is the default
-(`revisions: true` in the collection's blueprint). Open **Revision history**
-from the page or entry list to see the versions and go back to an earlier one.
-It is a dialog over the list, not a tab inside the editor.
+(`revisions: true` in the collection's blueprint). Open **History** from the
+page or entry list to see the versions and go back to an earlier one. It is a
+dialog over the list, not a tab inside the editor.
+
+Every version carries a **What changed** button: it renders what changed
+between that version and its neighbour — which fields were added, removed or
+changed, and for long text the line-level diff — in both directions when both
+neighbours exist; a second click collapses the region. **Restore** brings that
+version back, and the confirm names the fields the restore would change
+before you answer it.
 
 If two people open the same page or entry, each session announces itself: the
 second editor sees a banner — **“Being edited by {name} since {time}”** — with
