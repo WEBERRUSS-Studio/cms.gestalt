@@ -29,8 +29,8 @@ use PHPUnit\Framework\TestCase;
  * ownership on the way out — permanentlyDelete() touches the collection
  * directory only for the entry's own leftover, byte-identical to the
  * trashed content, the only signal before the identity seam (QUALITY-92)
- * rules. Ambiguous means untouched: the posture QUALITY-93 shipped and
- * Decision 0097 minted.
+ * rules. Ambiguous means untouched: the posture QUALITY-93 shipped — an
+ * ambiguous shape alarms and skips, it is never reinterpreted.
  *
  * Fixture family: TrashedEntryRestoreCollisionTest — the same original +
  * impostor sharing the minted filename, built through the normal create
