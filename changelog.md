@@ -81,6 +81,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **Coverage now reports the three layers, not just `core/`** (ARCH-10, Iteration 0 measurement gate).
 - **One error-handler set for both entry points — the frontend now catches `\Throwable`** (ARCH-08).
 - **The published mirror is a folder you can look at — and it is refused by the server.** `bin/publish-github.sh` attaches the published branch as a generated worktree at `./github`, so the public boundary can be read as files instead of as a list. (Decision 0041)
+- **Correction (2026-12-16):** that mirror and its tool were retired by the 2026-12-11 cutover — Decision 0048: one public history, no generated worktree, no filter step. The entry above stands as the dated record of the act that was.
 - **The API gate is a test now, not a convention** (QUALITY-04).
 - **The flat-file scale ceiling is a measured threshold now, not a promise.** `project.md` says "small to mid-sized" and promises a database can attach as an extension hook when data outgrows flat files; neither half was falsifiable — no test said "N entries still render within X ms". (assessment 2026-12-05)
 - **The layer boundary is a test, not a rule.** `tests/core/CoreBoundaryTest.php` enforces Decision 0031 § 2/§ 7 at the token level: `core/` references no class and names no package under `modules/`/`extensions/` (scanned with `token_get_all()`, resolving `use` aliases — the pattern a string scan misses).
@@ -102,6 +103,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **The starter design's commerce demo surface leaves with it — three product templates, the dead `/product`+`/products` footer links, the header nav entry, two back links, eight commerce translation keys and three orphaned CSS rules go; the design ships 13 templates** (issue #388).
 
 ### Changed
+- **The guides describe the shipped tree: Known-gaps re-measured from the live gate ledgers, the pre-cutover framing of `bin/` retired, the CI job list corrected, a retired tool's live claim given a dated note** (QUALITY-84; issue #480).
 - **Anonymous page HTML becomes cacheable — `public, s-maxage=60, max-age=0, must-revalidate` plus a content-identity ETag; a matching `If-None-Match` answers 304 without rendering; the frontend CSP drops the nonce source, the panel keeps its per-request nonce** (QUALITY-76, Decision 0088; issue #464).
 - **The `event()` helper rides the extension wiring facade — the last uncovered dispatch door closes; events through it load the manifest hooks, so activated extensions always hear them. Correction: one caller measured (the page-blueprint door), itself a raw-bus lifecycle event** (QUALITY-81)
 - **The import door states what it drops:** `gestalt import <source>` prints the importer's own description — the top loss ("attachments are skipped") included — before anything is written, and the available-sources list carries the descriptions; the exit specification gains the way-in position (issue #444).

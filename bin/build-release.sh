@@ -46,8 +46,8 @@ trap 'rm -rf "$STAGE"' EXIT
 # that says what is public. `release` lines are the ZIP; the same file's `public`
 # lines add the tests and CI that go to the public source repository. Two lists of
 # public paths would drift, and Decision 0025 already named the failure mode of
-# hand-maintained lists — so build-release.sh and publish-github.sh read one file
-# (see tests/core/PublishPathsTest.php, which fails when the two disagree).
+# hand-maintained lists — so the release build reads one file, its sole reader
+# (tests/core/PublishPathsTest.php pins the list and refuses a second one appearing).
 PATHS_FILE="$APP_DIR/bin/publish-paths.txt"
 [ -r "$PATHS_FILE" ] \
     || { echo "ERROR: $PATHS_FILE is missing or unreadable — the release boundary is not a guess." >&2; exit 1; }
