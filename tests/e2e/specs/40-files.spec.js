@@ -369,6 +369,86 @@ test.describe("Trash", () => {
 		await expect(item).toHaveCount(0);
 	});
 
+	// QUALITY-93 (DATA-FS-3): the freed filename is reusable — create()'s
+	// collision counter scans the collection directory only, and the trashed
+	// file no longer lives there — so a new entry can occupy a trashed entry's
+	// exact name (the create endpoint accepts date and slug from the request).
+	// Restoring onto the impostor used to report success, delete the metadata
+	// and orphan the trashed content. The wire pin: 409 naming the occupant,
+	// the trashed entry still listed, the impostor alive.
+	test("restoring onto a reused name refuses with 409, the trashed entry stays listed", async ({ api }) => {
+		const title = panel.unique("E2E Kollision");
+		const slug = panel.unique("e2e-kollision");
+		const date = "2026-12-10";
+
+		const created = await api.post("/api/entries/create.php", {
+			collection: "news",
+			title,
+			date,
+			slug,
+			status: "draft",
+		});
+		expect(created.body.success, JSON.stringify(created.body)).toBe(true);
+		const entryId = created.body.data?.data?.id;
+		expect(entryId, "the endpoint reports the new entry id").toBeTruthy();
+		const trashSlug = entryId.replace(/^\d{4}-\d{2}-\d{2}\./, "");
+
+		const trashed = await api.del("/api/entries/delete.php", {
+			collection: "news",
+			entryId,
+		});
+		expect(trashed.body.success, JSON.stringify(trashed.body)).toBe(true);
+
+		// The impostor: same date + slug through the normal door — the freed
+		// name is reused, the collision shape the campaign measured.
+		const impostor = await api.post("/api/entries/create.php", {
+			collection: "news",
+			title: title + " impostor",
+			date,
+			slug,
+			status: "draft",
+		});
+		expect(impostor.body.success, JSON.stringify(impostor.body)).toBe(true);
+		const impostorId = impostor.body.data?.data?.id;
+		expect(impostorId, "the freed filename was reused — the collision shape").toBe(entryId);
+
+		// The refusal: 409 — the codebase's conflict status — naming the
+		// occupant. (Before the fix this answered 200 "entry restored
+		// successfully." while it deleted the metadata and orphaned the
+		// trashed content.)
+		const restored = await api.post("/api/trash/restore.php", {
+			collection: "news",
+			slug: trashSlug,
+		});
+		expect(restored.status, JSON.stringify(restored.body)).toBe(409);
+		expect(restored.body.success).toBe(false);
+		expect(restored.body.message).toContain("occupied");
+
+		// The trashed entry is still listed — content and metadata intact.
+		const listed = await api.get("/api/trash/index.php?limit=100");
+		expect(JSON.stringify(listed.body)).toContain(trashSlug);
+
+		// Clean up — the collision means both items share one trash slug, and
+		// the delete side has no collision guard of its own (measured while
+		// writing this sweep: permanently-deleting the trashed original first
+		// removes the impostor with it — permanentlyDelete() also unlinks the
+		// collection-side copy; trashing the impostor first clobbers the
+		// original's trash file — rename overwrites). Both observations ride
+		// the board as follow-ups, not this row's seam. The sweep below is the
+		// order that leaves the suite clean: trash the impostor (it lands on
+		// the shared slug), then permanently delete that slug once.
+		const swept = await api.del("/api/entries/delete.php", {
+			collection: "news",
+			entryId: impostorId,
+		});
+		expect(swept.body.success, JSON.stringify(swept.body)).toBe(true);
+		const gone = await api.post("/api/trash/delete.php", {
+			collection: "news",
+			slug: trashSlug,
+		});
+		expect(gone.body.success, JSON.stringify(gone.body)).toBe(true);
+	});
+
 	// QUALITY-106: the panel's permanent-delete path was dead end-to-end —
 	// ApiClient.delete() prefixes every key with "_", the endpoint read only
 	// the bare "collection", and every delete 400ed. This is the wire pin:

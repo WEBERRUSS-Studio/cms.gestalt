@@ -24,12 +24,12 @@ use PHPUnit\Framework\TestCase;
  * Fully reachable through normal doors: api/entries/create.php accepts date
  * and slug from the request.
  *
- * The row's decision: REFUSE, not merge-with-alarm. Decision 0097's
- * principle — an ambiguous shape alarms and skips, never reinterpreted:
- * merging two entries that claim one name requires choosing which content
- * wins, and refusal keeps all three artifacts intact and honest (the
- * trashed entry stays visible, the impostor stays untouched, the alarm names
- * the occupant — the endpoint's 409).
+ * The row's decision: REFUSE, not merge-with-alarm. The content-identity
+ * principle this row applied — an ambiguous shape alarms and skips, is never
+ * reinterpreted: merging two entries that claim one name requires choosing
+ * which content wins, and refusal keeps all three artifacts intact and
+ * honest (the trashed entry stays visible, the impostor stays untouched, the
+ * alarm names the occupant — the endpoint's 409).
  */
 final class TrashedEntryRestoreCollisionTest extends TestCase
 {
