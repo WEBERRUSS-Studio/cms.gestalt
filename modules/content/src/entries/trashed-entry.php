@@ -293,6 +293,20 @@ class TrashedEntry
     }
 
     /**
+     * Whether the trash directory already holds a file under this name —
+     * the trash-side mirror of nameCollision(), and the precondition
+     * trash() would rename over (QUALITY-108, issue #544): rename()
+     * overwrites, so trashing onto a trashed namesake silently replaces
+     * the trashed content and rewrites its metadata. The door refuses and
+     * the endpoint names the occupant; the inspector is the same naming
+     * door restore.php's 409 uses for the restore half.
+     */
+    public static function trashedNameOccupied(string $collectionName, string $filename): bool
+    {
+        return file_exists(CONTENT_TRASH_DIR . '/' . $collectionName . '/' . $filename);
+    }
+
+    /**
      * Permanently delete the trashed entry from disk.
      *
      * @return bool True if deletion was successful.
@@ -305,16 +319,28 @@ class TrashedEntry
 
         // Delete the actual entry file if it exists in trash directory
         $trashedMdPath = $trashDir . '/' . $this->filename;
-        if (file_exists($trashedMdPath)) {
+        $trashedBody = file_exists($trashedMdPath) ? file_get_contents($trashedMdPath) : null;
+        if ($trashedBody !== null) {
             if (!unlink($trashedMdPath)) {
                 $allDeleted = false;
             }
         }
 
         // Also check collection directory (in case file was restored there)
+        // — QUALITY-108 (issue #544): only when the copy IS this entry's.
+        // A collection-side file under the name is the entry's own leftover
+        // exactly when it is byte-identical to the trashed content — the
+        // only ownership signal before the identity seam (QUALITY-92)
+        // rules. A different file is the reused-name impostor (the
+        // QUALITY-93 shape): unlinked here, purging the trashed entry
+        // silently destroyed the live entry. Ambiguous means untouched.
         $collectionDir = Collection::directoryFor($this->collectionName);
         $collectionFilePath = $collectionDir . '/' . $this->filename;
-        if (file_exists($collectionFilePath)) {
+        if (
+            file_exists($collectionFilePath)
+            && $trashedBody !== null
+            && file_get_contents($collectionFilePath) === $trashedBody
+        ) {
             if (!unlink($collectionFilePath)) {
                 $allDeleted = false;
             }
@@ -350,6 +376,18 @@ class TrashedEntry
 
         // Move the actual entry file to trash directory
         $trashedFilePath = $trashDir . '/' . basename($filePath);
+
+        // QUALITY-108 (issue #544): rename() overwrites. A trashed
+        // namesake already at the target means the used name is shared —
+        // moving would silently replace the trashed content and rewrite
+        // its metadata. Refuse instead: the live entry, the trashed
+        // content, and its metadata all stay intact. The door that soft
+        // deletes names the occupant (the 409 idiom); purging or
+        // restoring the namesake frees the way.
+        if (file_exists($trashedFilePath)) {
+            return false;
+        }
+
         $result = rename($filePath, $trashedFilePath);
 
         // Save trash metadata
