@@ -4,7 +4,7 @@ For designers who define what a site looks like and what can be edited. You do
 not need to know PHP, but you do decide the two things a CMS is made of: the
 values a screen uses, and the fields an editor gets.
 
-Current as of main `59ea1bfb`, 2026-12-09. The workflow rules quoted here are
+Current as of main `6c6d45b`, 2026-12-16. The workflow rules quoted here are
 the project's own: `.agents/rules/css.md` and Decision
 [0012](../.agents/decisions/0012-spacing-ladder-variables-and-optical-corrections.md);
 the design-to-code procedure is the skill

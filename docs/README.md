@@ -71,9 +71,10 @@ Version `0.1.0` is the first public release and is not published yet, so the
 `0.1.0` section of `changelog.md` carries the `[Unreleased]` heading until the
 publish act (Decision [0023](../.agents/decisions/0023-first-public-release-is-0-1-0.md)).
 
-The guides are current as of **main `59ea1bfb`, 2026-12-09**, with the MCP
-surface pass of 2026-12-12 (MCP-07) correcting every MCP claim against the
-shipped tree. That pass reworked all three claim by claim against the shipped
+The guides are current as of **main `6c6d45b`, 2026-12-16** — the
+documentation-truth passes of 2026-12-16 (issues #480, #482, #484, #486)
+re-measured their claims, counts and stamps against the shipped tree — after the
+MCP surface pass of 2026-12-12 (MCP-07) corrected every MCP claim. That pass reworked all three claim by claim against the shipped
 tree: screen names re-taken from `panel/index.php`, contracts re-read from the
 real manifests and the module registry, test counts re-measured, stale
 statements replaced with what the code does now. Anything that does not exist
@@ -89,5 +90,7 @@ Decisions [0002](../.agents/decisions/0002-feature-pr-workflow.md) and
 
 Keep the "current as of" line honest: when you change behavior a guide describes,
 update the guide in the same PR or say in the PR body which sentence went stale.
+At every release act, every stamp and every dated count in these files is
+re-taken at the tag commit — the publish act's verification leg visits them.
 A stale guide is worse than no guide — it answers with a confidence the code no
 longer shares.

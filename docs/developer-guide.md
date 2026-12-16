@@ -3,7 +3,7 @@
 For people changing Core, writing a module or an extension, or operating the
 server this runs on. Assumes you can read PHP and have a checkout.
 
-Current as of main `8b670f8c`, 2026-12-13. The binding rules are this repository's
+Current as of main `6c6d45b`, 2026-12-16. The binding rules are this repository's
 `AGENTS.md` and [`.agents/rules/`](../.agents/rules/); decisions are
 [`.agents/decisions/`](../.agents/decisions/). Where this page and those
 disagree, they win.
@@ -936,5 +936,6 @@ the absent-tools list in the catalog is normative and the battery carries it.
   growth and stale entries, and each split rides its own PR like the campaign's did.
 - **The panel's "max 30 lines per function" rule is a gate.** It got its baseline on
   2026-12-10: `tests/panelFunctionLength.test.js` over `tests/baselines/js-code-length.txt`
-  — 129 entries at this writing (largest `panel/js/wiring.js::initRoutes` at 142), same
+  — 128 entries at this writing, measured 2026-12-16 (largest
+  `panel/js/blockMenu.js::initBlockMenu` at 309), same
   two-direction ratchet as the PHP ledgers.
