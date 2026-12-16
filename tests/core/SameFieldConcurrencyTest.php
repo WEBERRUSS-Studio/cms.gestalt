@@ -40,7 +40,7 @@ use PHPUnit\Framework\TestCase;
  *   - the entry identity survives both saves.
  *
  * Everything runs in the scratch collection root (CONTENT_COLLECTIONS_DIR
- * under tests/tmp/ — Decisions 0014/0016), mirroring RevisionTest's fixture.
+ * under tests/tmp/), mirroring RevisionTest's fixture.
  */
 final class SameFieldConcurrencyTest extends TestCase
 {

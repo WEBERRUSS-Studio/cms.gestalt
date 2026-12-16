@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
  * The rules these tests pin lived in the endpoint files before the move; every
  * message, status and result key is the endpoint's wire shape, asserted here so
  * a rewrite cannot quietly change it. The diff fixtures live under tests/tmp
- * (decisions 0014/0016: nothing versioned is ever written).
+ * (nothing versioned is ever written).
  */
 final class LocaleConfigTest extends TestCase
 {

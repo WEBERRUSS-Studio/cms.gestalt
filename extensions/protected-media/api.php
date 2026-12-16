@@ -19,8 +19,7 @@ declare(strict_types=1);
  * Emission is the one path (Decision 0052): jsonApiSuccess()/jsonApiError().
  * State resolves against the installation via lib/bootstrap's
  * protected_media_boot(); the endpoint test harness redirects the runtime
- * dir (the library's test seam) so no write lands in the repository
- * (decisions 0014/0016).
+ * dir (the library's test seam) so no write lands in the repository.
  */
 
 require_once dirname(__DIR__, 2) . '/api/bootstrap.php';
@@ -34,7 +33,7 @@ use ProtectedMedia\TokenService;
 // State resolves against the installation through lib/bootstrap's
 // protected_media_boot() — in production BASE_PATH and __DIR__ are the same
 // root. The endpoint test harness redirects the runtime dir (the library's
-// test seam) so no write ever lands in the repository (decisions 0014/0016).
+// test seam) so no write ever lands in the repository.
 
 $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 

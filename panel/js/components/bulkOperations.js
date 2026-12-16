@@ -105,7 +105,7 @@
 	const bulkCopyUrls = () => {
 		const selected = store.get("selectedFiles");
 		// Project root as seen by the browser (window.BASE_URL is derived from
-		// location.pathname in the panel bootstrap — proxy-proof, decision 0005).
+		// location.pathname in the panel bootstrap — proxy-proof).
 		const baseUrl = window.location.origin + (window.BASE_URL || "");
 		const urls = selected.map((f) => baseUrl + "/uploads/" + f).join("\n");
 

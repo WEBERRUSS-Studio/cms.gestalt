@@ -20,7 +20,7 @@ use PHPUnit\Framework\TestCase;
  * Child-process mechanics as ExtensionSettingsEndpointTest: the session is
  * the admin the endpoint serves, CSRF via the X-CSRF-Token header, the body
  * travels as $_POST. The scratch BASE_PATH carries the seeded config and the
- * token store, so nothing lands in the repository (decisions 0014/0016).
+ * token store, so nothing lands in the repository.
  */
 final class TokenPanelWireTest extends TestCase
 {

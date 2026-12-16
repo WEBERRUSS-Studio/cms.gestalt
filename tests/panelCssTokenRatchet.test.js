@@ -15,8 +15,7 @@
  * unnoticed, and the debt number was never recorded anywhere a test reads.
  * This is that test. It is the gate half of the ops-board row QUALITY-44;
  * the design decisions the inventory feeds (which hex becomes a new token,
- * which cascade an !important papers over) stay with the design model —
- * Decisions 0027/0028 — and travel in the PR description, not here.
+ * which cascade an !important papers over) stay with the design model — and travel in the PR description, not here.
  *
  * What the gate measures (the numbers, not the opinions):
  *

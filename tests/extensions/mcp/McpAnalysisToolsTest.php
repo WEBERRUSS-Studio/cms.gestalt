@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
  *
  * Child-process mechanics as McpReadToolsTest: BASE_PATH points at a scratch
  * instance root (symlink mirror) before the bootstrap's guarded define, so
- * nothing a request writes lands in the repository (decisions 0014/0016). On
+ * nothing a request writes lands in the repository. On
  * top of that mirror this harness seeds a fixture with KNOWN gaps planted —
  * a missing required field, a missing translation, a duplicate title, stale
  * mtimes, an image without (any) alt text — and asserts each report answers

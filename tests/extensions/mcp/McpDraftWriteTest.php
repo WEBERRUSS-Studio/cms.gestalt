@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
  *
  * Child-process mechanics as McpReadToolsTest: BASE_PATH points at a scratch
  * instance root (symlink mirror) before the bootstrap's guarded define, so
- * nothing a request writes lands in the repository (decisions 0014/0016). The
+ * nothing a request writes lands in the repository. The
  * fixture plants a draft and a published entry, a page and an upload — and
  * the pins measure the invariant at the seam: an MCP write never changes
  * published content in place (criterion 2, proven byte-identical, not

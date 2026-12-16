@@ -19,7 +19,7 @@ use PHPUnit\Framework\TestCase;
  * order included, which only an end-to-end call can catch.
  *
  * Same child-process mechanics as LocalesConfigLockTest: fake session and
- * CSRF pool, scratch config (decision 0016), everything past api/bootstrap.php
+ * CSRF pool, scratch config, everything past api/bootstrap.php
  * is the production code path. The status line comes from a shutdown function,
  * because the endpoint decides the code and then exits.
  */
@@ -195,7 +195,7 @@ final class LocalesEndpointActionsTest extends TestCase
     }
 
     /**
-     * Scratch config — never the real site/config.php (decision 0016).
+     * Scratch config — never the real site/config.php.
      */
     private function writeConfig(): void
     {

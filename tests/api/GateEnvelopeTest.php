@@ -23,7 +23,7 @@ use PHPUnit\Framework\TestCase;
  *
  * Child-process mechanics as TokenPanelWireTest: the session is the user the
  * endpoint serves; the scratch BASE_PATH carries the seeded config, so nothing
- * lands in the repository (decisions 0014/0016).
+ * lands in the repository.
  */
 final class GateEnvelopeTest extends TestCase
 {

@@ -19,7 +19,7 @@ use PHPUnit\Framework\TestCase;
  * `softDeletes: true`, and with it the recoverability of every later delete.
  *
  * Fixtures live in the content scratch tree (tests/tmp/content, rebuilt every
- * run — decision 0016) under a unique slug, like CollectionFileConfigTest.
+ * run) under a unique slug, like CollectionFileConfigTest.
  */
 final class CollectionConfigMergeTest extends TestCase
 {

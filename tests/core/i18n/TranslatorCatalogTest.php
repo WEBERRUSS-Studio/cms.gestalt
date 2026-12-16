@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
  * (the hardcoded SITE_DIR/PANEL_DIR became parameters so fixtures can point at
  * them), and catalogWithFallback() is the panel-catalog fallback chain that
  * api/locales/ui.php carried itself — the classification note put the chain in
- * the Translator. Fixtures live under tests/tmp (decisions 0014/0016).
+ * the Translator. Fixtures live under tests/tmp.
  */
 final class TranslatorCatalogTest extends TestCase
 {

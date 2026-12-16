@@ -253,7 +253,7 @@ class FieldGroupRegistryTest extends TestCase
         // not exist in that namespace — a runtime fatal waiting for the
         // first admin who adds a group. The instance is built around a
         // scratch directory instead of site/fields/, so no run ever
-        // writes versioned state (decisions 0014/0016).
+        // writes versioned state.
         $dir = BASE_PATH . '/tests/tmp/field-group-load-' . uniqid() . '/fields';
         mkdir($dir, 0o777, true);
         file_put_contents(

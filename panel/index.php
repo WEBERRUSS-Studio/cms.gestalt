@@ -19,7 +19,7 @@ if (!defined('BASE_PATH')) {
     define('BASE_PATH', dirname(__DIR__));
 }
 // Calculate the panel's base URL from REQUEST_URI (fallback only).
-// Emitted URLs are RELATIVE (decision 0005 pattern): reverse proxies may
+// Emitted URLs are RELATIVE: reverse proxies may
 // prepend the site subpath to the backend URI, so an absolute base derived
 // here can be doubled and would 404 every asset (the "unstyled panel"
 // defect). The document URL always ends in the panel directory, so

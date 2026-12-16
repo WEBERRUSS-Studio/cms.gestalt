@@ -221,7 +221,7 @@ class Autoloader
      * shipped twice is refused — absent from the map, recorded in `refused`.
      * The loader's unit seam (QUALITY-42 subtask 4), public for the contract
      * test, which builds a scratch tree (never a fixture under tracked
-     * modules/ — decisions 0014/0016).
+     * modules/).
      *
      * @return array{map: array<string, string>, refused: array<string, list<string>>}
      */

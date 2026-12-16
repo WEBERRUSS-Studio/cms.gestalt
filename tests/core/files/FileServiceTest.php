@@ -43,7 +43,7 @@ final class FileServiceTest extends TestCase
         // its directory against UPLOADS_DIR whenever that resolves
         // (core/files/file.php) — so the scratch root lives INSIDE the real
         // uploads directory, runtime-generated like every other fixture
-        // (decisions 0014/0016) and removed with the test. Escape targets stay
+        // and removed with the test. Escape targets stay
         // in the system temp dir, outside both roots.
         if (!is_dir(UPLOADS_DIR)) {
             mkdir(UPLOADS_DIR, 0755, true);

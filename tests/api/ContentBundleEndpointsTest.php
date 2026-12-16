@@ -19,8 +19,7 @@ use gestalt\utils\YamlParser;
  * fails here and not in the browser.
  *
  * Same child-process mechanics as LocalesEndpointActionsTest (wave 2): fake
- * session and CSRF pool, scratch config and scratch content tree (decision
- * 0016 — nothing here writes to the real content/), cache disabled so the
+ * session and CSRF pool, scratch config and scratch content tree (nothing here writes to the real content/), cache disabled so the
  * fixtures are what the endpoints see, everything past api/bootstrap.php is
  * the production code path. The status line comes from a shutdown function,
  * because the endpoints decide the code and then exit.
@@ -497,7 +496,7 @@ final class ContentBundleEndpointsTest extends TestCase
     // ========================
 
     /**
-     * Scratch config — never the real site/config.php (decision 0016). Cache
+     * Scratch config — never the real site/config.php. Cache
      * off: the fixtures are what the endpoints see, and nothing here may
      * write to the shared .cache/.
      */
