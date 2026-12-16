@@ -282,6 +282,35 @@ describe("renderPageEditor — the block-editor path", () => {
 			'<option value="landing" selected=""',
 		);
 	});
+
+	// PANELUI-13 (issue #506): the history button's template string never
+	// closed its <button tag — the icon's svg attributes leaked into the
+	// button tag and no icon rendered. The pin covers the whole header
+	// button family: every button the header renders must be well-formed
+	// (open tag closed before its content, icon a real child element).
+	test("the header buttons' markup is well-formed — no leaked icon attrs", () => {
+		const { api, contentArea } = initEditor();
+		api.renderPageEditor({ slug: "about", content: {} });
+
+		const buttons = contentArea.querySelectorAll(
+			'[data-action^="open"], [data-action^="delete"]',
+		);
+		expect(buttons.length).toBeGreaterThan(0);
+
+		for (const button of buttons) {
+			// The icon must be a real element inside the button — under the
+			// unclosed-tag shape the svg's attributes leak into the button
+			// tag instead and no svg child exists.
+			expect(button.querySelector("svg")).not.toBeNull();
+			// And the button's own attributes carry no svg leakage.
+			for (const attr of button.attributes) {
+				expect(attr.name).not.toMatch(/^</);
+				expect(attr.name).not.toBe("xmlns");
+				expect(attr.name).not.toBe("viewBox");
+				expect(attr.name).not.toBe("stroke");
+			}
+		}
+	});
 });
 
 describe("renderPageEditor — the blueprint path", () => {
