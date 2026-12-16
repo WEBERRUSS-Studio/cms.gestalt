@@ -131,8 +131,9 @@ PROTECTED_PATHS=(
     # file is the probe (the file-is-the-finding rule), directory + file.
     "/extensions/demo-design/templates/"
     "/extensions/demo-design/templates/news-item.php"
-    # The generated published mirror (bin/publish-github.sh): a second copy of
-    # the application inside the served root. /github/.git is the worktree
+    # Historical shape, kept refused as defense: the pre-cutover generated published
+    # mirror (its tool retired by Decision 0048, 2026-12-11) put a second copy of
+    # the application inside the served root. /github/.git was the worktree
     # pointer — a dot file with no trailing slash, the shape the root-anchored
     # dot rule misses (measured 2026-12-07: it answered 200 with the
     # installation's absolute path, while /content/pages answered 403).

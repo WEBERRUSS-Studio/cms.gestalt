@@ -3,9 +3,8 @@
 For people changing Core, writing a module or an extension, or operating the
 server this runs on. Assumes you can read PHP and have a checkout.
 
-Current as of main `8b670f8c`, 2026-12-13. The binding rules are `AGENTS.md`
-(development repository — see the note on `bin/` under Verification) and
-[`.agents/rules/`](../.agents/rules/); decisions are
+Current as of main `8b670f8c`, 2026-12-13. The binding rules are this repository's
+`AGENTS.md` and [`.agents/rules/`](../.agents/rules/); decisions are
 [`.agents/decisions/`](../.agents/decisions/). Where this page and those
 disagree, they win.
 
@@ -702,17 +701,17 @@ to the same terminal door. Neither duplicates the other.
   front-controller fallback for human frontend URLs.
 - **Confidentiality is carried by shipped rules**, not by the host: the deny
   sets live in `nginx.conf` and `.htaccess`, and the product ships them (the
-  rule and the measurement behind it are in the development repository's
+  rule and the measurement behind it are in this repository's
   `AGENTS.md` § Deployment target — publicly they are in `changelog.md` and
   pinned by `tests/core/HtaccessSyntaxTest.php`; a parent `.htaccess` is not
   final). Check the running server, not the file:
   `bin/check-public-paths.sh "$DEV_URL"` exits 1 if a protected path answers —
-  it is release tooling under `bin/`, which is development-repository only
-  (measured 2026-12-08: `bin/publish-github.sh --list HEAD` answers 564 paths,
-  none under `bin/`). From a published checkout, probe the same paths with
-  `curl` against the two shipped configs and expect 403/404. A default nginx or
-  Apache serves `content/`, `.env`, `.logs/`, `.backups/` and the dependency
-  inventory.
+  `bin/` is tracked here and ships in the install artifact (the one allowlist
+  `bin/publish-paths.txt` decides the release set; `tests/core/PublishPathsTest.php`
+  refuses an unlisted top-level path). From a published checkout, probe the same
+  paths with `curl` against the two shipped configs and expect 403/404. A default
+  nginx or Apache serves `content/`, `.env`, `.logs/`, `.backups/` and the
+  dependency inventory.
 - **One bad file degrades one entry, never a collection** (QUALITY-75): a
   content read that cannot place a line or cannot open a file skips THAT entry
   or THAT line with one named warning, and the listing — and every page that
@@ -760,24 +759,24 @@ to the same terminal door. Neither duplicates the other.
 
 | Layer | Command | What it proves |
 | --- | --- | --- |
-| PHP | `php vendor/bin/phpunit` | Core + modules + API behavior — 2,150 tests on main as of 2026-12-09 |
-| Panel JS | `npx jest --ci` | panel logic in isolation — 504 tests |
+| PHP | `php vendor/bin/phpunit` | Core + modules + API behavior (the suite reports its own current count — prose does not carry a number that ages per merge) |
+| Panel JS | `npx jest --ci` | panel logic in isolation |
 | Panel E2E | `npx playwright test --config tests/e2e/playwright.config.js` | real browser against a `php -S` instance of **this** tree (port 8123); asserts zero console errors |
-| Public paths | `bin/check-public-paths.sh <base-url>` (development repository) | the running server refuses protected paths |
-| Dependency audit | `bin/security-audit.sh` (development repository) | no high/critical advisory in `composer.lock` or `package-lock.json` |
+| Public paths | `bin/check-public-paths.sh <base-url>` | the running server refuses protected paths |
+| Dependency audit | `bin/sca-baseline.sh` | advisory diff against the shrink-only baseline (the `sca` CI job); `bin/security-audit.sh` is the same audit in full, for where the network lives |
 | HTTP smoke | `curl -sf "$DEV_URL/index.php"`, `…/panel/` | no 500 |
 
 CI (`.github/workflows/ci.yml`) runs `php -l`, PHPUnit on the floor matrix (PHP 8.3
 and 8.4), PHPUnit Coverage (PHP 8.4), PHPStan (PHP 8.4), Jest (panel JS), E2E (panel,
-Playwright) and the secret scan on every PR and every push to main.
+Playwright), the secret scan (tree + history + messages) and the dependency audit
+(the `sca` job) on every PR and every push to main.
 
-The dependency audit is deliberately **not** a fifth CI job: both advisory
-sources are network fetches and this forge's runner has no reliable egress (task
-row QUALITY-22 — eight job logs die fetching `actions/checkout`), so a CI audit
-step would be a no-op nobody notices. It runs where there is a route — before
-every release, or cron'd on such a host — and
-`tests/core/SecurityAuditGateTest.php` audits the real lockfiles from inside the
-PHPUnit job as soon as one exists (skipped, with the reason, when not).
+The dependency audit is a CI job since the security board's SEC-08: `bin/sca-baseline.sh`
+audits both lockfiles against `tests/baselines/sca-advisories.txt`, a **shrink-only**
+ledger — a new advisory reddens the pipeline, clearing one shrinks the ledger, and an
+unparseable audit output fails instead of skipping. `tests/core/SecurityAuditGateTest.php`
+still audits the real lockfiles from inside the PHPUnit job when one exists (skipped,
+with the reason, when offline).
 
 Two verification habits the project paid for:
 
@@ -922,15 +921,18 @@ the absent-tools list in the catalog is normative and the battery carries it.
   the run, a stale entry fails the gate test. What it paid for on its first run
   is listed in `changelog.md` (ARCH-01): `php -l` parses, it does not resolve
   types.
-- **41 method bodies exceed the 50-line limit** and sit in the baseline
-  (`tests/baselines/code-length.txt`) — debt worked off one entry per change,
-  largest first: `core/update/updater.php::applyUpdate` at 228 lines. The count
-  is checked both ways: a new long body fails the suite, and a listed body that
-  came back inside the limit fails until its line is deleted.
-- **19 files exceed the 600-line file ceiling** and sit in
-  `tests/baselines/file-length.txt` — the largest `panel/js/app.js` at 11,155
-  lines. Splitting them is the panel route waves' and QUALITY-05/08's work; the
-  ratchet refuses growth and stale entries in the meantime.
-- **The panel's "max 30 lines per function" rule is unmeasured** — the same
-  failure mode the PHP rules had before their baselines. Until it gets one, it
-  is a convention, not a gate.
+- **Method-body length is a gated debt ledger.** The rule is 50 lines per body;
+  `tests/baselines/code-length.txt` is the debt — 35 entries at this writing (2026-12-16,
+  largest `modules/content/src/entries/search-relevance.php::score` at 119). The count is
+  checked both ways: a new long body fails the suite, and a listed body that came back
+  inside the limit fails until its line is deleted — so the ledger only shrinks. Prose
+  does not carry the numbers: the ledger sorts by size and the gate keeps it honest.
+- **File-length debt is four entries, not nineteen.** The godfile campaign (board closed
+  2026-12-12) emptied the old 19-file ledger; the 2026-12-15 merge wave grew four files
+  back over the 600-line ceiling. `tests/baselines/file-length.txt` is the ledger —
+  4 entries at this writing (largest `core/router.php` at 686); the ratchet refuses
+  growth and stale entries, and each split rides its own PR like the campaign's did.
+- **The panel's "max 30 lines per function" rule is a gate.** It got its baseline on
+  2026-12-10: `tests/panelFunctionLength.test.js` over `tests/baselines/js-code-length.txt`
+  — 129 entries at this writing (largest `panel/js/wiring.js::initRoutes` at 142), same
+  two-direction ratchet as the PHP ledgers.
