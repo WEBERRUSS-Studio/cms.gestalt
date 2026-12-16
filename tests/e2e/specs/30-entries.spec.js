@@ -406,6 +406,31 @@ test.describe("Entries", () => {
 			),
 		).toBeVisible({ timeout: 15000 });
 	});
+
+	// PANELUI-14 (issue #514): the confirm named a reversibility the API
+	// does not perform — "This cannot be undone" while the delete wire
+	// moves soft-delete collections' entries to the trash (the entry is
+	// observed IN trash after "deleted."). The confirm now names the trash
+	// and both outcomes; the old sentence carried no "trash" — this
+	// assertion reddens on revert. Cancelled: the pin measures the
+	// question, not the deletion.
+	test("the delete confirm names the trash — the reversal the API performs", async ({
+		page,
+	}) => {
+		const title = panel.unique("E2E Korb-Pin");
+		await createEntry(page, NEWS, title);
+		await panel.goto(page, `#/collections/${NEWS}`);
+		const row = page.locator("#content-area tbody tr", {
+			hasText: title.slice(0, 20),
+		});
+		await expect(row).toBeVisible();
+		await row.locator('[data-action="deleteEntry"]').click();
+		const dialog = page.locator("#confirm-dialog");
+		await expect(dialog).toBeVisible();
+		await expect(page.locator("#confirm-message")).toContainText(/trash/i);
+		await page.click("#confirm-cancel");
+		await expect(dialog).toBeHidden();
+	});
 });
 
 test.describe("Entry translations", () => {

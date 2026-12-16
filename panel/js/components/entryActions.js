@@ -494,10 +494,13 @@
 					// Translation save — show locale-specific toast
 					const localeObj = availableLocales.find((l) => l.code === currentLocale);
 					const localeName = localeObj?.name || currentLocale;
-					showToast(`Translation for ${localeName} saved.`, "success");
+					// PANELUI-14 (issue #514): the toasts come from the catalog.
+					showToast(i18n.t("toast.translation_saved", { locale: localeName }), "success");
 				} else {
 					showToast(
-						entryId ? "Entry updated successfully." : "Entry created successfully.",
+						entryId
+							? i18n.t("toast.entry_updated")
+							: i18n.t("toast.entry_created"),
 						"success",
 					);
 				}
@@ -575,15 +578,28 @@
 		});
 	};
 
+	// PANELUI-14 (issue #514): the confirm named a reversibility the API does
+	// not perform — soft-delete collections' entries move to the trash. The
+	// client cannot know softDeletes before the action (not in the
+	// collections list wire), so the confirm names the trash and both
+	// outcomes; the outcome message names what the API actually did — the
+	// trashed flag the client used to ignore.
+	const confirmEntryDelete = (entryId) =>
+		showConfirm(i18n.t("confirm.delete_entry", { id: entryId }));
+
+	const entryDeleteOutcome = (result, entryId) =>
+		result.trashed
+			? i18n.t("toast.entry_trashed", { id: entryId })
+			: i18n.t("toast.entry_deleted", { id: entryId });
+
 	const deleteEntry = async (collectionName, entryId) => {
-		if (!(await showConfirm(`Delete entry "${entryId}"? This cannot be undone.`)))
-			return;
+		if (!(await confirmEntryDelete(entryId))) return;
 
 		showLoading();
 		try {
 			const result = await store.deleteEntry(collectionName, entryId);
 			if (result?.success) {
-				showToast(`Entry "${entryId}" deleted.`, "success");
+				showToast(entryDeleteOutcome(result, entryId), "success");
 				const targetHash = "/collections/" + collectionName;
 				if (window.location.pathname === targetHash) {
 					// Already on the list — navigate won't fire hashchange, force refresh
@@ -592,7 +608,7 @@
 					router.navigate(targetHash);
 				}
 			} else {
-				showToast(result?.message || "Failed to delete entry.", "error");
+				showToast(result?.message || i18n.t("toast.failed_delete_entry"), "error");
 			}
 		} finally {
 			hideLoading();

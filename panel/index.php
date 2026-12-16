@@ -111,6 +111,10 @@ if (!Auth::check()) {
     $preauthKeys = [
         'login-subtitle', 'login-username', 'login-password', 'login-sign-in',
         'login.signing_in', 'sign-in', 'error.login_failed',
+        // PANELUI-14 (issue #514): the lockout happens pre-auth — the
+        // subset must carry the three lockout keys or the message falls
+        // through to the key.
+        'login.lockout_seconds', 'login.lockout_minute', 'login.lockout_minutes',
     ];
     $preauthLocale = Locale::current();
     $preauthDefault = config('locale.default_locale', 'en');
@@ -279,7 +283,7 @@ $panelCss = require __DIR__ . '/css-links.php';
             <div class="confirm-icon" id="confirm-icon">
                 <i data-lucide="alert-triangle" width="48" height="48"></i>
             </div>
-            <h3 id="confirm-title">Are you sure?</h3>
+            <h3 id="confirm-title" data-i18n="confirm-title">Are you sure?</h3>
             <p id="confirm-message" class="confirm-message"></p>
             <div class="confirm-actions">
                 <button class="btn btn-outline" id="confirm-cancel" data-i18n="action.cancel">Cancel</button>
@@ -308,7 +312,7 @@ $panelCss = require __DIR__ . '/css-links.php';
     <!-- Prompt Dialog -->
     <div id="prompt-dialog" class="modal-overlay is-hidden">
         <div class="modal confirm-modal" role="dialog" aria-modal="true" aria-labelledby="prompt-title">
-            <h3 id="prompt-title">Enter a value</h3>
+            <h3 id="prompt-title" data-i18n="prompt.title">Enter a value</h3>
             <p id="prompt-message" class="confirm-message"></p>
             <input type="text" id="prompt-input" class="prompt-input">
             <div class="confirm-actions">
@@ -324,7 +328,7 @@ $panelCss = require __DIR__ . '/css-links.php';
             <div class="confirm-icon" id="typeconfirm-icon">
                 <i data-lucide="alert-triangle" width="48" height="48"></i>
             </div>
-            <h3 id="typeconfirm-title">Type to confirm</h3>
+            <h3 id="typeconfirm-title" data-i18n="confirm.type_to_confirm_title">Type to confirm</h3>
             <p id="typeconfirm-message" class="confirm-message"></p>
             <label id="typeconfirm-hint" class="typeconfirm-hint" for="typeconfirm-input"></label>
             <input type="text" id="typeconfirm-input" class="prompt-input" autocomplete="off" autocapitalize="off" spellcheck="false">

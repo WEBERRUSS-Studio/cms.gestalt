@@ -213,7 +213,22 @@ describe("Store", () => {
 	// can act on — the 429 carries retryAfter (seconds until the window
 	// resets); naming it removes the blind wait. The vague "later" sentence
 	// is replaced, not appended to.
+	//
+	// PANELUI-14 (issue #514): the message comes from the catalog — the wave
+	// moved the hardcoded English into the translation tables. These tests
+	// seed a real I18n from the en catalog, so the assertions measure the
+	// wiring (catalog string + interpolation), not a code string.
+	const seedCatalogI18n = () => {
+		const { I18n } = require("../panel/js/i18n.js");
+		window.i18n = new I18n();
+		window.i18n.init({
+			locale: "en",
+			translations: { en: require("../panel/translations/en.json") },
+		});
+	};
+
 	test("login lockout names the wait in minutes", async () => {
+		seedCatalogI18n();
 		const locked = new Error("Too many login attempts. Please try again later.");
 		locked.status = 429;
 		locked.body = { success: false, message: locked.message, retryAfter: 265 };
@@ -227,6 +242,7 @@ describe("Store", () => {
 	});
 
 	test("login lockout names the seconds under a minute", async () => {
+		seedCatalogI18n();
 		const locked = new Error("Too many login attempts. Please try again later.");
 		locked.status = 429;
 		locked.body = { success: false, message: locked.message, retryAfter: 45 };
@@ -238,6 +254,7 @@ describe("Store", () => {
 	});
 
 	test("login lockout singularises the one-minute arm", async () => {
+		seedCatalogI18n();
 		const locked = new Error("Too many login attempts. Please try again later.");
 		locked.status = 429;
 		locked.body = { success: false, message: locked.message, retryAfter: 60 };

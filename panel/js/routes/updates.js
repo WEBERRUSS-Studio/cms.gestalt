@@ -45,10 +45,10 @@ export function register(router, ctx) {
 
 		contentArea.innerHTML = `
 			<div class="page-list-header">
-				<h3>System Updates</h3>
+				<h3>${escapeHtml(i18n.t("updates.title"))}</h3>
 			</div>
 			<div id="update-status">
-				<div class="alert alert-info">Loading update info...</div>
+				<div class="alert alert-info">${escapeHtml(i18n.t("updates.loading"))}</div>
 			</div>
 		`;
 		// info.php carries what the check does not: the channel this installation

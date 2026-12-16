@@ -71,7 +71,7 @@
 				revisions.forEach((rev, index) => {
 					const date = rev.createdAtFormatted || "unknown";
 					const author = rev.changedBy || "unknown";
-					const summary = rev.changeSummary || "no summary";
+					const summary = rev.changeSummary || i18n.t("revision.no_summary");
 					const revId = rev.version || "";
 					// EDT-06: the two legs a selection answers — older → this
 					// and this → newer, when the neighbours exist.
@@ -86,7 +86,7 @@
                             <div class="revision-summary">${escapeHtml(summary)}</div>
                             <div class="revision-actions">
                                 <button class="btn btn-sm btn-outline" data-action="showRevisionDiff" data-params='{"collectionName":"${escapeHtml(collectionName)}","entryId":"${escapeHtml(entryId)}","version":${revId},"older":${older ?? "null"},"newer":${newer ?? "null"}}'>${escapeHtml(i18n.t("revision.what_changed"))}</button>
-                                <button class="btn btn-sm btn-outline" data-action="restoreRevision" data-params='{"collectionName":"${escapeHtml(collectionName)}","entryId":"${escapeHtml(entryId)}","revisionId":${revId}}'>Restore</button>
+                                <button class="btn btn-sm btn-outline" data-action="restoreRevision" data-params='{"collectionName":"${escapeHtml(collectionName)}","entryId":"${escapeHtml(entryId)}","revisionId":${revId}}'>${escapeHtml(i18n.t("revision.restore"))}</button>
                             </div>
                         </div>`;
 				});
@@ -209,7 +209,7 @@
 				revisions.forEach((rev) => {
 					const date = rev.createdAtFormatted || "unknown";
 					const author = rev.changedBy || "unknown";
-					const summary = rev.changeSummary || "no summary";
+					const summary = rev.changeSummary || i18n.t("revision.no_summary");
 					const revId = rev.version || "";
 					html += `
 						<div class="revision-item">
@@ -219,7 +219,7 @@
 							</div>
 							<div class="revision-summary">${escapeHtml(summary)}</div>
 							<div class="revision-actions">
-								<button class="btn btn-sm btn-outline" data-action="restorePageRevision" data-params='{"pageSlug":"${escapeHtml(pageSlug)}","revisionId":${revId}}'>Restore</button>
+								<button class="btn btn-sm btn-outline" data-action="restorePageRevision" data-params='{"pageSlug":"${escapeHtml(pageSlug)}","revisionId":${revId}}'>${escapeHtml(i18n.t("revision.restore"))}</button>
 							</div>
 						</div>`;
 				});
@@ -245,9 +245,7 @@
 	 */
 	const restorePageRevision = async (pageSlug, revisionId) => {
 		if (
-			!(await showConfirm(
-				"Restore this revision? Current changes will be saved as a new revision.",
-			))
+			!(await showConfirm(i18n.t("revision.restore_confirm")))
 		)
 			return;
 		showLoading();
@@ -273,7 +271,7 @@
 		// EDT-06: the confirm keeps its standing sentence and gains what the
 		// restore would undo — the field names between the target and the
 		// latest version, fetched on demand. A failed fetch keeps the sentence.
-		let message = "Restore this revision? Current changes will be saved as a new revision.";
+		let message = i18n.t("revision.restore_confirm");
 		try {
 			const revisions = await store.loadRevisions(collectionName, entryId);
 			const latest = Math.max(...revisions.map((rev) => rev.version || 0));

@@ -216,7 +216,10 @@ panel/js/components/blueprintSavePreview.js::saveBlueprint 63
 # the wire puts the entry (the create wire double-wraps; the one-level-up read
 # sent the creator to the list). The growth is the fix's comment + the
 # envelope read; measured, corrected here per the ratchet's rule.
-panel/js/components/entryActions.js::saveEntry 156
+# 2026-12-16 +3 lines: PANELUI-14 — the save toasts read the catalog
+# (toast.entry_updated / toast.entry_created / toast.translation_saved);
+# measured, corrected here per the ratchet's rule.
+panel/js/components/entryActions.js::saveEntry 159
 # 2026-12-12 +3 lines: QUALITY-52 wave A — the structure-aware payload note.
 # 2026-12-12 — GODFILE-22 stage 4 (issue #183): the Page Actions region moved
 # to components/pageActions.js; the two rows re-path into the module (counts
@@ -234,11 +237,16 @@ panel/js/components/userTokenActions.js::showCreateUserModal 38
 panel/js/components/userTokenActions.js::showEditUserModal 39
 panel/js/components/entryActions.js::showFieldError 38
 panel/js/components/blueprintFieldCrud.js::showFieldTypeSelector 50
-panel/js/components/utilities.js::showToast 60
+# 2026-12-16 +3 lines: PANELUI-14 — the toast titles read the catalog
+# (toast.title_*); measured, corrected here per the ratchet's rule.
+panel/js/components/utilities.js::showToast 63
 # 2026-12-12 +1 line: QUALITY-52 wave B — the modal-close button carries a name.
 panel/js/components/userTokenActions.js::showTokenResultModal 33
 panel/js/components/entrySort.js::sortEntries 68
-panel/js/components/fileArea.js::startFolderRename 35
+# 2026-12-16 +3 lines: PANELUI-14 — the folder-rename buttons read the
+# catalog (action.save / action.cancel); measured, corrected here per the
+# ratchet's rule.
+panel/js/components/fileArea.js::startFolderRename 38
 panel/js/components/fileArea.js::startRename 36
 panel/js/pageLocale.js::switchPageToLocaleWithCreate 52
 panel/js/components/bulkOperations.js::updateBulkActionBar 38

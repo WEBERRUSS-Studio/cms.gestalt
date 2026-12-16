@@ -350,11 +350,14 @@
 			info: "info",
 		};
 
+		// PANELUI-14 (issue #514): the toast titles come from the catalog —
+		// the hardcoded English map sat outside it while the wave's sites
+		// were being wired.
 		const titles = {
-			success: "Success",
-			error: "Error",
-			warning: "Warning",
-			info: "Info",
+			success: i18n.t("toast.title_success"),
+			error: i18n.t("toast.title_error"),
+			warning: i18n.t("toast.title_warning"),
+			info: i18n.t("toast.title_info"),
 		};
 
 		toast.innerHTML = `
