@@ -129,7 +129,11 @@ modules/content/src/entries/entry-locale-lifecycle.php path-accessor 1
 modules/content/src/entries/revision.php content-const 7
 modules/content/src/entries/revision.php scandir 5
 # Trash: trashed-entry store under CONTENT_TRASH_DIR, entry-dir based moves.
-modules/content/src/entries/trashed-entry.php content-const 8
+# QUALITY-93 grew the count by one, carried here per the header: nameCollision()
+# reads the trash directory to see whether the trashed content still sits there
+# while the name is occupied — the store's own coupling class, inside the
+# store's own file (the collision check is the restore contract's other half).
+modules/content/src/entries/trashed-entry.php content-const 9
 modules/content/src/entries/trashed-entry.php path-accessor 2
 modules/content/src/entries/trashed-entry.php scandir 4
 # EXIT-02 (Decision 0061): the manifest builder is the inventory reader —
