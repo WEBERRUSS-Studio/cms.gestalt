@@ -21,7 +21,7 @@ use gestalt\tests\TestCase;
  * rule still bites when the declaration is gone (the house non-vacuity
  * pattern — QUALITY-04/16/17).
  *
- * The fixture lives in the scratch tree (Decisions 0014/0016 shape): a fake
+ * The fixture lives in the scratch tree: a fake
  * module under the tracked `modules/` would be DISCOVERED by production code —
  * the fixture proves the seam without shipping into it (the row's DoD).
  */

@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
  * define. The one addition the webhooks harness does not need: the endpoint
  * resolves state through the extension's runtime dir, so the child redirects
  * it with the library's test seam (useRuntimeDirForTests) before requiring
- * the endpoint — no write ever lands in the repository (decisions 0014/0016).
+ * the endpoint — no write ever lands in the repository.
  *
  * Gate status, per the ship checklist: this endpoint is NOT public — it
  * requires the session, the admin permission and the CSRF token, and it is

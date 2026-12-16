@@ -20,7 +20,7 @@ use PHPUnit\Framework\TestCase;
  * The discovery rule itself (a module is a directory with a `module.json`) is
  * ModuleRegistry's and stays there; this test does not re-prove it, because
  * writing a manifest-less directory under `modules/` during a test run is
- * exactly what decisions 0014/0016 forbid.
+ * exactly what the isolation rules forbid.
  */
 final class AutoloaderTest extends TestCase
 {

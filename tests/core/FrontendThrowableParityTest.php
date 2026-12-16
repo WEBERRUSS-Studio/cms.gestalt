@@ -20,7 +20,7 @@ use PHPUnit\Framework\TestCase;
  *
  * The proof runs the REAL index.php in a child PHP process: BASE_PATH points
  * at this checkout (production core/), CONTENT_DIR/SITE_DIR/CACHE_DIR at a
- * scratch fixture under tests/tmp/ (Decisions 0014/0016/0017 — nothing
+ * scratch fixture under tests/tmp/ (nothing
  * versioned is ever written). The fixture template emits one marker, then
  * raises a TypeError (`strlen(123)` under `declare(strict_types=1)`).
  *

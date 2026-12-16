@@ -12,8 +12,8 @@
  * Stage 2 (issue #156) extends the file family: the file/image src helpers
  * (fileDisplaySrc, imagePreviewSrc) — the stage-2 tangle's pure utility
  * move, the map's "the utility moves to its own module first, then the
- * consumers cut". Both are pure: the only external name is window.BASE_URL
- * (decision 0005). AST-measured precondition (the cut-11 pattern): zero
+ * consumers cut". Both are pure: the only external name is window.BASE_URL.
+ * AST-measured precondition (the cut-11 pattern): zero
  * load-time references to either name in app.js or any component — every
  * consumer resolves through the publications at call time, the escapeHtml
  * precedent.
@@ -217,8 +217,7 @@
 	 * The API returns portable root-absolute paths ('/uploads/x.jpg'), which
 	 * only resolve when the install lives at the web root. Behind the
 	 * production proxy the project root is a subpath, so route the reference
-	 * through window.BASE_URL (derived proxy-proof from location.pathname,
-	 * decision 0005). Legacy BASE_URL-prefixed values and external URLs pass
+	 * through window.BASE_URL (derived proxy-proof from location.pathname).\n\t * Legacy BASE_URL-prefixed values and external URLs pass
 	 * through unchanged — the /uploads/ segment marks the portable part.
 	 */
 	function fileDisplaySrc(url) {

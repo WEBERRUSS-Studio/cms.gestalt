@@ -36,7 +36,7 @@
  *     (both dimensions under) and "narrow" (exactly one dimension under) —
  *     plus the standard's own spacing exception (centre ≥ 24px from every
  *     other target), measured per flagged target. Targets failing size AND
- *     spacing are the designer's batched list (Decisions 0027/0028); the
+ *     spacing are the designer's batched list; the
  *     rest are accepted with the measured reason named — never silently.
  *   - dialogs: focus entry, Tab containment, Escape, focus return.
  *   - jobs: keyboard-only sign-in through the login form itself; a full
@@ -236,7 +236,7 @@ const CONTRAST_SCAN = `(() => {
  * circles around the targets then cannot intersect). "small" = both
  * dimensions under 24; "narrow" = exactly one dimension under. Each flagged
  * target carries spacingOk: the measured exception verdict. Targets failing
- * size AND spacing are the designer's batched list (Decisions 0027/0028);
+ * size AND spacing are the designer's batched list;
  * targets passing via spacing are accepted with the reason named — never a
  * silent pass either way.
  */

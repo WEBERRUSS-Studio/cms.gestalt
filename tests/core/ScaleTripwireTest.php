@@ -33,7 +33,7 @@ use gestalt\tests\TestCase;
  * content root (tests/bootstrap.php points CONTENT_DIR at a fresh copy under
  * tests/tmp/): 300 collection entries, 300 page directories, and 240 revision files
  * (30 entries × 8 revisions — a realistic edit pattern: some entries are edited,
- * most are not). Decisions 0014/0016 apply: the test never writes versioned content
+ * most are not). The isolation rules apply: the test never writes versioned content
  * or the site config; the generated fixture lives and dies inside one test class,
  * and every cache key it touches is flushed afterwards. The fixture is generated
  * (measured: ~30 ms) rather than committed to tests/fixtures/ — 840 versioned files

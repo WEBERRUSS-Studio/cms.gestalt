@@ -25,7 +25,7 @@ use gestalt\Search;
  * entries, N_PAGES page directories, and REV_ENTRIES × REVS_PER_ENTRY
  * revision files — a realistic edit pattern (some entries edited, most not).
  * Generated at runtime into the caller's content root (the suite's scratch
- * copy); the caller owns removal and cache flush (Decisions 0014/0016: the
+ * copy); the caller owns removal and cache flush (the
  * fixture never writes versioned content or the site config).
  *
  * measure() carries the gate's protocol verbatim — median of N runs, the

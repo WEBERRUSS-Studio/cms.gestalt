@@ -13,8 +13,8 @@ use PHPUnit\Framework\TestCase;
  *
  * Child-process mechanics as WebhookApiEndpointTest: BASE_PATH points at a
  * scratch instance root (symlink mirror) before the bootstrap's guarded
- * define, so nothing the request writes lands in the repository
- * (decisions 0014/0016). Two overrides the MCP endpoint needs and webhooks
+ * define, so nothing the request writes lands in the repository.
+ * Two overrides the MCP endpoint needs and webhooks
  * did not: CONTENT_DIR (the token storage lives under it) and
  * SITE_CONFIG_FILE (the scratch config carries the token's bound user).
  *
@@ -55,7 +55,7 @@ final class McpEndpointTest extends TestCase
                 // Real dir with symlinked children, cache/ the one real leaf:
                 // the endpoint's rate-limit bucket lives under BASE_PATH/core/
                 // and must never write through a symlink into the repository
-                // (decisions 0014/0016 — scratch only).
+                // (scratch only).
                 mkdir($this->dir . '/core', 0777, true);
                 foreach (scandir($repo . '/core') ?: [] as $coreEntry) {
                     if ($coreEntry === '.' || $coreEntry === '..' || $coreEntry === 'cache') {

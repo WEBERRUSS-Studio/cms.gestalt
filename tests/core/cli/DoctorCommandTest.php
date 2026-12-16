@@ -677,7 +677,7 @@ final class DoctorCommandTest extends TestCase
     {
         // The row's failure class: with revalidation off, a pull changes
         // nothing served until the pool restarts — the gate names it, the
-        // runbook's restart step closes it. Never a FAIL (0087).
+        // runbook's restart step closes it. Never a FAIL.
         $result = DoctorChecks::opcachePosture(true, true, '0', '0');
 
         $this->assertTrue($result['ok'], 'validate_timestamps=0 is a posture choice, not a defect');

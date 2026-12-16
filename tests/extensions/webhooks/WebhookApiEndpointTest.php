@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
  * Child-process mechanics as in ExtensionSettingsEndpointTest: BASE_PATH is
  * pointed at a scratch instance root (symlink mirror) before the bootstrap's
  * guarded define, so the state file is written in the scratch tree, never in
- * the repository (decisions 0014/0016) — the file lives under
+ * the repository — the file lives under
  * extensions/webhooks/runtime/ and BASE_PATH is what the Store resolves
  * against.
  *

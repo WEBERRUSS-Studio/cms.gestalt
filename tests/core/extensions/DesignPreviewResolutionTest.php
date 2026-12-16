@@ -297,7 +297,7 @@ final class DesignPreviewResolutionTest extends TestCase
         ExtensionManager::instance()->discover();
 
         DesignPreview::begin(Preview::designToken($plain));
-        $this->assertFalse(DesignPreview::active(), 'the preview is a design category (0066), not a door for any package');
+        $this->assertFalse(DesignPreview::active(), 'the preview is a design category, not a door for any package');
     }
 
     // ── no writes, no state ─────────────────────────────────────────────────

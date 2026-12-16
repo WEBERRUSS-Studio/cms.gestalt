@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
  *
  * Child-process mechanics as McpEndpointTest: BASE_PATH points at a scratch
  * instance root (symlink mirror) before the bootstrap's guarded define, so
- * nothing a request writes lands in the repository (decisions 0014/0016). On
+ * nothing a request writes lands in the repository. On
  * top of that mirror this harness seeds a content fixture tree (a collection
  * with entries, a page, a globals collection, uploads) and drives the
  * endpoint the way an MCP client does: tools/list and tools/call over the

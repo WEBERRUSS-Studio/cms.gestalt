@@ -47,8 +47,7 @@ final class ExtensionSettingsEndpointTest extends TestCase
         // touches resolves — the bootstrap loads core/autoloader.php through
         // BASE_PATH (measured). So the instance root mirrors the repository
         // by symlink, with extensions/ the one real scratch directory: the
-        // scan subject and the state-file write never touch the repository
-        // (decisions 0014/0016).
+        // scan subject and the state-file write never touch the repository.
         mkdir($this->extensionsDir, 0777, true);
         $repo = dirname(__DIR__, 2);
         foreach (scandir($repo) ?: [] as $entry) {
@@ -82,8 +81,7 @@ final class ExtensionSettingsEndpointTest extends TestCase
      * Run the endpoint as the admin session it serves. The child defines
      * BASE_PATH to a scratch instance root BEFORE the endpoint's bootstrap
      * runs (the bootstrap guards the define), so the manager scans and the
-     * state file writes land in the scratch tree, never in the repository
-     * (decisions 0014/0016).
+     * state file writes land in the scratch tree, never in the repository.
      */
     private function spawn(string $method, ?array $jsonBody, array $server = []): array
     {

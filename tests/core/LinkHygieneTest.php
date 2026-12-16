@@ -52,6 +52,47 @@ final class LinkHygieneTest extends TestCase
         ],
     ];
 
+    /**
+     * Reviewed citation exceptions: file => [ decision number => reason ].
+     * The gate scans decision records too (QUALITY-91) — records are
+     * immutable, so a citation a record cannot repair is named here instead.
+     * Every entry is proven live by testEveryCitationExceptionStillFires —
+     * the list only shrinks.
+     *
+     * @var array<string, array<string, string>>
+     */
+    private const CITATION_EXCEPTIONS = [
+        '.agents/decisions/0041-published-mirror-is-never-attached.md' => [
+            '0029' =>
+                'immutable record: the citation sits in the record\'s own history prose and the '
+                . 'linked record is a superseded slug (see EXCEPTIONS for the link shape) — named, '
+                . 'not repaired',
+        ],
+        '.agents/decisions/0054-skill-ids-carry-the-product-name.md' => [
+            '0028' =>
+                'immutable record: the citation carries its own inline mitigation ("studio workshop '
+                . 'record, not shipped here") — the reader is told the record is not here',
+        ],
+        '.agents/decisions/0069-password-rotation-kills-stale-credentials.md' => [
+            '0016' =>
+                'immutable record: the citation names the content-identity rule\'s record by number; '
+                . 'the rule\'s substance is stated in the record itself — named, not repaired',
+        ],
+        '.agents/decisions/0079-design-skill-names-only-verified-sources-tool-detail-splits-per-tool.md' => [
+            '0028' =>
+                'immutable record: the record quotes the workshop record\'s own note ("record not '
+                . 'shipped here") — the citation is the quote, mitigated inline',
+        ],
+        'changelog.md' => [
+            '0027' =>
+                'rides the 0.1.0 release notes: [Unreleased] is the file\'s only section and the '
+                . 'release script reads it as the notes body — fix-or-accept is the release act\'s '
+                . 'decision (recorded on the ops checklist 2026-12-16), not this gate\'s. The '
+                . 'exception names this site; any other file, or any other number here, trips the gate.',
+            '0028' => 'the same release-notes site as 0027 — one line, two numbers.',
+        ],
+    ];
+
     public function testEveryRelativeMarkdownLinkResolvesInTheTree(): void
     {
         $dead = [];
@@ -135,39 +176,102 @@ final class LinkHygieneTest extends TestCase
      * scan. The rule (recorded in this tree's own Decision 0079): a public
      * file cites a decision number only when this tree carries the record.
      * The fix is the form 0079 names: state the substance inline, no number.
-     * Decision records themselves are exempt — they are curated here and
-     * their numbered links are already gated by the markdown scan.
-     * Measured false-positive cost after the sweep: zero; no exception list.
+     *
+     * The gate's surface is the rule's whole surface (QUALITY-91, issue
+     * #504): case-insensitive; the plural/list arm reads a decision word
+     * followed by a number list ("Decisions 00NN/00NN", "Decisions 00NN and
+     * 00NN") as citations of every number in the run;
+     * the scan list carries every tracked text shape that can hold a
+     * citation; and decision records are no longer exempt wholesale — their
+     * numbered links are gated by the markdown scan, but their PROSE
+     * citations are not links, and the exemption hid them (measured: four
+     * record sites). Records are immutable, so what they cite is named in
+     * CITATION_EXCEPTIONS with a reason — the list only shrinks, and
+     * testEveryCitationExceptionStillFires keeps it honest.
+     *
+     * No bare-parenthesized arm is measured in: a bare "(00NN)" is
+     * indistinguishable from a version, a count or a port, and a false
+     * positive would fall on every such number. The two measured bare sites
+     * (QUALITY-91's residual set) were swept by hand instead.
      */
     public function testEveryDecisionNumberCitationResolvesInThisTree(): void
     {
         $root = dirname(__DIR__, 2);
         $words = 'Decision';        // split so this file's own source is not a citation
         $path = 'decisions';
-        $citation = '/\b' . $words . '\s+(00\d{2})\b/';
+        $citation = '/\b' . $words . 's?\b\s*((?:00\d{2})(?:\s*(?:,|\/|\band\b)\s*00\d{2})*)\b/i';
         $pointer = '#\.' . 'agents/' . $path . '/(00\d{2})#';
 
         $unresolved = [];
         foreach ($this->trackedTextFiles() as $file) {
-            if (str_starts_with($file, '.agents/' . $path . '/')) {
-                continue;
-            }
             $text = (string) file_get_contents($root . '/' . $file);
-            foreach (array_merge($this->uniqueMatches($citation, $text), $this->uniqueMatches($pointer, $text)) as $number) {
-                $glob = glob($root . '/.agents/' . $path . '/' . $number . '-*.md');
-                if ($glob === [] || $glob === false) {
-                    $unresolved[] = "{$file} cites {$number}";
+            foreach (array_merge($this->uniqueMatches($citation, $text), $this->uniqueMatches($pointer, $text)) as $match) {
+                foreach ($this->numbersIn($match) as $number) {
+                    $glob = glob($root . '/.agents/' . $path . '/' . $number . '-*.md');
+                    if (($glob === [] || $glob === false) && !isset(self::CITATION_EXCEPTIONS[$file][$number])) {
+                        $unresolved[] = "{$file} cites {$number}";
+                    }
                 }
             }
         }
 
         $this->assertSame(
             [],
-            $unresolved,
+            array_values(array_unique($unresolved)),
             'A tracked file cites a decision number this tree does not carry. State the substance '
             . 'inline without the number (the published rule for the public tree), or curate the '
-            . 'record into .agents/' . $path . '/.'
+            . 'record into .agents/' . $path . '/. Records are immutable: name the site in '
+            . 'CITATION_EXCEPTIONS with a reason.'
         );
+    }
+
+    /**
+     * A citation exception is honest only while the site it excuses is still
+     * there: the number still cited in the named file, and still not carried
+     * by the tree. A curated record or a repaired citation makes the entry a
+     * hole that stopped being reviewed — the same discipline as the link
+     * exceptions above, and the list only shrinks.
+     */
+    public function testEveryCitationExceptionStillFires(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $words = 'Decision';
+        $path = 'decisions';
+        $citation = '/\b' . $words . 's?\b\s*((?:00\d{2})(?:\s*(?:,|\/|\band\b)\s*00\d{2})*)\b/i';
+        $pointer = '#\.' . 'agents/' . $path . '/(00\d{2})#';
+
+        $stale = [];
+        foreach (self::CITATION_EXCEPTIONS as $file => $numbers) {
+            $full = $root . '/' . $file;
+            $text = is_file($full) ? (string) file_get_contents($full) : '';
+            $cited = [];
+            foreach (array_merge($this->uniqueMatches($citation, $text), $this->uniqueMatches($pointer, $text)) as $match) {
+                foreach ($this->numbersIn($match) as $number) {
+                    $cited[$number] = true;
+                }
+            }
+            foreach (array_keys($numbers) as $number) {
+                $carried = glob($root . '/.agents/' . $path . '/' . $number . '-*.md') !== [];
+                if (!isset($cited[$number]) || $carried) {
+                    $stale[] = "{$file} -> {$number}";
+                }
+            }
+        }
+
+        $this->assertSame(
+            [],
+            $stale,
+            'Dead citation exceptions are holes that stopped being reviewed: the number no longer '
+            . 'occurs as a citation in the named file, or the record is now carried — remove the entry.'
+        );
+    }
+
+    /** Split a citation match — a single number or a list run — into its numbers. */
+    private function numbersIn(string $match): array
+    {
+        preg_match_all('/00\d{2}/', $match, $m);
+
+        return $m[0];
     }
 
     /** @return list<string> */
@@ -188,7 +292,7 @@ final class LinkHygieneTest extends TestCase
         $root = dirname(__DIR__, 2);
         $out = [];
         exec('git -C ' . escapeshellarg($root)
-            . " ls-files -- '*.md' '*.php' '*.sh' '*.js' '*.txt' '*.html' '*.json' 2>/dev/null", $out);
+            . " ls-files -- '*.md' '*.php' '*.sh' '*.js' '*.txt' '*.html' '*.json' '*.css' '*.yml' '*.xml' '*.lock' 2>/dev/null", $out);
 
         return array_values(array_filter(array_map('trim', $out), static function (string $f) use ($root): bool {
             return $f !== '' && is_file($root . '/' . $f);
