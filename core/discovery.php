@@ -140,9 +140,16 @@ class Discovery
                 'excerpt' => $item['excerpt'],
             ];
         }
+        // DES-15 (issue #538): the reader sees the name the site shows. The
+        // title reads the collection's display name through the model's own
+        // door — name() IS the acceptance rule (display name, capitalized
+        // slug only when no name exists); the seam stops re-implementing the
+        // fallback. The cache shape is untouched: the title is woven at
+        // generation, like the entries.
+        $feedTitle = $collection->name() . ' — ' . $siteTitle;
         $body = cache()->remember(
             'discovery:feed:' . $slug . ':' . $locale,
-            static fn (): string => self::feed(ucfirst($slug) . ' — ' . $siteTitle, $feedUrl, $siteTitle, $items),
+            static fn (): string => self::feed($feedTitle, $feedUrl, $siteTitle, $items),
             3600
         );
 
