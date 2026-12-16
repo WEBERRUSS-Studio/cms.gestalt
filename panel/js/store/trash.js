@@ -11,21 +11,42 @@
  * semantics; store.js keeps the import path.
  */
 
+// The trash API caps a page at 100 and defaults to 20
+// (api/trash/index.php): one unparamed fetch made a trash past the cap
+// silently invisible and left "Empty Trash" iterating a truncated list
+// (QUALITY-107). The store pages through until the answer says there is no
+// more. The page cap bounds a pathological trash — 20 pages × 100; larger
+// than this is a data problem, not a list problem, and the walk must not be
+// unbounded.
+const TRASH_PAGE_LIMIT = 100;
+const TRASH_MAX_PAGES = 20;
+
 Object.assign(Store.prototype, {
 	async loadTrash(collectionName) {
 		this.update({ loading: true, error: null });
 
 		try {
-			const res = await api.getTrash(collectionName);
-			if (res.success) {
-				this.update({
-					trash: res.data?.entries || [],
-					trashPagination: res.data?.pagination || null,
-					loading: false,
+			const entries = [];
+			let pagination = null;
+			for (let page = 1; page <= TRASH_MAX_PAGES; page++) {
+				const res = await api.getTrash(collectionName, {
+					page,
+					limit: TRASH_PAGE_LIMIT,
 				});
-				return res.data?.entries || [];
+				if (!res.success) {
+					this.update({ error: res.message, loading: false });
+					return [];
+				}
+				entries.push(...(res.data?.entries || []));
+				pagination = res.data?.pagination || null;
+				if (!pagination?.has_more) break;
 			}
-			this.update({ error: res.message, loading: false });
+			this.update({
+				trash: entries,
+				trashPagination: pagination,
+				loading: false,
+			});
+			return entries;
 		} catch (err) {
 			this.update({ error: err.message, loading: false });
 		}

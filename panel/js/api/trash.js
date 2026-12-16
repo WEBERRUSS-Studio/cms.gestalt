@@ -13,9 +13,12 @@
  */
 
 Object.assign(ApiClient.prototype, {
-	async getTrash(collectionName) {
+	// params carries the paging members (page, limit) the store's walk uses
+	// (QUALITY-107) — optional, so every existing caller keeps its wire.
+	async getTrash(collectionName, params = {}) {
 		return this.get(this.path("/api/trash/index.php"), {
 			collection: collectionName || "",
+			...params,
 		});
 	},
 

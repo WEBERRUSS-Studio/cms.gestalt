@@ -162,7 +162,10 @@ async function waitForToast(page, text = null, type = null) {
 	const toast = page.locator(".toast").last();
 	await toast.waitFor({ state: "visible", timeout: 10000 });
 	if (type) {
-		await expectClass(toast, `toast-${type}`);
+		// The toast renders `class="toast ${type}"` (utilities.js showToast) —
+		// the type is a second class, not a "toast-" prefix (QUALITY-106's
+		// honest-toast pin exposed the dead, mismatched branch).
+		await expectClass(toast, type);
 	}
 	if (text === null) {
 		return (await toast.innerText()).trim();
