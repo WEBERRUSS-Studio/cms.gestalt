@@ -367,3 +367,95 @@ test.describe("F8 — the typeconfirm name gate (wave C)", () => {
 		await expect(page.locator("#typeconfirm-dialog")).toBeHidden();
 	});
 });
+
+test.describe("F9 — the dialog contract beyond the persistent dialogs (PANELUI-15 wave)", () => {
+	// The Tab-trail re-walk (the audit's observe7 shape): open the modal,
+	// measure focus-in, walk Tab through it, close with Escape, and measure
+	// the focus return. The old behaviour reddens here: Tab walked out of
+	// the revision modals on the first press (measured), and the wizard
+	// never took focus at all (it stayed on the opener button).
+
+	/** Focus enters the modal and never leaves it across the Tab presses. */
+	const tabTrailInside = async (page, modalSelector, presses = 12) => {
+		const inside = () =>
+			page.evaluate(
+				(sel) =>
+					document.querySelector(sel)?.contains(document.activeElement) ??
+					false,
+				modalSelector,
+			);
+		await expect
+			.poll(inside, { message: "focus enters the modal on open" })
+			.toBe(true);
+		for (let i = 0; i < presses; i++) {
+			await page.keyboard.press("Tab");
+			expect(await inside(), `Tab ${i + 1} escaped the modal`).toBe(true);
+		}
+	};
+
+	test("the revision modal keeps the dialog contract", async ({ page }) => {
+		const title = panel.unique("E2E Rev-Contract");
+		await panel.goto(page, "#/collections/news/entries/new");
+		await page.fill("#field-title", title);
+		await page.click("#save-entry-btn");
+		await panel.waitForToast(page);
+		// PANELUI-11: create lands on the entry's editor — the History
+		// button is right there.
+		await page.click('[data-action="openRevisionHistory"]');
+		await expect(page.locator("#revision-history-modal")).toBeVisible();
+		await tabTrailInside(page, "#revision-history-modal");
+		await page.keyboard.press("Escape");
+		await expect(page.locator("#revision-history-modal")).toBeHidden();
+		await expect
+			.poll(
+				() =>
+					page.evaluate(
+						() =>
+							document.activeElement?.getAttribute("data-action") ===
+							"openRevisionHistory",
+					),
+				{ message: "focus returns to the opener" },
+			)
+			.toBe(true);
+	});
+
+	test("the create-folder modal keeps the dialog contract", async ({ page }) => {
+		await panel.goto(page, "#/files");
+		await page.click('[data-action="showCreateFolderModal"]');
+		await expect(page.locator("#create-folder-modal")).toBeVisible();
+		await tabTrailInside(page, "#create-folder-modal");
+		await page.keyboard.press("Escape");
+		await expect(page.locator("#create-folder-modal")).toBeHidden();
+		await expect
+			.poll(
+				() =>
+					page.evaluate(
+						() =>
+							document.activeElement?.getAttribute("data-action") ===
+							"showCreateFolderModal",
+					),
+				{ message: "focus returns to the opener" },
+			)
+			.toBe(true);
+	});
+
+	test("the collection wizard keeps the dialog contract", async ({ page }) => {
+		await panel.goto(page, "#/collections");
+		await page.click('[data-action="showCreateCollectionModal"]');
+		await expect(page.locator("#create-collection-modal")).toBeVisible();
+		await tabTrailInside(page, "#create-collection-modal");
+		await page.keyboard.press("Escape");
+		await expect(page.locator("#create-collection-modal")).toBeHidden();
+		await expect
+			.poll(
+				() =>
+					page.evaluate(
+						() =>
+							document.activeElement?.getAttribute("data-action") ===
+							"showCreateCollectionModal",
+					),
+				{ message: "focus returns to the opener" },
+			)
+			.toBe(true);
+	});
+});

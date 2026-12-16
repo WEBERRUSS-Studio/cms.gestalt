@@ -148,7 +148,27 @@
 	};
 	registerAction("navigateToFolder", navigateToFolder);
 
+	// PANELUI-15 (issue #516): the create-folder modal joins the dialog
+	// contract (QUALITY-46/52). It already has the focus-in (the name
+	// input — measured); what it lacked was the Tab trap and the focus
+	// return. The trap state lives at module level: the open arms it, the
+	// family's close (the cancel button, the overlay's Escape, and the
+	// success path all ride closeCreateFolderModal) releases and returns.
+	let folderTrapRelease = null;
+	let folderTrapTrigger = null;
+
+	const armFolderTrap = (triggerEl) => {
+		const modal = document.getElementById("create-folder-modal");
+		if (!modal) return;
+		// A navigation can remove an open modal without the close path —
+		// arming again releases the previous trap so listeners never stack.
+		if (folderTrapRelease) folderTrapRelease();
+		folderTrapTrigger = triggerEl || document.activeElement;
+		folderTrapRelease = trapDialogFocus(modal, closeCreateFolderModal);
+	};
+
 	const showCreateFolderModal = () => {
+		const triggerEl = document.activeElement;
 		const currentSubdir = store.get("currentSubdir") || "/";
 		contentArea.insertAdjacentHTML(
 			"beforeend",
@@ -168,7 +188,7 @@
 																									currentSubdir === "/"
 																										? ""
 																										: `<div class="form-field">
-                            <label>Parent Folder</label>
+                            <label>${escapeHtml(i18n.t("folder.parent"))}</label>
                             <input type="text" id="create-folder-parent" value="${escapeHtml(currentSubdir)}" readonly>
                         </div>`
 																								}
@@ -182,11 +202,22 @@
 		);
 		const input = document.getElementById("new-folder-name");
 		if (input) input.focus();
+		armFolderTrap(triggerEl);
 	};
 	registerAction("showCreateFolderModal", showCreateFolderModal);
 
 	const closeCreateFolderModal = () => {
 		document.getElementById("create-folder-modal")?.remove();
+		// PANELUI-15: the trap releases and the focus returns (the cleanup
+		// arrangement of the persistent dialogs — dialogs.js showConfirm).
+		if (folderTrapRelease) {
+			folderTrapRelease();
+			folderTrapRelease = null;
+		}
+		if (folderTrapTrigger && document.contains(folderTrapTrigger)) {
+			folderTrapTrigger.focus();
+		}
+		folderTrapTrigger = null;
 	};
 	registerAction("closeCreateFolderModal", closeCreateFolderModal);
 

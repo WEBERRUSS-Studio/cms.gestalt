@@ -163,9 +163,13 @@ panel/js/components/globalsArea.js::loadGlobalsCard 52
 panel/js/components/blueprintPresets.js::loadPreset 55
 panel/js/components/globalsArea.js::markGlobalsFieldErrors 35
 panel/js/components/pageBlueprintEditor.js::openPageBlueprintEditor 63
-panel/js/components/revisionHistory.js::openPageRevisionHistory 59
+# 2026-12-16 — PANELUI-15: both revision open paths capture the trigger and
+# arm the dialog-contract trap (+2 lines each); the same row extracted the
+# shared modal shell (renderRevisionModalShell), netting both down to 54.
+# Measured, corrected here per the ratchet's rule.
+panel/js/components/revisionHistory.js::openPageRevisionHistory 54
 panel/js/components/blueprintPresets.js::openPresetModal 61
-panel/js/components/revisionHistory.js::openRevisionHistory 61
+panel/js/components/revisionHistory.js::openRevisionHistory 54
 panel/js/components/pageBlueprintEditor.js::pbSaveBlueprint 36
 # 2026-12-11 +5 lines: v1.3 TASK-06 — FieldConditions.enhance wiring in the
 # blueprint preview modal.
@@ -227,8 +231,14 @@ panel/js/components/entryActions.js::saveEntry 159
 panel/js/components/pageActions.js::savePage 81
 panel/js/components/revisionHistory.js::selectFileForField 49
 panel/js/components/collectionActions.js::showCollectionSettings 44
-panel/js/components/collectionWizard.js::showCreateCollectionModal 78
-panel/js/components/fileArea.js::showCreateFolderModal 35
+# 2026-12-16 +1 line: PANELUI-15 — the wizard open arms the trap; the
+# chrome's strings read the catalog (same row). Measured, corrected here
+# per the ratchet's rule.
+panel/js/components/collectionWizard.js::showCreateCollectionModal 79
+# 2026-12-16 +2 lines: PANELUI-15 — the create-folder modal's open captures
+# the trigger and arms the trap; measured, corrected here per the ratchet's
+# rule.
+panel/js/components/fileArea.js::showCreateFolderModal 37
 panel/js/components/pageActions.js::showCreatePageModal 46
 # 2026-12-12 +1 line: QUALITY-52 wave B — the modal-close button carries a name.
 panel/js/components/userTokenActions.js::showCreateTokenModal 60
