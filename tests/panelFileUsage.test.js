@@ -363,4 +363,35 @@ describe("the trash actions — confirm, act, navigate", () => {
 		);
 		expect(global.router.navigate).toHaveBeenCalledWith("/trash");
 	});
+
+	// QUALITY-106: the UI lied about a destructive act — every delete 400ed on
+	// the wire and "Empty Trash" still reported "Deleted 0 item(s) permanently."
+	// as a success toast while the items remained. The success toast belongs to
+	// the state where the items are actually gone.
+	test("emptyTrashAll never reports success while items remain", async () => {
+		global.store.deleteTrash = jest.fn(async () => ({
+			success: false,
+			message: "collection name is required.",
+		}));
+		await registered.emptyTrashAll();
+
+		const [message, type] = window.showToast.mock.calls[0];
+		// A failed sweep is not a success toast.
+		expect(type).not.toBe("success");
+		expect(message).not.toMatch(/^Deleted 0 item\(s\) permanently\.$/);
+	});
+
+	test("emptyTrashAll names what remain when some deletes fail", async () => {
+		global.store.deleteTrash = jest.fn(async (_collection, slug) =>
+			slug === "old-1" ? { success: true } : { success: false },
+		);
+		await registered.emptyTrashAll();
+
+		const [message, type] = window.showToast.mock.calls[0];
+		expect(type).not.toBe("success");
+		// The honest sentence carries both counts: 1 of 3 gone, 2 remain.
+		expect(message).toContain("1");
+		expect(message).toContain("2");
+		expect(global.router.navigate).toHaveBeenCalledWith("/trash");
+	});
 });

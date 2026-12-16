@@ -148,6 +148,19 @@ describe("api wrapper table — the wire contract", () => {
 		},
 	);
 
+	test("the trash delete wire carries the underscore params the endpoint reads (QUALITY-106)", async () => {
+		await api.deleteTrash("news", "e1");
+
+		const [url, options] = global.fetch.mock.calls[0];
+		expect(url).toContain("/api/trash/delete.php");
+		// delete() prefixes every key with "_" — the endpoint's _collection /
+		// _slug fallbacks are the other half of this seam. The pin names the
+		// params, not just method/path: a wrapper that drops the prefix reddens
+		// here, an endpoint that drops a fallback reddens in the trash e2e.
+		expect(options.body.get("_collection")).toBe("news");
+		expect(options.body.get("_slug")).toBe("e1");
+	});
+
 	test("every request carries the XHR marker; mutations carry the CSRF token", async () => {
 		await api.getPages();
 		await api.createPage({ title: "x" });
