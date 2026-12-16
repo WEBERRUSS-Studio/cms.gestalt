@@ -465,13 +465,19 @@ class HtaccessSyntaxTest extends TestCase
      *
      * The files were reachable and executed: the answer names the absolute path inside the
      * container and a line number. Only the *name* config.php was covered, by the FilesMatch
-     * block. The nginx reference refused the whole directory (`location ^~ /site/`), so the two
-     * files disagreed about the same directory in opposite directions — that reference would also
-     * take away the css/js the shipped frontpage loads from site/css and site/js.
+     * block. The rule is therefore scoped to `.php` — a rule for the whole directory would
+     * 403 the product's own assets.
      *
-     * The rule is therefore scoped to `.php`, and this test keeps both halves: the Apache rule
-     * must forbid (not route to the front controller) and must stay scoped to PHP, and the nginx
-     * reference must keep refusing the directory.
+     * QUALITY-96 closed the divergence the whole-directory shape left: the shipped frontend
+     * loads site/js/nav.js (footer.php) and the seven site/fonts/*.woff2 (base.css) by URL —
+     * measured as the complete asset set. The nginx reference used to deny the whole /site/
+     * tree, deadening the mobile nav and falling every display font back on a following
+     * nginx. The decided shape: the two asset paths open (their own ^~ blocks, the
+     * /uploads/ precedent), the denial's original targets — the tree, dotfiles, the PHP
+     * family, config, templates — closed. The nested rules inside the opened blocks are not
+     * decoration: a ^~ block's boost bypasses the global `~ /\.` regex and the global PHP
+     * router, so without them an opened path would serve a .php file as static text and
+     * exempt its dotfiles from the general refusal.
      */
     public function testSitePhpIsDeniedAndBothConfigsRefuseIt(): void
     {
@@ -499,9 +505,37 @@ class HtaccessSyntaxTest extends TestCase
         );
 
         $nginx = (string) file_get_contents(dirname(__DIR__, 2) . '/nginx.conf');
-        $siteBlock = strpos($nginx, 'location ^~ /site/');
-        $this->assertNotFalse($siteBlock, 'the nginx reference must carry the /site/ location');
-        $this->assertStringContainsString('deny all;', substr($nginx, $siteBlock, 120));
+
+        // The denial's original target stays closed: the /site/ tree itself.
+        $this->assertMatchesRegularExpression(
+            '/location \^~ \/site\/\s*\{ deny all; return 404; \}/',
+            $nginx,
+            'the nginx reference must keep refusing the /site/ tree'
+        );
+
+        // The measured asset set — the paths the shipped frontend loads by
+        // URL. Each carries its own ^~ block (longest prefix wins over the
+        // tree denial), and each keeps the PHP family and dotfiles refused
+        // inside: the ^~ boost would otherwise bypass both global rules.
+        foreach (['/site/js/', '/site/fonts/'] as $assetPath) {
+            $block = strpos($nginx, 'location ^~ ' . $assetPath);
+            $this->assertNotFalse(
+                $block,
+                "the nginx reference must open {$assetPath} — the shipped frontend loads it by URL"
+            );
+
+            $window = substr($nginx, $block, 500);
+            $this->assertStringContainsString(
+                'location ~ /\\.',
+                $window,
+                "{$assetPath} must keep the dotfile backstop — the ^~ boost bypasses the global ~ /\\. rule"
+            );
+            $this->assertMatchesRegularExpression(
+                '/location ~ \\\.\(php\[0-9\]\?\|phtml\|phar\|pl\|py\|cgi\|sh\)\$/',
+                $window,
+                "{$assetPath} must keep the PHP-family refusal — the ^~ boost bypasses the global PHP router"
+            );
+        }
     }
 
     /**
