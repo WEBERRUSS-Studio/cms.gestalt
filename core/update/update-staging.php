@@ -40,13 +40,16 @@ class UpdateStaging
 
         // TOCTOU protection: verify the ZIP hash hasn't changed since download.
         // Read the sidecar hash file and compare against current file hash.
+        // The sidecar is REQUIRED (SEC-13): the download step writes it on
+        // purpose ("Sidecar for apply()" in UpdateApplier::downloadUpdate), so
+        // a missing sidecar means the bytes were never certified by the
+        // download path. Integrity that cannot be proven did not happen —
+        // refuse like a mismatch does.
         $hashSidecar = $zipPath . '.sha256';
-        if (is_file($hashSidecar)) {
-            $expectedHash = trim(file_get_contents($hashSidecar));
-            $currentHash = hash_file('sha256', $zipPath);
-            if ($currentHash !== false && $expectedHash !== '' && !hash_equals($expectedHash, $currentHash)) {
-                return ['success' => false, 'message' => 'Update package integrity check failed. The file may have been tampered with.'];
-            }
+        $expectedHash = is_file($hashSidecar) ? trim((string) file_get_contents($hashSidecar)) : '';
+        $currentHash = hash_file('sha256', $zipPath);
+        if ($expectedHash === '' || $currentHash === false || !hash_equals($expectedHash, $currentHash)) {
+            return ['success' => false, 'message' => 'Update package integrity check failed. The file may have been tampered with.'];
         }
 
         // Check PHP ZIP extension
@@ -60,15 +63,19 @@ class UpdateStaging
     /**
      * The staging directory every extracted file waits in — named per version
      * and per run, under the updates directory. Null when it cannot be made.
+     *
+     * The entropy half comes from a CSPRNG (SEC-13): a clock-shaped name
+     * (the old uniqid()) is guessable by a local writer who can reach the
+     * updates directory, and the old `@mkdir` + is_dir reuse then handed the
+     * staging to whatever path had been pre-created. mkdir() itself refuses
+     * an existing path — checked, not silenced, that refusal is structural.
      */
     public function createStagingDir(string $tempDir, string $version): ?string
     {
-        $stagingDir = $tempDir . DIRECTORY_SEPARATOR . 'staging-' . $version . '-' . uniqid();
-        if (!is_dir($stagingDir)) {
-            @mkdir($stagingDir, 0755, true);
-        }
+        $stagingDir = $tempDir . DIRECTORY_SEPARATOR
+            . 'staging-' . $version . '-' . bin2hex(random_bytes(8));
 
-        if (!is_dir($stagingDir)) {
+        if (!@mkdir($stagingDir, 0700, true)) {
             return null;
         }
 
