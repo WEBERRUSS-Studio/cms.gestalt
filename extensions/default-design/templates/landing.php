@@ -120,6 +120,12 @@ $footerLinks = array_values(
 $landingBr = static fn (string $text): string => nl2br(e($text));
 ?>
 <?php echo component('head', [], true) ?>
+<?php // DES-13 (issue #532): the front door's skip link — the first element
+// of the body, the position header.php holds on every other page. The
+// target rides on the hero section below: the landing's nav sits inside
+// <main> (the FigCraft SOT), so a target on <main> itself would land
+// focus back at the nav — degenerate. ?>
+<a href="#main-content" class="skip-to-content"><?= __('skip-to-content') ?></a>
 <main class="landing">
 
     <nav class="landing-nav" aria-label="Primary">
@@ -137,7 +143,9 @@ $landingBr = static fn (string $text): string => nl2br(e($text));
         </div>
     </nav>
 
-    <section class="landing-hero">
+    <?php // DES-13: the skip link's target — the first content section after
+    // the nav, so activating the link moves the focus start past the nav. ?>
+    <section class="landing-hero" id="main-content">
         <div class="landing-hero-copy">
             <p class="landing-eyebrow"><?= e($landingField('hero_eyebrow', 'PHP 8.1 · FLAT-FILE · AGENT-READY')) ?></p>
             <h1 class="landing-h1"><?= $landingBr($landingField('hero_title', "Lean core.\nAgentic extension.")) ?></h1>

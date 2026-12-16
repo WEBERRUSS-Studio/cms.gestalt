@@ -30,6 +30,39 @@ test.describe("The served front door (EDT-09)", () => {
 		expect(body).toContain("landing-nav-brand");
 	});
 
+	test("the front door carries the skip link, and the target sits past the nav", async ({
+		page,
+	}) => {
+		// DES-13 (issue #532): the recorded decision scoped the landing in —
+		// the front door gets a target + skip link. The served pin proves the
+		// bypass is real, not degenerate: the landing's nav sits inside
+		// <main> (the FigCraft SOT), so the target rides on the first content
+		// section after the nav — the link precedes the nav, the target
+		// follows it, and activating the link moves the focus start past the
+		// nav like every other page's skip link.
+		const res = await page.request.get(`${cfg.BASE_URL}/`);
+		expect(res.status()).toBe(200);
+		const body = await res.text();
+
+		const skipIdx = body.indexOf('class="skip-to-content"');
+		const navIdx = body.indexOf('landing-nav');
+		const targetIdx = body.indexOf('id="main-content"');
+
+		expect(skipIdx, "the served front door carries the skip link").toBeGreaterThan(
+			-1,
+		);
+		expect(targetIdx, "the served front door carries the #main-content target").toBeGreaterThan(
+			-1,
+		);
+		expect(body).toContain('href="#main-content" class="skip-to-content"');
+		// The order is the bypass: link before the nav, target after it.
+		expect(skipIdx, "the skip link precedes the nav — it is the first stop").toBeLessThan(navIdx);
+		expect(
+			targetIdx,
+			"the target sits past the nav — activating the link skips it",
+		).toBeGreaterThan(navIdx);
+	});
+
 	test("the chrome carries no /demo link; the live nav stays", async ({
 		page,
 	}) => {
