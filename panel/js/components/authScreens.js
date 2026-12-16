@@ -57,6 +57,10 @@
 				}
 				loginError.textContent = store.get("error") || i18n.t("error.login_failed");
 				loginError.classList.remove("is-hidden");
+				// PANELUI-10: focus lands on the revealed error — keyboard
+				// users arrive here instead of BODY; role="alert" (the real
+				// markup's) announces the content change to assistive tech.
+				loginError.focus();
 			}
 		});
 	}

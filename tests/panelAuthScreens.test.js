@@ -63,7 +63,7 @@ function standUpFixtures({ withUsername = true, withLoginError = true } = {}) {
 				<input id="username"><input id="password">
 				<button type="submit">Sign in</button>
 			</form>
-			${withLoginError ? '<div id="login-error" class="is-hidden"></div>' : ""}
+			${withLoginError ? '<div id="login-error" class="alert alert-error is-hidden" role="alert" tabindex="-1"></div>' : ""}
 		</div>
 		<div id="app" class="is-hidden">
 			${withUsername ? '<span class="username"></span>' : ""}
@@ -96,6 +96,14 @@ describe("the seam — the sections moved, the seam followed", () => {
 		// The fixtures are static markup — the module's lookups resolve.
 		expect(indexPhp).toContain('id="login-form"');
 		expect(indexPhp).toContain('id="logout-btn"');
+	});
+
+	// PANELUI-10 (issue #508): the real markup carries the a11y attributes
+	// — the spec's fixture mirrors them so the component's focus() lands
+	// on a focusable element (tabindex="-1").
+	test("the login error is announced and focusable in the real markup", () => {
+		expect(indexPhp).toMatch(/id="login-error"[^>]*\brole="alert"/);
+		expect(indexPhp).toMatch(/id="login-error"[^>]*\btabindex="-1"/);
 	});
 
 	test("showApp + showLogin publish for init() (the bare reads)", () => {
@@ -159,6 +167,10 @@ describe("the Login wiring", () => {
 		const error = document.getElementById("login-error");
 		expect(error.textContent).toBe("Bad password");
 		expect(error.classList.contains("is-hidden")).toBe(false);
+		// PANELUI-10 (issue #508): revealed AND focused — the real markup
+		// carries role="alert" (pinned below), the error announces itself
+		// and keyboard users land on it instead of BODY.
+		expect(document.activeElement).toBe(error);
 	});
 
 	test("failure falls back to the i18n label when the store holds none", async () => {
