@@ -44,20 +44,46 @@
 
 	// ── Revision History ──────────────────────────────────────
 
-	const openRevisionHistory = async (collectionName, entryId) => {
-		showLoading();
-		try {
-			const revisions = await store.loadRevisions(collectionName, entryId);
-			let html = `
+	// PANELUI-15 (issue #516): the revision modals join the dialog contract
+	// (QUALITY-46/52) — measured: Tab walked the page behind the modals, and
+	// closing dropped focus to the document. The two variants share the
+	// modal id, so the trap state is shared: every open captures the
+	// trigger, focuses the close button and traps; the family's one close
+	// releases the trap and hands focus back when the trigger is still on
+	// screen (the shortcuts modal's arrangement — keyboardShortcuts.js).
+	let revisionTrapRelease = null;
+	let revisionTrapTrigger = null;
+
+	const armRevisionTrap = (triggerEl) => {
+		const modal = document.getElementById("revision-history-modal");
+		if (!modal) return;
+		// A navigation can remove an open modal without the close path —
+		// arming again releases the previous trap so listeners never stack.
+		if (revisionTrapRelease) revisionTrapRelease();
+		revisionTrapTrigger = triggerEl || document.activeElement;
+		modal.querySelector(".modal-close")?.focus();
+		revisionTrapRelease = trapDialogFocus(modal, closeRevisionHistory);
+	};
+
+	// PANELUI-15 (issue #516): the two variants duplicated the modal shell;
+	// the extraction keeps the trap's close button one markup, not two.
+	const renderRevisionModalShell = (headingHtml) => `
                 <div class="modal-overlay" id="revision-history-modal" data-action="closeRevisionHistory">
                     <div class="modal" style="max-width:650px;max-height:80vh;overflow-y:auto;">
                         <div class="modal-header">
-                            <h3>${i18n.t("page.history")}</h3>
+                            <h3>${headingHtml}</h3>
                             <button class="modal-close" data-action="closeRevisionHistory">
                                 ${icon("x", 18)}
                             </button>
                         </div>
                         <div class="modal-body">`;
+
+	const openRevisionHistory = async (collectionName, entryId) => {
+		const triggerEl = document.activeElement;
+		showLoading();
+		try {
+			const revisions = await store.loadRevisions(collectionName, entryId);
+			let html = renderRevisionModalShell(i18n.t("page.history"));
 
 			if (revisions.length === 0) {
 				html += `
@@ -99,6 +125,7 @@
                 </div>`;
 
 			contentArea.insertAdjacentHTML("beforeend", html);
+			armRevisionTrap(triggerEl);
 		} catch {
 			showToast(i18n.t("toast.failed_load_revisions"), "error");
 		} finally {
@@ -109,6 +136,16 @@
 
 	const closeRevisionHistory = () => {
 		document.getElementById("revision-history-modal")?.remove();
+		// PANELUI-15: the trap releases and the focus returns (the cleanup
+		// arrangement of the persistent dialogs — dialogs.js showConfirm).
+		if (revisionTrapRelease) {
+			revisionTrapRelease();
+			revisionTrapRelease = null;
+		}
+		if (revisionTrapTrigger && document.contains(revisionTrapTrigger)) {
+			revisionTrapTrigger.focus();
+		}
+		revisionTrapTrigger = null;
 	};
 	registerAction("closeRevisionHistory", closeRevisionHistory);
 
@@ -180,22 +217,16 @@
 	 * Open revision history for a page.
 	 */
 	const openPageRevisionHistory = async (pageSlug) => {
+		const triggerEl = document.activeElement;
 		showLoading();
 		try {
 			const res = await api.getRevisionsWithType("", pageSlug, "page");
 			const data = res?.data || {};
 			const revisions = data.revisions || [];
 
-			let html = `
-				<div class="modal-overlay" id="revision-history-modal" data-action="closeRevisionHistory">
-					<div class="modal" style="max-width:650px;max-height:80vh;overflow-y:auto;">
-						<div class="modal-header">
-							<h3>${i18n.t("page.history")} — ${escapeHtml(pageSlug)}</h3>
-							<button class="modal-close" data-action="closeRevisionHistory">
-								${icon("x", 18)}
-							</button>
-						</div>
-						<div class="modal-body">`;
+			let html = renderRevisionModalShell(
+				`${i18n.t("page.history")} — ${escapeHtml(pageSlug)}`,
+			);
 
 			if (revisions.length === 0) {
 				html += `
@@ -232,6 +263,7 @@
 				</div>`;
 
 			contentArea.insertAdjacentHTML("beforeend", html);
+			armRevisionTrap(triggerEl);
 		} catch {
 			showToast(i18n.t("toast.failed_load_page_revisions"), "error");
 		} finally {

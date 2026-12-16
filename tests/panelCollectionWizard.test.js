@@ -62,6 +62,26 @@ window.hideLoading = jest.fn();
 global.store.createCollection = jest.fn(async () => ({ success: true }));
 // global.router (setup.js) carries navigate; global.i18n carries t.
 
+// PANELUI-15: the wizard's chrome reads the catalog — the mock resolves keys
+// through the real en catalog (with interpolation) so the flow asserts
+// user-visible text, the way the lockout spec seeds a real I18n
+// (PANELUI-14). The dialog contract's seam: the component resolves the trap
+// bare at call time (the browser gets it from dialogs.js via window).
+const enCatalog = JSON.parse(
+	fs.readFileSync(
+		path.join(__dirname, "..", "panel", "translations", "en.json"),
+		"utf8",
+	),
+);
+global.i18n.t = jest.fn((key, params = {}) =>
+	String(enCatalog[key] ?? key).replace(
+		/\{(\w+)\}/g,
+		(_, name) => params[name] ?? `{${name}}`,
+	),
+);
+window.trapDialogFocus = jest.fn(() => trapRelease);
+const trapRelease = jest.fn();
+
 // The content-area must exist BEFORE the module loads — the IIFE resolves
 // it at load time (the collectionActions.js pattern).
 const contentArea = document.createElement("div");
@@ -144,7 +164,7 @@ describe("the modal flow — evaluated against a real DOM", () => {
 		registered.showCreateCollectionModal();
 		registered.wizardNext();
 		expect(window.showToast).toHaveBeenCalledWith(
-			"toast.collection_name_required",
+			enCatalog["toast.collection_name_required"],
 			"error",
 		);
 		// Still step 1 — the name input is still there.
@@ -163,7 +183,9 @@ describe("the modal flow — evaluated against a real DOM", () => {
 		expect(document.getElementById("wizard-col-name")).toBeNull();
 		registered.wizardNext(); // 3 -> 4
 		const review = contentArea.innerHTML;
-		expect(review).toContain("Step 4: Review and Create");
+		// The heading carries the catalog's ampersand — escapeHtml paints it
+		// as &amp; in the innerHTML the assertion reads.
+		expect(review).toContain("Step 4: Review &amp; Create");
 		expect(review).toContain("<code>my-collection</code>");
 		// The title trims at the edges only — the inner double space survives.
 		expect(review).toContain("My  Collection");
@@ -206,10 +228,14 @@ describe("the modal flow — evaluated against a real DOM", () => {
 		expect(html).toContain("text_1");
 	});
 
-	test("close removes the modal", () => {
+	test("close removes the modal, releases the trap and returns focus", () => {
 		registered.showCreateCollectionModal();
+		// The open armed the trap through the shared seam.
+		expect(window.trapDialogFocus).toHaveBeenCalled();
 		registered.closeCollectionWizard();
 		expect(document.getElementById("create-collection-modal")).toBeNull();
+		// The close released it (PANELUI-15).
+		expect(trapRelease).toHaveBeenCalled();
 	});
 
 	test("step 4's Next creates the collection and navigates", async () => {
@@ -230,7 +256,7 @@ describe("the modal flow — evaluated against a real DOM", () => {
 			fields: "title,date,excerpt,content",
 		});
 		expect(window.showToast).toHaveBeenCalledWith(
-			'Collection "my-collection" created successfully.',
+			"Collection created.",
 			"success",
 		);
 		expect(global.router.navigate).toHaveBeenCalledWith("/collections");
