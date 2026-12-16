@@ -3,7 +3,7 @@
 For people who run the site: create content, keep it correct, undo mistakes.
 No code and no server access assumed.
 
-Current as of main `55688bbd`, 2026-12-12. Screen names are the panel's own
+Current as of main `6c6d45b`, 2026-12-16. Screen names are the panel's own
 labels, taken from `panel/index.php` and `panel/translations/en.json`.
 
 ## Signing in

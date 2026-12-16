@@ -6,7 +6,7 @@ record that owns the detail — the guide, the decision, the contract or the
 code. When a line here disagrees with its target, the target wins and this
 line is a bug (see [`README.md`](README.md) § What is authoritative).
 
-Current as of main `8fa38bcb`, 2026-12-14.
+Current as of main `6c6d45b`, 2026-12-16.
 
 ## Editors & site administrators — the panel
 
