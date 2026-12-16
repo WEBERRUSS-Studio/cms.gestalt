@@ -253,7 +253,24 @@ describe("the dispatcher — Escape, arrows, Ctrl+Z, ?", () => {
 		});
 	});
 
-	test("Ctrl+Z stays out of inputs", () => {
+	test("Cmd+Z goes back outside inputs", () => {
+		const back = jest.fn();
+		Object.defineProperty(window.history, "back", {
+			value: back,
+			configurable: true,
+			writable: true,
+		});
+		const event = press("z", { metaKey: true });
+		expect(back).toHaveBeenCalledTimes(1);
+		expect(event.defaultPrevented).toBe(true);
+		Object.defineProperty(window.history, "back", {
+			value: jest.fn(),
+			configurable: true,
+			writable: true,
+		});
+	});
+
+	test("Cmd+Z stays out of inputs", () => {
 		const back = jest.fn();
 		Object.defineProperty(window.history, "back", {
 			value: back,
@@ -261,7 +278,7 @@ describe("the dispatcher — Escape, arrows, Ctrl+Z, ?", () => {
 			writable: true,
 		});
 		focusIntoInput();
-		press("z", { ctrlKey: true });
+		press("z", { metaKey: true });
 		expect(back).not.toHaveBeenCalled();
 		Object.defineProperty(window.history, "back", {
 			value: jest.fn(),
