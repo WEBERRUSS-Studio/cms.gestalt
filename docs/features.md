@@ -32,12 +32,18 @@ Current as of main `6c6d45b`, 2026-12-16.
   [user guide § What a Markdown field supports](user-guide.md#what-a-markdown-field-supports).
 - **Signed preview links** — 15-minute links for drafts, generated from the
   panel — [user guide](user-guide.md#collections-and-entries).
+- **Docked preview** — the entry editor's **Preview in panel** button docks
+  the real template render in a frame under the header, the same signed link
+  re-signed on demand —
+  [user guide § Which preview is which](user-guide.md#collections-and-entries).
 - **Trash** — soft delete with restore and permanent removal; a revision is
   recorded before a destructive delete —
   [user guide § Trash](user-guide.md#trash).
 - **Revision history** — every save of a page (and of an entry whose
   collection keeps revisions, the default) archives the replaced version;
-  restore from a dialog over the list —
+  restore from a dialog over the list, where each version's **What changed**
+  button renders the field-level diff against its neighbour and the restore
+  confirm names what it would change —
   [user guide § Undoing a mistake](user-guide.md#undoing-a-mistake).
 - **Conflict dialog** — concurrent edits to the same field meet a named
   three-way choice (keep editing / load theirs / overwrite); autosave pauses
@@ -58,6 +64,12 @@ Current as of main `6c6d45b`, 2026-12-16.
 - **Image focus points** — one click marks the crop centre for sized image
   presets — [user guide](user-guide.md#collections-and-entries),
   [developer guide § Image values](developer-guide.md).
+- **Asset variants** — sized image presets live in site config; variants are
+  generated lazily into `uploads/.image-variants/`, named by the source's
+  content hash, and `image_variant()` returns the portable variant URL or
+  falls back to the source when no size applies —
+  [developer guide § Image values](developer-guide.md),
+  [Decision 0077](../.agents/decisions/0077-asset-variants-presets-config-public-dir-focus-in-value.md).
 - **Users & roles** — a role restricts the API as well as the panel —
   [user guide § Settings, users, tokens](user-guide.md#settings-users-tokens).
 - **API tokens** — per-integration tokens carrying their user's permissions;
@@ -239,6 +251,10 @@ Current as of main `6c6d45b`, 2026-12-16.
   [`performance.md`](performance.md).
 - **Locale switching** — native multi-language serving —
   [user guide § Languages](user-guide.md#languages).
+- **Discovery paths** — `/robots.txt` (always served, names the sitemap when
+  the toggle is on), `/sitemap.xml` (published pages and entries, lastmod,
+  hreflang alternates) and one Atom feed per collection — toggleable per
+  install — [user guide § The discovery path](user-guide.md#the-discovery-path).
 - **Password gate** — an optional extension that secures the whole site —
   [`extensions/password/`](../extensions/password/).
 - **Hardened output** — CSRF protection, security headers, strict path

@@ -46,6 +46,16 @@ redaction rule and the versioning contract. A drift pin
 live output. The worked example — a real export rebuilt with a different static
 site generator — sits in [`examples/exit/`](examples/exit/README.md).
 
+Two generated references and one fixture sit alongside too:
+[`api/openapi.json`](api/openapi.json) — the machine-readable contract for the
+named public read surface (the developer guide § The API wire), generated from
+the endpoint files and pinned against drift;
+[`api/permissions.md`](api/permissions.md) — the permission catalogue,
+generated from the auth gate's own source and byte-compared against it, so the
+catalogue and the gate cannot drift; and
+[`migrations/wordpress-example.yml`](migrations/wordpress-example.yml) — the
+example import configuration for `cli/gestalt import wordpress`.
+
 A position sits alongside the contracts too: [`data-protection.md`](data-protection.md) —
 the data-protection posture: what the product does with data on an install (one shared
 session cookie, the derived activity feed, the MCP audit file and its retention act)
