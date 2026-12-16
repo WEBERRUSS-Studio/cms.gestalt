@@ -176,6 +176,80 @@ describe("showConfirm — evaluated for real", () => {
 	});
 });
 
+describe("showConfirm — the enrichment slot (EDT-10)", () => {
+	// EDT-10: the entry restore confirm fired ≤2 silent fetches before its
+	// dialog. The fix gives showConfirm an optional third argument — an
+	// enrichment function whose suffix lands in the open dialog when it
+	// resolves. Default undefined: every existing caller keeps today's
+	// behaviour byte-for-byte.
+
+	const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+	test("the dialog opens on the standing sentence; a resolving enrichment updates in place", async () => {
+		CONFIRM("confirm-dialog");
+		let resolveEnrich;
+		const p = window.showConfirm("Standing.", undefined, () => {
+			return new Promise((resolve) => {
+				resolveEnrich = resolve;
+			});
+		});
+		// The dialog is up before the enrichment resolves — that is the fix.
+		expect(document.getElementById("confirm-message").textContent).toBe(
+			"Standing.",
+		);
+		await flush(); // the enrichment has been invoked; its promise hangs
+		resolveEnrich("The restore undoes: title.");
+		await flush();
+		expect(document.getElementById("confirm-message").textContent).toBe(
+			"Standing. The restore undoes: title.",
+		);
+		document.getElementById("confirm-ok").click();
+		await expect(p).resolves.toBe(true);
+	});
+
+	test("a late enrichment after the dialog closed is dropped", async () => {
+		CONFIRM("confirm-dialog");
+		let resolveEnrich;
+		const p = window.showConfirm("Standing.", undefined, () => {
+			return new Promise((resolve) => {
+				resolveEnrich = resolve;
+			});
+		});
+		document.getElementById("confirm-cancel").click();
+		await expect(p).resolves.toBe(false);
+		await flush(); // the enrichment has been invoked; the dialog is closed
+		resolveEnrich(" late.");
+		await flush();
+		expect(document.getElementById("confirm-message").textContent).toBe(
+			"Standing.",
+		);
+	});
+
+	test("a failing enrichment keeps the standing sentence (EDT-06's rule)", async () => {
+		CONFIRM("confirm-dialog");
+		const p = window.showConfirm("Standing.", undefined, () =>
+			Promise.reject(new Error("no network")),
+		);
+		await flush();
+		expect(document.getElementById("confirm-message").textContent).toBe(
+			"Standing.",
+		);
+		document.getElementById("confirm-ok").click();
+		await expect(p).resolves.toBe(true);
+	});
+
+	test("an empty suffix leaves the sentence untouched", async () => {
+		CONFIRM("confirm-dialog");
+		const p = window.showConfirm("Standing.", undefined, async () => "");
+		await flush();
+		expect(document.getElementById("confirm-message").textContent).toBe(
+			"Standing.",
+		);
+		document.getElementById("confirm-ok").click();
+		await expect(p).resolves.toBe(true);
+	});
+});
+
 describe("showPrompt — evaluated for real", () => {
 	const PROMPT =
 		'<h2 id="prompt-title"></h2><p id="prompt-message"></p>' +

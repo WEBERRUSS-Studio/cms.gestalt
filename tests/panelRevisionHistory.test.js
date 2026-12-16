@@ -23,6 +23,12 @@ const revSource = fs.readFileSync(
 	path.join(PANEL_JS, "components", "revisionHistory.js"),
 	"utf8",
 );
+// EDT-10: the diff region moved to its own component — the file-ceiling
+// mechanics the row's issue records (the region registers its own actions).
+const diffSource = fs.readFileSync(
+	path.join(PANEL_JS, "components", "revisionDiff.js"),
+	"utf8",
+);
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
 const wiringSource = fs.readFileSync(path.join(PANEL_JS, "wiring.js"), "utf8");
 const indexPhp = fs.readFileSync(
@@ -155,7 +161,7 @@ beforeEach(() => {
 });
 
 describe("the seam — registrations, publications, the region gone", () => {
-	test("revisionHistory registers its 9 actions and publishes its 3 names", () => {
+	test("revisionHistory registers its 8 actions and publishes its 3 names", () => {
 		for (const name of [
 			"openRevisionHistory",
 			"closeRevisionHistory",
@@ -175,7 +181,12 @@ describe("the seam — registrations, publications, the region gone", () => {
 		]) {
 			expect(typeof window[name]).toBe("function");
 		}
-		expect((revSource.match(/registerAction\("/g) || []).length).toBe(9);
+		// EDT-10: the ninth registration — showRevisionDiff — moved to the
+		// diff component, which registers it plus the page half.
+		expect((revSource.match(/registerAction\("/g) || []).length).toBe(8);
+		expect((diffSource.match(/registerAction\("/g) || []).length).toBe(2);
+		expect(diffSource).toContain('registerAction("showRevisionDiff"');
+		expect(diffSource).toContain('registerAction("showPageRevisionDiff"');
 	});
 
 	test("the region left app.js without a trace", () => {

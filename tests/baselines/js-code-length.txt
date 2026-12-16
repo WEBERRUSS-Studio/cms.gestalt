@@ -167,7 +167,10 @@ panel/js/components/pageBlueprintEditor.js::openPageBlueprintEditor 63
 # arm the dialog-contract trap (+2 lines each); the same row extracted the
 # shared modal shell (renderRevisionModalShell), netting both down to 54.
 # Measured, corrected here per the ratchet's rule.
-panel/js/components/revisionHistory.js::openPageRevisionHistory 54
+# 2026-12-16 +7 lines: EDT-10 — the page timeline grew the selection button
+# (the revision-item anchor + the older/newer legs, the entry's own
+# arithmetic); measured 61, corrected here per the ratchet's rule.
+panel/js/components/revisionHistory.js::openPageRevisionHistory 61
 panel/js/components/blueprintPresets.js::openPresetModal 61
 panel/js/components/revisionHistory.js::openRevisionHistory 54
 panel/js/components/pageBlueprintEditor.js::pbSaveBlueprint 36
@@ -212,7 +215,11 @@ panel/js/components/panelChrome.js::renderSearchResults 32
 panel/js/components/structureFieldHelpers.js::renderStructureBlock 39
 panel/js/components/userTokenActions.js::renderTokenTable 54
 panel/js/components/collectionWizard.js::renderWizardStep3 35
-panel/js/components/revisionHistory.js::restoreRevision 49
+# 2026-12-16 -11 lines: EDT-10 — the confirm's blocking enrichment moved
+# into buildRestoreEnrichment/entryRestoreEnrichment; the confirm opens on
+# the standing sentence and the undo summary arrives in place (the
+# silent-fetch fix). Measured 38, corrected here per the ratchet's rule.
+panel/js/components/revisionHistory.js::restoreRevision 38
 panel/js/components/blueprintSavePreview.js::saveBlueprint 63
 # 2026-12-12 -17 lines: QUALITY-52 wave A — saveEntry's manual FormData loop
 # moved into assembleFormDataPayload (structure-aware, shared with savePage).
