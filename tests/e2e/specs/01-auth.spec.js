@@ -346,6 +346,34 @@ test.describe("Protection mechanisms", () => {
 		await context.close();
 	});
 
+	// PANELUI-10 (issue #508): the lockout's wait is named — the error is
+	// visible, announced (role="alert"), focused, and carries the wait the
+	// 429's retryAfter measured. The blind wait is the failure mode.
+	test("the lockout names its wait — announced, focused, no blind wait", async ({
+		browser,
+		probe,
+	}) => {
+		resetRateLimits();
+		const { context, page } = await anon(browser, probe);
+		probe.allow(/Invalid credentials|Too many login/);
+		// Five wrong passwords spend the budget (5 per 300 s); the sixth
+		// is the lockout.
+		for (let attempt = 0; attempt < 6; attempt += 1) {
+			await panel.loginViaUi(
+				page,
+				USERS.admin.username,
+				`wrong-${attempt}-123456`,
+			);
+		}
+		const error = page.locator("#login-error");
+		await expect(error).toBeVisible();
+		await expect(error).toHaveAttribute("role", "alert");
+		await expect(error).toBeFocused();
+		await expect(error).toContainText(/minute|second/);
+		await context.close();
+		resetRateLimits();
+	});
+
 	test("without a session the API returns 401 instead of content", async ({
 		browser,
 	}) => {
