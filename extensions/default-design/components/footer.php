@@ -9,7 +9,6 @@
                 <div class="footer-col">
                     <p class="footer-col-label"><?= __('footer-demo') ?></p>
                     <ul>
-                        <li><a href="<?= url(gestalt\Locale::urlFor('/demo')) ?>"><?= __('nav-demo') ?></a></li>
                         <li><a href="<?= url(gestalt\Locale::urlFor('/portfolio')) ?>"><?= __('nav-portfolio') ?></a></li>
                         <li><a href="<?= url(gestalt\Locale::urlFor('/events')) ?>"><?= __('nav-events') ?></a></li>
                         <li><a href="<?= url(gestalt\Locale::urlFor('/team')) ?>">Team</a></li>
