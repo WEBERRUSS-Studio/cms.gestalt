@@ -197,6 +197,14 @@
 	};
 	registerAction("deleteTrashItem", deleteTrashItem);
 
+	// The success toast belongs to the state where the items are actually
+	// gone (QUALITY-106): a sweep with failures never reports success — it
+	// names what remain.
+	const emptyTrashToast = (deleted, total, failed) =>
+		failed === 0
+			? `Deleted ${deleted} item(s) permanently.`
+			: `Deleted ${deleted} of ${total} item(s) — ${failed} remain.`;
+
 	const emptyTrashAll = async () => {
 		if (!(await showConfirm(i18n.t("confirm.empty_trash")))) return;
 		store.set("loading", true);
@@ -204,14 +212,19 @@
 			// reload trash to show current items, then delete each
 			const trashItems = await store.loadTrash("");
 			let deleted = 0;
+			let failed = 0;
 			for (const item of trashItems) {
 				const result = await store.deleteTrash(
 					item.collectionName || "",
 					item.slug || "",
 				);
 				if (result?.success) deleted++;
+				else failed++;
 			}
-			showToast(`Deleted ${deleted} item(s) permanently.`, "success");
+			showToast(
+				emptyTrashToast(deleted, trashItems.length, failed),
+				failed === 0 ? "success" : "error",
+			);
 			router.navigate("/trash");
 		} catch {
 			showToast(i18n.t("toast.failed_empty_trash"), "error");

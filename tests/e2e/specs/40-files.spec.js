@@ -15,7 +15,7 @@ const path = require("path");
 const { test, expect } = require("../fixtures");
 const panel = require("../lib/panel");
 const cfg = require("../lib/config");
-const { instancePath } = require("../lib/instance");
+const { instancePath, resetRateLimits } = require("../lib/instance");
 
 const FIXTURE_SVG = cfg.FIXTURE_FILE;
 const FIXTURE_TXT = "e2e-notiz.txt";
@@ -367,5 +367,113 @@ test.describe("Trash", () => {
 		// cache the entry endpoints never invalidate (finding §3.10).
 		await panel.goto(page, "#/trash");
 		await expect(item).toHaveCount(0);
+	});
+
+	// QUALITY-106: the panel's permanent-delete path was dead end-to-end —
+	// ApiClient.delete() prefixes every key with "_", the endpoint read only
+	// the bare "collection", and every delete 400ed. This is the wire pin:
+	// the row delete must answer 200 and the item must be gone.
+	test("a trashed entry can be permanently deleted from its row", async ({ page, api }) => {
+		const title = panel.unique("E2E Endgültig löschen");
+		const created = await api.post("/api/entries/create.php", {
+			collection: "news",
+			title,
+			status: "draft",
+		});
+		expect(created.body.success, JSON.stringify(created.body)).toBe(true);
+		const entryId = created.body.data?.data?.id;
+		expect(entryId, "the endpoint reports the new entry id").toBeTruthy();
+		const trashSlug = entryId.replace(/^\d{4}-\d{2}-\d{2}\./, "");
+
+		const trashed = await api.del("/api/entries/delete.php", {
+			collection: "news",
+			entryId,
+		});
+		expect(trashed.body.success, JSON.stringify(trashed.body)).toBe(true);
+
+		await panel.goto(page, "#/trash");
+		const item = page.locator(`.trash-item[data-slug="${trashSlug}"]`);
+		await expect(item).toBeVisible({ timeout: 15000 });
+		await item.locator("[data-action='deleteTrashItem']").click();
+		await panel.confirmDialog(page, true);
+		// The honest toast: success only because the item is actually gone.
+		await panel.waitForToast(page, null, "success");
+
+		await panel.goto(page, "#/trash");
+		await expect(item).toHaveCount(0);
+	});
+
+	// QUALITY-107: the API caps a trash page at 20 by default and the store
+	// asked for no page — a trash past the cap was silently invisible and
+	// "Empty Trash" iterated the truncated list. This walk seeds past the cap
+	// and empties the whole thing: every item visible, every item gone, the
+	// success toast honest.
+	//
+	// The trash is shared suite-wide and permanent delete is rate-limited
+	// (30/60s), so the test owns its trash state: it empties whatever earlier
+	// specs left behind first, and gives the walk an explicit fresh budget.
+	// The limiter is test noise by the fixture's own contract (it resets
+	// before and after every test) — the subject here is the walk, not the
+	// budget. Measured on CI: leftovers from earlier specs pushed the sweep
+	// past 30 deletes and the 429s reddened the honest-error leg.
+	test("Empty Trash empties a trash past the API cap, honestly", async ({ page, api }) => {
+		// Empty the leftovers: delete until the listing is empty, resetting
+		// the limiter whenever the budget runs out.
+		for (;;) {
+			const listed = await api.get("/api/trash/index.php?limit=100");
+			const entries = listed.body.data?.entries || [];
+			if (entries.length === 0) {
+				break;
+			}
+			let budgetSpent = false;
+			for (const item of entries) {
+				// POST, not DELETE: the endpoint's door is POST (the panel's
+				// delete() verb rides POST with _-prefixed keys); the bare
+				// names below are the endpoint's first-choice params.
+				const res = await api.post("/api/trash/delete.php", {
+					collection: item.collectionName || "",
+					slug: item.slug || "",
+				});
+				if (res.status === 429) {
+					budgetSpent = true;
+					break;
+				}
+				expect(res.body.success, JSON.stringify(res.body)).toBe(true);
+			}
+			if (budgetSpent) {
+				resetRateLimits();
+			}
+		}
+
+		for (let i = 0; i < 25; i++) {
+			const created = await api.post("/api/entries/create.php", {
+				collection: "news",
+				title: panel.unique(`E2E Papierkorb ${i}`),
+				status: "draft",
+			});
+			const entryId = created.body.data?.data?.id;
+			expect(entryId, `seed ${i}`).toBeTruthy();
+			const trashed = await api.del("/api/entries/delete.php", {
+				collection: "news",
+				entryId,
+			});
+			expect(trashed.body.success, `trash ${i}`).toBe(true);
+		}
+
+		// A fresh trash-delete budget for the walk itself.
+		resetRateLimits();
+
+		await panel.goto(page, "#/trash");
+		// Past the old 20-cap: more than the truncated page is rendered.
+		await expect
+			.poll(async () => page.locator(".trash-item").count(), { timeout: 15000 })
+			.toBeGreaterThan(20);
+
+		await page.locator("[data-action='emptyTrashAll']").click();
+		await panel.confirmDialog(page, true);
+		await panel.waitForToast(page, null, "success");
+
+		await panel.goto(page, "#/trash");
+		await expect(page.locator(".trash-item")).toHaveCount(0);
 	});
 });

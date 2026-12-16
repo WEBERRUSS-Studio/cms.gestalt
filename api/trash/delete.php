@@ -28,7 +28,10 @@ if ($request->method() !== 'POST') {
 
 Csrf::require();
 
-$collectionName = Sanitizer::slug($request->post('collection', ''));
+// The panel's delete() verb prefixes every key with "_" (panel/js/api.js) —
+// the _collection fallback mirrors the _slug one below; without it every
+// panel delete 400ed with "collection name is required." (QUALITY-106).
+$collectionName = Sanitizer::slug($request->post('collection', $request->post('_collection', '')));
 $slug = Sanitizer::slug($request->post('slug', $request->post('_slug', '')));
 
 if ($collectionName === '') {
