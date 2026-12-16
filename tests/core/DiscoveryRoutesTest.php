@@ -251,6 +251,52 @@ final class DiscoveryRoutesTest extends TestCase
         $this->assertSame(404, $this->dispatchGet('/zz-no-such-collection-' . $this->run . '/feed.xml')->status());
     }
 
+    public function testTheFeedTitleReadsTheCollectionNameNotTheSlug(): void
+    {
+        // DES-15 (issue #538): the reader sees the name the site shows. The
+        // audit measured the split (OUT-FS-8): /news/feed.xml titled "News —
+        // …" while the collection is named "Journal". The fixture rewrites
+        // its display name away from the slug — the shipped state titles by
+        // the capitalized slug, so this reddens against it.
+        $display = 'Zz Disc Journal ' . $this->run;
+        file_put_contents($this->collectionDir . '/_config.yml', 'name: ' . $display . "\n");
+        if (function_exists('cache')) {
+            // The feed body is cached per slug+locale — the pin must not
+            // read a body generated before the rewrite.
+            cache()->flush();
+        }
+
+        $response = $this->discovery('/' . $this->collectionName . '/feed.xml');
+        $this->assertSame(200, $response->status());
+
+        $body = $response->body();
+        $this->assertStringContainsString($display, $body, 'the feed title reads the display name');
+        $this->assertStringNotContainsString(
+            'Zz-disc-' . $this->run,
+            $body,
+            'the capitalized slug is not the title while a name exists (links carry the raw slug)'
+        );
+    }
+
+    public function testTheFeedTitleFallsBackToTheSlugWithoutAName(): void
+    {
+        // The acceptance's other half: the slug carries the title only when
+        // the collection declares no name — Collection::name()'s own rule,
+        // which the seam now reads instead of re-implementing.
+        file_put_contents($this->collectionDir . '/_config.yml', "template: news\n");
+        if (function_exists('cache')) {
+            cache()->flush();
+        }
+
+        $response = $this->discovery('/' . $this->collectionName . '/feed.xml');
+        $this->assertSame(200, $response->status());
+        $this->assertStringContainsString(
+            'Zz-disc-' . $this->run,
+            $response->body(),
+            'the nameless collection titles by its capitalized slug'
+        );
+    }
+
     public function testTheFeedOffIs404(): void
     {
         $this->writeConfig(['seo' => ['feed' => false]]);
