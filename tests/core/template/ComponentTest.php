@@ -70,6 +70,34 @@ final class ComponentTest extends TestCase
         $this->assertSame('', component('blocks', ['blocks' => '[]']));
     }
 
+    public function testTheVideoBlockIframeCarriesTheCaptionAsItsName(): void
+    {
+        // DES-16 (issue #540): screen readers announce named frames. The
+        // caption the block already carries names the embed — the shipped
+        // iframe carries no title at all, so this reddens against it.
+        $json = json_encode([
+            ['type' => 'video', 'url' => 'https://www.youtube.com/watch?v=abc123DEF45', 'caption' => 'Quarterly review'],
+        ]);
+        $html = component('blocks', ['blocks' => $json]);
+
+        $this->assertStringContainsString('<iframe', $html, 'the embed renders');
+        $this->assertStringContainsString('title="Quarterly review"', $html, 'the caption names the frame');
+    }
+
+    public function testTheVideoBlockIframeFallsBackToTheTranslatedName(): void
+    {
+        // The acceptance's other arm: no caption, the translated default
+        // names the frame (both catalogs carry the key — exact en value
+        // pins the catalog, not just the fallback shape).
+        $json = json_encode([
+            ['type' => 'video', 'url' => 'https://vimeo.com/123456789'],
+        ]);
+        $html = component('blocks', ['blocks' => $json]);
+
+        $this->assertStringContainsString('<iframe', $html, 'the embed renders');
+        $this->assertStringContainsString('title="Video embed"', $html, 'the translated default names the frame');
+    }
+
     public function testMissingComponentReturnsFalse(): void
     {
         $this->assertFalse(component('no-such-component'));

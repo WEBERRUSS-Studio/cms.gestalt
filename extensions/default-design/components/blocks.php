@@ -111,8 +111,13 @@ if (empty($blockList)) {
             ?>
             <figure class="block-video">
                 <?php if ($embedUrl): ?>
+                    <?php // DES-16 (issue #540): name the frame — the block's own
+                    // caption when set (two videos stay tellable apart in a frame
+                    // list), the translated default beneath. ?>
+                    <?php $frameName = (string) ($block['caption'] ?? '') !== '' ? (string) $block['caption'] : __('video-embed'); ?>
                     <div class="block-video-wrapper">
                         <iframe src="<?= e($embedUrl) ?>"
+                                title="<?= e($frameName) ?>"
                                 frameborder="0" allowfullscreen loading="lazy"
                                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture">
                         </iframe>
