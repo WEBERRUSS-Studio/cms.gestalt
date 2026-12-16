@@ -510,4 +510,19 @@
 		}
 	};
 	registerAction("copyUrl", copyUrl);
+
+	// PANELUI-16 (issue #518): the dates the panel prints in its own locale
+	// — the browser's default locale is not the panel's. An unparseable
+	// value falls back to the raw string (the badge still names the entry);
+	// empty values stay empty. The badge sites (routes/collections.js,
+	// components/entrySort.js) resolve the publication bare at call time —
+	// the imagePreviewSrc precedent.
+	function formatPanelDateTime(value) {
+		const date = new Date(value || "");
+		if (Number.isNaN(date.getTime())) {
+			return String(value ?? "");
+		}
+		return date.toLocaleString(i18n.getLocale());
+	}
+	window.formatPanelDateTime = formatPanelDateTime;
 })();

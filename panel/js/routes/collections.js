@@ -231,7 +231,7 @@ function entryRowHtml(ctx, name, locales, entry) {
                         <td><span class="entry-status ${escapeHtml(status)}">${escapeHtml(status)}</span>${
 							status === "scheduled" && entry.fields?.publish_at
 								? ` <span class="entry-next-fire">${escapeHtml(
-										i18n.t("entry.scheduled_for", { time: entry.fields.publish_at }),
+										i18n.t("entry.scheduled_for", { time: formatPanelDateTime(entry.fields.publish_at) }),
 									)}</span>`
 								: ""
 						}</td>

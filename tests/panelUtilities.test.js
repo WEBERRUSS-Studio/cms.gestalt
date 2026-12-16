@@ -57,6 +57,9 @@ const i18n = {
 		if (params) return `${key}${JSON.stringify(params)}`;
 		return KNOWN_KEYS.has(key) ? `t:${key}` : key;
 	},
+	// PANELUI-16: formatPanelDateTime resolves the panel locale through
+	// getLocale — the stub carries it like the browser's i18n does.
+	getLocale: () => "en",
 };
 const icon = (name, size, opts) =>
 	`<svg data-icon="${name}" width="${size}" height="${size}"${opts ? ` class="${opts.class || ""}"` : ""}></svg>`;
@@ -532,5 +535,24 @@ describe("file/image src helpers — evaluated for real (GODFILE-22 stage 2)", (
 				focus: null,
 			});
 		});
+	});
+});
+
+describe("formatPanelDateTime (PANELUI-16)", () => {
+	test("the helper formats in the panel locale", () => {
+		const value = "2026-04-15T09:30";
+		const expected = new Date(value).toLocaleString(i18n.getLocale());
+		expect(window.formatPanelDateTime(value)).toBe(expected);
+	});
+
+	test("an unparseable value falls back to the raw string", () => {
+		expect(window.formatPanelDateTime("not a date")).toBe("not a date");
+		expect(window.formatPanelDateTime("")).toBe("");
+		expect(window.formatPanelDateTime(null)).toBe("");
+		expect(window.formatPanelDateTime(undefined)).toBe("");
+	});
+
+	test("the helper is published on window (the badge sites resolve it bare)", () => {
+		expect(moduleSource).toContain("window.formatPanelDateTime");
 	});
 });

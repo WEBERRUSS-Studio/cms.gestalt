@@ -62,6 +62,9 @@ test.describe("Edit presence (Decision 0074)", () => {
 			const banner = second.page.locator("#presence-banner");
 			await expect(banner).toBeVisible();
 			await expect(banner).toContainText(USERS.admin.username);
+			// PANELUI-16: the banner's time claim matches its name list —
+			// the time rides per name.
+			await expect(banner).toContainText(/since \d{1,2}:\d{2}/);
 
 			// Presence informs, it never gates: B saves. No conflict, no refusal
 			// (A only claimed — the 0063 half belongs to spec 35).
