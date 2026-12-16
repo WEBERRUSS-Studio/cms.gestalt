@@ -374,6 +374,45 @@ test.describe("Protection mechanisms", () => {
 		resetRateLimits();
 	});
 
+	// PANELUI-12 (issue #512): the pre-auth screen is the one screen the
+	// catalog never reached — the auth-gated ui.php 401s before a session
+	// exists, so every i18n.t() fell through to the raw key (the login
+	// button rendered "sign-in" after submit; the screen stayed English
+	// under lang="de"). The subset bootstraps inline; the en-locale
+	// distinguisher is raw-key-vs-catalog, which the button reset carries.
+	test("the pre-auth screen carries the catalog — no raw keys", async ({
+		browser,
+		probe,
+	}) => {
+		resetRateLimits();
+		const { context, page } = await anon(browser, probe);
+		probe.allow(/Invalid credentials/);
+
+		// The seed rides the logged-out page...
+		expect(await page.evaluate(() => !!window.cms_preauth_i18n)).toBe(true);
+		// ...and the catalog is live before any session exists. The seed is
+		// applied at init — which the boot guard runs after the route modules
+		// resolve (awaited dynamic imports) — so the observable state is
+		// waited for, not assumed at load.
+		await page.waitForFunction(
+			() => window.i18n && window.i18n.has("login-sign-in"),
+		);
+
+		// A failed login resets the button through the catalog — the raw key
+		// "sign-in" is what rendered here before the seed existed.
+		await panel.loginViaUi(
+			page,
+			USERS.admin.username,
+			"deliberately-wrong-123",
+		);
+		await expect(page.locator("#login-form button[type=submit]")).toHaveText(
+			"Sign In",
+		);
+
+		await context.close();
+		resetRateLimits();
+	});
+
 	test("without a session the API returns 401 instead of content", async ({
 		browser,
 	}) => {

@@ -94,6 +94,45 @@ $csrfToken = Csrf::token();
 $username  = Auth::check() ? (Auth::user()['username'] ?? '') : '';
 $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
 $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
+
+// PANELUI-12 (issue #512): the pre-auth catalog subset. The login screen is
+// the one screen the catalog never reached — api/locales/ui.php gates behind
+// page.view, so every i18n.t() fell through to the raw key. The subset
+// bootstraps inline (the recorded decision); the auth-boundary consequence is
+// recorded on the ops row: this ships the login screen's strings to any
+// unauthenticated visitor — the panel's front-door vocabulary; the rest of
+// the catalog stays behind the auth gate. Logged-in pages never carry it.
+// The subset is the login screen's measured key surface: the four markup
+// keys + the three strings the login wiring reads at runtime. Rendered from
+// the same catalog table (PANEL_DIR/translations), fallback-filled; the
+// nesting is the shape i18n.js expects.
+$preauthSeed = 'null';
+if (!Auth::check()) {
+    $preauthKeys = [
+        'login-subtitle', 'login-username', 'login-password', 'login-sign-in',
+        'login.signing_in', 'sign-in', 'error.login_failed',
+    ];
+    $preauthLocale = Locale::current();
+    $preauthDefault = config('locale.default_locale', 'en');
+    $preauthFallback = config('locale.fallback_locale', $preauthDefault);
+    $loaded = \gestalt\Translator::catalogWithFallback(
+        PANEL_DIR . '/translations/',
+        $preauthLocale,
+        $preauthFallback
+    );
+    $keyFlip = array_flip($preauthKeys);
+    $preauthNested = [$preauthLocale => array_intersect_key($loaded['catalog'], $keyFlip)];
+    if ($preauthLocale !== $preauthFallback) {
+        $preauthNested[$preauthFallback] = array_intersect_key($loaded['fallback'], $keyFlip);
+    }
+    $preauthSeed = json_encode([
+        'locale' => $preauthLocale,
+        'translations' => $preauthNested,
+        'default_locale' => $preauthDefault,
+        'fallback_locale' => $preauthFallback,
+    ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
+}
+
 // The panel's stylesheet list — ordered, the cascade contract (GODFILE-19).
 $panelCss = require __DIR__ . '/css-links.php';
 ?>
@@ -318,6 +357,11 @@ $panelCss = require __DIR__ . '/css-links.php';
         window.cms_needs_password_change = <?= $needsPasswordChange ? 'true' : 'false' ?>;
         // Permissions from PHP (single source of truth) — replaces duplicate JS permission definitions
         window.cms_permissions       = <?= json_encode(Auth::getPermissions($userRole)) ?>;
+        // PANELUI-12 (issue #512): the pre-auth catalog subset — null for
+        // logged-in visitors (the full catalog loads through the
+        // authenticated route); the subset carries the login screen's keys
+        // only, so the client applies it to the login screen alone.
+        window.cms_preauth_i18n = <?= $preauthSeed ?>;
     </script>
     <script nonce="<?= $nonce ?>" src="assets/lucide.min.js?v=<?= filemtime(__DIR__ . '/assets/lucide.min.js') ?>"></script>
     <?php

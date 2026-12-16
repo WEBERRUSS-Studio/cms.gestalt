@@ -19,9 +19,14 @@ class I18n {
 
 	/**
 	 * Initialize i18n with translations from the server.
+	 *
 	 * @param {Object} data - Translation data from API (locale, translations, default_locale, fallback_locale, version)
+	 * @param {Object} [options] - `{applyRoot}` scopes the data-i18n apply to
+	 *   a subtree (PANELUI-12: the pre-auth catalog subset carries the login
+	 *   screen's keys only — a whole-document apply would mark every key
+	 *   outside the subset missing). Defaults to the document.
 	 */
-	init(data) {
+	init(data, options = {}) {
 		if (!data || !data.translations) return;
 
 		this.locale = data.locale || "en";
@@ -49,7 +54,7 @@ class I18n {
 			`i18n: Initialized with locale '${this.locale}' (version: ${this.version})`,
 		);
 
-		this.applyDataI18n();
+		this.applyDataI18n(options.applyRoot || document);
 	}
 
 	/**
@@ -118,10 +123,14 @@ class I18n {
 	/**
 	 * Apply translations to elements with data-i18n and data-i18n-attr attributes.
 	 * Called on i18n.init() and when locale changes.
+	 *
+	 * @param {Element|Document} [root=document] - the subtree to apply to
+	 *   (PANELUI-12: the pre-auth path applies the catalog subset to the
+	 *   login screen only — the subset carries its keys only).
 	 */
-	applyDataI18n() {
+	applyDataI18n(root = document) {
 		// Translate text content
-		document.querySelectorAll("[data-i18n]").forEach((el) => {
+		root.querySelectorAll("[data-i18n]").forEach((el) => {
 			const key = el.getAttribute("data-i18n");
 			if (key) {
 				const paramsAttr = el.getAttribute("data-i18n-params");
@@ -138,7 +147,7 @@ class I18n {
 		});
 
 		// Translate attributes
-		document.querySelectorAll("[data-i18n-attr]").forEach((el) => {
+		root.querySelectorAll("[data-i18n-attr]").forEach((el) => {
 			const attrSpec = el.getAttribute("data-i18n-attr");
 			if (attrSpec) {
 				const colonIndex = attrSpec.indexOf(":");
@@ -152,7 +161,7 @@ class I18n {
 
 		// Translate elements where textContent equals an i18n key
 		// (handles keys rendered as textContent that weren't originally data-i18n)
-		document.querySelectorAll("[data-i18n-key]").forEach((el) => {
+		root.querySelectorAll("[data-i18n-key]").forEach((el) => {
 			const key = el.getAttribute("data-i18n-key");
 			if (key) {
 				el.textContent = this.t(key);
