@@ -30,6 +30,37 @@ test.describe("The served front door (EDT-09)", () => {
 		expect(body).toContain("landing-nav-brand");
 	});
 
+	test("the served head declares the icon, and the icon is served", async ({
+		page,
+	}) => {
+		// DES-14 (issue #536): the recorded decision — icon ships. The
+		// declared icon stops the implicit /favicon.ico request the audit
+		// measured 404ing on every visit; the file is the shipped logo SVG.
+		const res = await page.request.get(`${cfg.BASE_URL}/`);
+		expect(res.status()).toBe(200);
+		const body = await res.text();
+
+		const m = body.match(
+			/<link rel="icon" type="image\/svg\+xml" href="([^"]+)"/,
+		);
+		expect(m, "the served head declares the icon link").toBeTruthy();
+
+		const iconRes = await page.request.get(new URL(m[1], cfg.BASE_URL).href);
+		expect(iconRes.status(), "the icon file is served").toBe(200);
+		expect(
+			iconRes.headers()["content-type"],
+			"the icon serves as SVG",
+		).toContain("image/svg+xml");
+
+		// head.php carries it on every page, not just the front door.
+		const about = await page.request.get(`${cfg.BASE_URL}/about`);
+		expect(about.status()).toBe(200);
+		expect(
+			await about.text(),
+			"the chrome page declares the icon too",
+		).toContain('rel="icon"');
+	});
+
 	test("the chrome carries no /demo link; the live nav stays", async ({
 		page,
 	}) => {

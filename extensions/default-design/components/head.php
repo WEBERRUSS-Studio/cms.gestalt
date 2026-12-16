@@ -100,6 +100,12 @@ $isRtl = Locale::isRtl($locale);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php /* DES-14 (issue #536) — the icon: the shipped logo SVG, the form
+       the recorded decision chose ("the shipped logo SVG or a derived
+       icon" — a derived square mark is a design act, recorded as a
+       follow-up). The declared icon stops the implicit /favicon.ico
+       request the audit measured 404ing on every visit. */ ?>
+    <link rel="icon" type="image/svg+xml" href="<?= url('/assets/gestalt.svg') ?>">
     <?php if ($description !== ''): ?>
     <meta name="description" content="<?= e($description) ?>">
     <?php endif; ?>
