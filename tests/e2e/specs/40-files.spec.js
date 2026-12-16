@@ -15,7 +15,7 @@ const path = require("path");
 const { test, expect } = require("../fixtures");
 const panel = require("../lib/panel");
 const cfg = require("../lib/config");
-const { instancePath } = require("../lib/instance");
+const { instancePath, resetRateLimits } = require("../lib/instance");
 
 const FIXTURE_SVG = cfg.FIXTURE_FILE;
 const FIXTURE_TXT = "e2e-notiz.txt";
@@ -408,7 +408,43 @@ test.describe("Trash", () => {
 	// "Empty Trash" iterated the truncated list. This walk seeds past the cap
 	// and empties the whole thing: every item visible, every item gone, the
 	// success toast honest.
+	//
+	// The trash is shared suite-wide and permanent delete is rate-limited
+	// (30/60s), so the test owns its trash state: it empties whatever earlier
+	// specs left behind first, and gives the walk an explicit fresh budget.
+	// The limiter is test noise by the fixture's own contract (it resets
+	// before and after every test) — the subject here is the walk, not the
+	// budget. Measured on CI: leftovers from earlier specs pushed the sweep
+	// past 30 deletes and the 429s reddened the honest-error leg.
 	test("Empty Trash empties a trash past the API cap, honestly", async ({ page, api }) => {
+		// Empty the leftovers: delete until the listing is empty, resetting
+		// the limiter whenever the budget runs out.
+		for (;;) {
+			const listed = await api.get("/api/trash/index.php?limit=100");
+			const entries = listed.body.data?.entries || [];
+			if (entries.length === 0) {
+				break;
+			}
+			let budgetSpent = false;
+			for (const item of entries) {
+				// POST, not DELETE: the endpoint's door is POST (the panel's
+				// delete() verb rides POST with _-prefixed keys); the bare
+				// names below are the endpoint's first-choice params.
+				const res = await api.post("/api/trash/delete.php", {
+					collection: item.collectionName || "",
+					slug: item.slug || "",
+				});
+				if (res.status === 429) {
+					budgetSpent = true;
+					break;
+				}
+				expect(res.body.success, JSON.stringify(res.body)).toBe(true);
+			}
+			if (budgetSpent) {
+				resetRateLimits();
+			}
+		}
+
 		for (let i = 0; i < 25; i++) {
 			const created = await api.post("/api/entries/create.php", {
 				collection: "news",
@@ -423,6 +459,9 @@ test.describe("Trash", () => {
 			});
 			expect(trashed.body.success, `trash ${i}`).toBe(true);
 		}
+
+		// A fresh trash-delete budget for the walk itself.
+		resetRateLimits();
 
 		await panel.goto(page, "#/trash");
 		// Past the old 20-cap: more than the truncated page is rendered.
