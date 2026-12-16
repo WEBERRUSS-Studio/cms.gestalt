@@ -15,7 +15,3 @@ fields:
   seo_image:
     type: image
     label: SEO Image
-  seo_keywords:
-    type: text
-    label: SEO Keywords
-    help: Comma-separated keywords

@@ -236,7 +236,18 @@ final class FieldGroupPackagesTest extends TestCase
         $schema = $bp->formSchema();
         $this->assertArrayHasKey('seo_title', $schema);
         $this->assertArrayHasKey('seo_description', $schema);
+        $this->assertArrayHasKey('seo_image', $schema);
         $this->assertArrayHasKey('body', $schema);
+
+        // DES-17 (issue #542): the head reads the trio (head.php); the
+        // shipped group carried a fourth field that feeds nothing — it
+        // reddens here until removed. Engines ignore meta keywords, and
+        // nothing in core, panel or the extension ever named the key.
+        $this->assertArrayNotHasKey(
+            'seo_keywords',
+            $schema,
+            'the bundled SEO group must not ship a field the head never reads'
+        );
 
         $registry->reset();
     }
