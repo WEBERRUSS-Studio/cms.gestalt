@@ -19,7 +19,7 @@ Current as of main `6c6d45b`, 2026-12-16.
   back, Escape closes dialogs —
   [user guide § Keyboard operability](user-guide.md#keyboard-operability).
 - **Pages** — fixed site screens with hierarchy (`NN.slug` directories),
-  configurable homepage, per-page template —
+  the front door is the first directory, per-page template —
   [user guide § Pages](user-guide.md#pages).
 - **Collections & entries** — items sharing one form; published vs draft
   status; listings sort and filter by date —
