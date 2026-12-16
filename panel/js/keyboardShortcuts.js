@@ -198,9 +198,9 @@
 			e.preventDefault();
 			navigateLightbox(e.key === "ArrowLeft" ? -1 : 1);
 		}
-		// Ctrl+Z (only when not in input)
+		// Ctrl+Z / Cmd+Z (only when not in input)
 		else if (
-			e.ctrlKey &&
+			(e.ctrlKey || e.metaKey) &&
 			e.key === "z" &&
 			document.activeElement.tagName !== "INPUT" &&
 			document.activeElement.tagName !== "TEXTAREA"
