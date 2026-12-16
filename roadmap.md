@@ -4,9 +4,11 @@ This page is the short version of where the architecture is going. The settled
 choices are [`.agents/decisions/`](.agents/decisions/); what shipped is
 `changelog.md`. When this page and those disagree, they win.
 
-Current as of main `81f0bd09`, 2026-12-14 — every number and every "open" label
-below was re-measured against that commit; the four statements that no longer
-described the tree are corrected here (issue #372). Version `0.1.0` is the first
+Current as of main `6c6d45b`, 2026-12-16 — the 2026-12-16 truth pass (issue
+#486) retired the current ratchet counts from prose: the baseline files are each
+count's carrier, and two quoted pairs found at this pass had never measured true
+of their own revision. The "open" labels below were last re-measured 2026-12-14
+against `81f0bd09` (issue #372). Version `0.1.0` is the first
 public release and is not published yet (decision
 [0023](.agents/decisions/0023-first-public-release-is-0-1-0.md)).
 
@@ -104,8 +106,8 @@ versions of this page is **complete in its structural part**:
   owes is what `tests/baselines/api-emission-idioms.txt` freezes and lets shrink.
 - **Quality passes** (`quality-01` and successors) — coverage and rule gates rather
   than features. The godfile campaign closed 2026-12-12 (its record above); the
-  length ratchets stay separate campaigns, measured 2026-12-14 at **35 rows** in
-  `code-length.txt` and **138 rows** in `js-code-length.txt`.
+  length ratchets stay separate campaigns; their row counts live in the ledger
+  files (`code-length.txt`, `js-code-length.txt`), not in prose (issue #486).
 - **MCP editorial interface** — decided 2026-12-11 and closed 2026-12-12: an
   editor-facing MCP companion scoped to draft writes and read-only analysis
   (find, edit, revise, check the corpus), authenticated by a token per user
@@ -119,11 +121,12 @@ versions of this page is **complete in its structural part**:
 
 ## Open decisions, with the cost of each
 
-- **Method-length debt.** 35 bodies over the limit in
-  `tests/baselines/code-length.txt` (measured 2026-12-14), largest
-  `modules/content/src/entries/search-relevance.php::score` at 119; the panel's
-  analogue carries 138 rows in `tests/baselines/js-code-length.txt`, largest
-  `panel/js/routes/collections.js::register` at 568. Recommendation: one entry per
+- **Method-length debt.** `tests/baselines/code-length.txt` is the PHP ledger
+  (35 entries at this writing, measured 2026-12-16, largest
+  `modules/content/src/entries/search-relevance.php::score` at 119); the panel's
+  analogue is `tests/baselines/js-code-length.txt` — the file carries its entries
+  and its count; prose stopped quoting it because issue #486 found the quoted
+  pair had never measured true. Recommendation: one entry per
   change, largest first — a sweep in one PR is churn without review value.
 - **The `NN.slug` name shape is still Core's routing knowledge.** The scan moved
   (recorded below); what remains is `core/router.php` matching `NN.slug` page
@@ -149,7 +152,8 @@ versions of this page is **complete in its structural part**:
   guard, so the rule cannot pass by having nothing to look at.
 - **The panel rule "max 30 lines per function" is measured.** Since 2026-12-10, by
   `tests/panelFunctionLength.test.js` over `tests/baselines/js-code-length.txt`
-  (138 rows today), using the same body-span measure the PHP ratchet states. What
+  (the ledger, not this prose, carries the row count), using the same body-span
+  measure the PHP ratchet states. What
   is left is paying rows, not building the gate.
 
 ## Not on the roadmap (stated so it stops being assumed)

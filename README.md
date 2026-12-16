@@ -156,10 +156,11 @@ redesign, not a feature, and it is not on the roadmap.
 ceiling (`tests/core/FileCohesionRuleTest.php`, which reads the ceiling from
 `AGENTS.md` so document and gate cannot drift) was armed on 2026-12-08, when the
 largest first-party source file was `panel/js/app.js` at 11,155 lines.
-That file now measures 448 lines and left the debt list; two files are still listed
-and tracked by line count (`modules/content/src/pages/page.php` 640,
-`panel/js/components/entryActions.js` 642). A ratchet that reports empty would be
-worth less than one that names what is still owed.
+That file measured 448 lines when it left the debt list (re-measured 2026-12-16).
+The ledger — `tests/baselines/file-length.txt` — names the files still owed and
+tracks them by line count; four files were listed at this writing (issue #486
+re-counted it; prose no longer carries a stale subset). A ratchet that reports
+empty would be worth less than one that names what is still owed.
 
 ## How it is developed
 
