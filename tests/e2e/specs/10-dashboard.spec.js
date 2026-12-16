@@ -92,3 +92,36 @@ test.describe("Dashboard", () => {
 		await expect(panel.navLink(page, "pages")).toBeVisible();
 	});
 });
+
+test.describe("Unknown routes — the no-match state (PANELUI-17)", () => {
+	// The audit's shape (UX-FS-12): an unknown hash used to keep the
+	// previous view rendered — the loop ended, the method returned, and a
+	// deep-link typo looked like a working link. The no-match state names
+	// the failure and offers one way home.
+
+	test("an in-SPA unknown hash replaces the view with the not-found state", async ({
+		page,
+	}) => {
+		await panel.navigate(page, "#/nonexistent-zone-xyz");
+		const view = page.locator("#route-not-found");
+		await expect(view).toBeVisible();
+		await expect(view).toContainText("Route not found");
+		// The typo is named, so the link can be fixed.
+		await expect(view).toContainText("/nonexistent-zone-xyz");
+		// The way home is one click.
+		await view.getByRole("link", { name: "Back to dashboard" }).click();
+		await expect(page.locator("#route-not-found")).toHaveCount(0);
+		expect(
+			await page.evaluate(() => window.location.hash),
+		).toBe("#/dashboard");
+	});
+
+	test("a fresh load on an unknown hash shows the not-found state", async ({
+		page,
+	}) => {
+		await panel.goto(page, "#/nonexistent-zone-xyz");
+		const view = page.locator("#route-not-found");
+		await expect(view).toBeVisible();
+		await expect(view).toContainText("/nonexistent-zone-xyz");
+	});
+});

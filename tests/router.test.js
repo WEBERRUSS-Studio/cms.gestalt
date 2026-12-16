@@ -5,6 +5,8 @@
  */
 
 // Import router after mocking (setup.js already mocks window.location)
+const fs = require("fs");
+const path = require("path");
 const { Router } = require("../panel/js/router.js");
 
 describe("Router", () => {
@@ -189,5 +191,106 @@ describe("Router", () => {
 		await router.handleRoute();
 		expect(handler1).not.toHaveBeenCalled();
 		expect(handler2).toHaveBeenCalledWith({ slug: "about" });
+	});
+});
+
+// ========================
+// Test: the no-match state (PANELUI-17, issue #520)
+// ========================
+
+describe("Router — the no-match state", () => {
+	// tests/setup.js mocks document.getElementById to null; the view renders
+	// into a real content-area (the house restoration — the wizard spec
+	// carries the shape).
+	const proto = Object.getPrototypeOf(document);
+	global.document.getElementById = (id) => proto.getElementById.call(document, id);
+	global.document.querySelector = (sel) => proto.querySelector.call(document, sel);
+	global.document.querySelectorAll = (sel) =>
+		proto.querySelectorAll.call(document, sel);
+
+	let router;
+	let contentArea;
+	let originalT;
+
+	beforeEach(() => {
+		global.window.location.hash = "";
+		router = new Router();
+		contentArea = document.createElement("div");
+		contentArea.id = "content-area";
+		contentArea.setAttribute("tabindex", "-1");
+		document.body.appendChild(contentArea);
+		// The stub is predictable: the keys echo, the hint carries its
+		// path — the assertions pin the wiring, not the copy.
+		originalT = window.i18n.t;
+		window.i18n.t = jest.fn((key, params = {}) =>
+			key === "route.not_found_hint"
+				? `No panel route matches "${params.path}".`
+				: key,
+		);
+	});
+
+	afterEach(() => {
+		window.i18n.t = originalT;
+		contentArea.remove();
+	});
+
+	test("an unknown hash renders the not-found view, naming the path", async () => {
+		const handler = jest.fn();
+		router.register("/pages", handler);
+		global.window.location.hash = "#/nonexistent-zone-xyz";
+		await router.handleRoute();
+		expect(handler).not.toHaveBeenCalled();
+		expect(contentArea.innerHTML).toContain("route.not_found");
+		expect(contentArea.innerHTML).toContain(
+			'No panel route matches "/nonexistent-zone-xyz".',
+		);
+		const home = contentArea.querySelector('a[href="#/dashboard"]');
+		expect(home).not.toBeNull();
+		expect(home.textContent).toBe("managed.back_to_dashboard");
+		// The view takes focus like every matched route.
+		expect(document.activeElement).toBe(contentArea);
+	});
+
+	test("the not-found view replaces the previous view", async () => {
+		router.register("/pages", jest.fn());
+		contentArea.innerHTML = "<p>the stale view</p>";
+		global.window.location.hash = "#/nonexistent-zone-xyz";
+		await router.handleRoute();
+		expect(contentArea.innerHTML).not.toContain("the stale view");
+	});
+
+	test("the path rides as text — the view is XSS-safe by construction", async () => {
+		router.register("/pages", jest.fn());
+		global.window.location.hash = '#/zone/<img src=x onerror="alert(1)">';
+		await router.handleRoute();
+		// No element was born from the payload — the browser's hash
+		// encoding rides into the text as text.
+		expect(contentArea.querySelector("img")).toBeNull();
+		expect(contentArea.innerHTML).not.toContain("<img");
+		expect(contentArea.textContent).toContain("/zone/");
+		expect(contentArea.textContent).toContain("%3Cimg");
+	});
+
+	test("the view's keys ride the catalog in both languages", () => {
+		// The view speaks three keys — two new, one reused (the home label).
+		const catalog = (lang) =>
+			JSON.parse(
+				fs.readFileSync(
+					path.join(__dirname, "..", "panel", "translations", `${lang}.json`),
+					"utf8",
+				),
+			);
+		const en = catalog("en");
+		const de = catalog("de");
+		for (const key of [
+			"route.not_found",
+			"route.not_found_hint",
+			"managed.back_to_dashboard",
+		]) {
+			expect(typeof en[key]).toBe("string");
+			expect(en[key].length).toBeGreaterThan(0);
+			expect(typeof de[key]).toBe("string");
+			expect(de[key].length).toBeGreaterThan(0);
+		}
 	});
 });
