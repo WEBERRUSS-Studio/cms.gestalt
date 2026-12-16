@@ -209,6 +209,46 @@ describe("Store", () => {
 		expect(store.get("error")).toBe("Invalid credentials");
 	});
 
+	// PANELUI-10 (issue #508): the lockout's wait is the one error a user
+	// can act on — the 429 carries retryAfter (seconds until the window
+	// resets); naming it removes the blind wait. The vague "later" sentence
+	// is replaced, not appended to.
+	test("login lockout names the wait in minutes", async () => {
+		const locked = new Error("Too many login attempts. Please try again later.");
+		locked.status = 429;
+		locked.body = { success: false, message: locked.message, retryAfter: 265 };
+		global.api.login = jest.fn().mockRejectedValue(locked);
+
+		const result = await store.login("user", "wrong");
+
+		expect(result).toBe(false);
+		expect(store.get("error")).toMatch(/about 5 minutes/);
+		expect(store.get("error")).not.toMatch(/later/);
+	});
+
+	test("login lockout names the seconds under a minute", async () => {
+		const locked = new Error("Too many login attempts. Please try again later.");
+		locked.status = 429;
+		locked.body = { success: false, message: locked.message, retryAfter: 45 };
+		global.api.login = jest.fn().mockRejectedValue(locked);
+
+		await store.login("user", "wrong");
+
+		expect(store.get("error")).toMatch(/45 seconds/);
+	});
+
+	test("login lockout singularises the one-minute arm", async () => {
+		const locked = new Error("Too many login attempts. Please try again later.");
+		locked.status = 429;
+		locked.body = { success: false, message: locked.message, retryAfter: 60 };
+		global.api.login = jest.fn().mockRejectedValue(locked);
+
+		await store.login("user", "wrong");
+
+		expect(store.get("error")).toMatch(/about 1 minute\./);
+		expect(store.get("error")).not.toMatch(/1 minutes/);
+	});
+
 	// ========================
 	// Test: Data Loading
 	// ========================

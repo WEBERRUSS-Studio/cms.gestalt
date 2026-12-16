@@ -136,7 +136,7 @@ $panelCss = require __DIR__ . '/css-links.php';
                     <button type="submit" class="btn btn-primary btn-block" data-i18n="login-sign-in">Sign In</button>
                 </form>
 
-                <div id="login-error" class="alert alert-error is-hidden"></div>
+                <div id="login-error" class="alert alert-error is-hidden" role="alert" tabindex="-1"></div>
             </div>
         </div>
     </div>
