@@ -117,6 +117,20 @@ final class DoctorChecks
     }
 
     /**
+     * Is the opcode cache here at all — the gate's own resolution of the
+     * loaded question (OPR-15, issue #546). Nameable on purpose: the
+     * registration-name truth belongs to the host, and the parameter door
+     * on opcachePosture() cannot pin it. The standard extension registers
+     * as "Zend OPcache"; the bare "opcache" spelling exists across builds
+     * and wrappers — both names answer, canonical first. Asking only the
+     * bare name inverted the health door on Zend-OPcache hosts (OPS-FS-3).
+     */
+    public static function opcacheExtensionLoaded(): bool
+    {
+        return extension_loaded('Zend OPcache') || extension_loaded('opcache');
+    }
+
+    /**
     * OPR-09 — the opcache posture gate. The git-deploy act
      * swaps PHP files under `git pull`; with opcache.validate_timestamps=0 —
      * a common production hardening — the old opcode is served until the PHP
@@ -147,7 +161,7 @@ final class DoctorChecks
         ?string $validateTimestamps = null,
         ?string $revalidateFreq = null
     ): array {
-        $loaded ??= extension_loaded('opcache');
+        $loaded ??= self::opcacheExtensionLoaded();
         $enabled ??= ini_get('opcache.enable') === '1';
         $validateTimestamps ??= (string) ini_get('opcache.validate_timestamps');
         $revalidateFreq ??= (string) ini_get('opcache.revalidate_freq');
