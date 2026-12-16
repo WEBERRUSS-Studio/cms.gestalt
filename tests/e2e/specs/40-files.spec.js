@@ -428,15 +428,36 @@ test.describe("Trash", () => {
 		const listed = await api.get("/api/trash/index.php?limit=100");
 		expect(JSON.stringify(listed.body)).toContain(trashSlug);
 
-		// Clean up — the collision means both items share one trash slug, and
-		// the delete side has no collision guard of its own (measured while
-		// writing this sweep: permanently-deleting the trashed original first
-		// removes the impostor with it — permanentlyDelete() also unlinks the
-		// collection-side copy; trashing the impostor first clobbers the
-		// original's trash file — rename overwrites). Both observations ride
-		// the board as follow-ups, not this row's seam. The sweep below is the
-		// order that leaves the suite clean: trash the impostor (it lands on
-		// the shared slug), then permanently delete that slug once.
+		// Clean up — the collision means both items share one trash slug.
+		// Both shapes measured while writing this sweep (trashing the
+		// impostor clobbered the original's trash file; permanently-deleting
+		// the original first unlinked the impostor's live file) are guards
+		// now — QUALITY-108 (issue #544), carried on the board as the row
+		// this sweep's comments filed. The sweep pins both legs: trashing
+		// the impostor onto its trashed namesake answers 409 naming the
+		// occupant instead of clobbering, and purging the trashed original
+		// leaves the live impostor untouched. The safe order exists — purge,
+		// then trash, then purge again — and leaves the suite clean.
+		const refused = await api.del("/api/entries/delete.php", {
+			collection: "news",
+			entryId: impostorId,
+		});
+		expect(refused.status, JSON.stringify(refused.body)).toBe(409);
+		expect(refused.body.success).toBe(false);
+		expect(refused.body.message).toContain("already exists");
+		// The entry id is the filename without the .md — the alarm names the
+		// file on disk.
+		expect(refused.body.data?.occupied_by, "the alarm names the occupant").toBe(
+			`${entryId}.md`,
+		);
+
+		const firstPurge = await api.post("/api/trash/delete.php", {
+			collection: "news",
+			slug: trashSlug,
+		});
+		expect(firstPurge.body.success, JSON.stringify(firstPurge.body)).toBe(true);
+
+		// The trash target freed by the purge — trashing the impostor lands.
 		const swept = await api.del("/api/entries/delete.php", {
 			collection: "news",
 			entryId: impostorId,

@@ -133,7 +133,10 @@ modules/content/src/entries/revision.php scandir 5
 # reads the trash directory to see whether the trashed content still sits there
 # while the name is occupied — the store's own coupling class, inside the
 # store's own file (the collision check is the restore contract's other half).
-modules/content/src/entries/trashed-entry.php content-const 9
+# QUALITY-108 grew it again (issue #544): trashedNameOccupied() reads the trash
+# target through the same constant — the module naming its own store door for
+# the trash-side refusal (the delete family's other half).
+modules/content/src/entries/trashed-entry.php content-const 10
 modules/content/src/entries/trashed-entry.php path-accessor 2
 modules/content/src/entries/trashed-entry.php scandir 4
 # EXIT-02 (Decision 0061): the manifest builder is the inventory reader —
