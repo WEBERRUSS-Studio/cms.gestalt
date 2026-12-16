@@ -106,6 +106,15 @@ Each item is an **entry**, and the form an entry fills in is its collection's
   signed link, refreshed (re-signed) on demand. The external-link **Preview**
   button opens that same signed link in a new tab. The block editor's live
   preview is a client-side approximation of the blocks, not the template.
+- **Scheduled publishing.** An entry can carry the status **scheduled** with a
+  future `publish_at` date and time — collections that offer scheduling show the
+  field; a collection without a `publish_at` field cannot schedule (the blueprint
+  says so when you try). Until the moment passes, the entry stays hidden on the
+  site like a draft, and the entry list shows a **scheduled** badge with
+  “publishes {time}”. The switch to published happens on the site's scheduled
+  task (`publish:scheduled`, run every few minutes by the host's cron) — so the
+  badge shows the plan, and publication follows within that interval, not at the
+  exact second. The operator runbook carries the cron half.
 - **Dates matter.** Listings sort and filter by the entry's date. An entry with
   a future date will not appear among the recent ones.
 - **Image focus.** When a site defines sized image presets, an image field's
@@ -141,6 +150,14 @@ the same as long as their collection has revisions on, which is the default
 (`revisions: true` in the collection's blueprint). Open **Revision history**
 from the page or entry list to see the versions and go back to an earlier one.
 It is a dialog over the list, not a tab inside the editor.
+
+If two people open the same page or entry, each session announces itself: the
+second editor sees a banner — **“Being edited by {name} since {time}”** — with
+a **Take over** button. The banner is a courtesy, not a lock: both can keep
+typing. **Take over** ends the other session's claim explicitly (the break is
+server-logged) and the banners update on both sides; it saves nothing and
+discards nothing — so coordinate first, then take over. The last line of
+defence is at save time:
 
 If two people edit the same field, the second save to arrive does not silently
 overwrite: it meets a **conflict dialog** that names the conflicting fields and

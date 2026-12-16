@@ -42,6 +42,10 @@ Current as of main `8fa38bcb`, 2026-12-14.
 - **Conflict dialog** — concurrent edits to the same field meet a named
   three-way choice (keep editing / load theirs / overwrite); autosave pauses
   while unresolved — [user guide](user-guide.md#undoing-a-mistake).
+- **Edit presence** — opening an editor announces the session: a co-editor
+  sees a “Being edited by … since …” banner with an explicit **Take over**
+  (server-logged, saves nothing) — [user guide](user-guide.md#undoing-a-mistake),
+  [Decision 0074](../.agents/decisions/0074-editing-claims-advisory-presence-never-a-gate.md).
 - **Native multi-locale content** — one file per locale, a translations view
   per page and entry, missing translations confirmed and created in place,
   default-locale fallback —
@@ -89,7 +93,7 @@ Current as of main `8fa38bcb`, 2026-12-14.
   tokens not literals, optical corrections named —
   [Decision 0012](../.agents/decisions/0012-spacing-ladder-variables-and-optical-corrections.md).
 - **Blueprint editor** — the form an editor gets is designed as deliberately
-  as the layout; 18 bundled field types registered through the field-type
+  as the layout; 19 bundled field types registered through the field-type
   registry — [designer guide § Blueprints](designer-guide.md#blueprints-what-an-editor-can-enter).
 - **Field groups** — reusable field sets in `site/fields/<group>.yml` via
   `extends:`; `seo`, `author`, `social` ship as editable starting points; an
