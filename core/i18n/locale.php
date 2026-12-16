@@ -248,6 +248,8 @@ class Locale
      * Adds the locale prefix to the path if the locale is not the default.
      * E.g., /news/article with locale 'en' (default) → /news/article
      * E.g., /news/article with locale 'de' → /de/news/article
+     * E.g., '' or '/' (the homepage) with locale 'de' → /de/ (DES-12: the
+     * empty path normalizes to the root — one point decides the form).
      *
      * @param string $path The URL path (without locale prefix).
      * @param string|null $locale Optional locale. Defaults to current locale.
@@ -257,6 +259,15 @@ class Locale
     {
         $locale = $locale ?? self::current();
         $default = self::default();
+
+        // DES-12 (issue #524): the empty path is the homepage — the sitemap
+        // passes '' while the head passes '/'. One normalization point,
+        // here: every consumer (sitemap loc, canonical, hreflang) agrees on
+        // the form without each site re-deciding it, and the discovery seam
+        // cannot split across two URLs.
+        if ($path === '') {
+            $path = '/';
+        }
 
         // Only add prefix if locale differs from default
         if ($locale !== $default) {
