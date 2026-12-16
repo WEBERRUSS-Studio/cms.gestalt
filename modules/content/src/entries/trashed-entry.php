@@ -247,6 +247,17 @@ class TrashedEntry
                 return false;
             }
         } else {
+            // QUALITY-93: "already in the right place" is only true when the
+            // occupant IS the trashed entry. The trashed content still sitting
+            // in the trash directory while the name is occupied means the freed
+            // filename was reused (Collection::create()'s collision counter
+            // scans the collection directory only) — refuse, keeping all three
+            // artifacts intact: trashed content, metadata, impostor. Reporting
+            // success here deleted the metadata and orphaned the trashed
+            // content, invisible to every trash door (DATA-FS-3).
+            if (file_exists($trashDir . '/' . $this->filename)) {
+                return false;
+            }
             // file is already in the right place, just need to remove trash metadata
             $result = true;
         }
@@ -257,6 +268,28 @@ class TrashedEntry
         }
 
         return $result;
+    }
+
+    /**
+     * Whether the entry's name is occupied while its trashed content still
+     * sits in the trash — the collision shape QUALITY-93 measured. The
+     * occupant reused the freed filename; restoring onto it would orphan the
+     * trashed content, because the metadata is the only thing the trash doors
+     * key on. The endpoint answers this with a 409 naming the occupant
+     * instead of reporting a restore that discarded content.
+     *
+     * Metadata without trashed content at an occupied name is NOT the
+     * collision: that is the partial-restore retry shape (the content was
+     * already moved back), and restore() finishes it.
+     *
+     * @return bool True when a restore must refuse and name the occupant.
+     */
+    public function nameCollision(): bool
+    {
+        $trashDir = CONTENT_TRASH_DIR . '/' . $this->collectionName;
+        $originalFilePath = Collection::directoryFor($this->collectionName) . '/' . $this->filename;
+
+        return file_exists($originalFilePath) && file_exists($trashDir . '/' . $this->filename);
     }
 
     /**

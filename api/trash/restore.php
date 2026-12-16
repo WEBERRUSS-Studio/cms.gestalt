@@ -65,6 +65,24 @@ if ($found === null) {
 
 $foundFilename = $found->filename();
 
+// QUALITY-93: the freed filename is reusable — create()'s collision counter
+// scans the collection directory only, so a new entry can occupy a trashed
+// entry's exact name. Restoring onto the impostor used to report success,
+// delete the metadata and orphan the trashed content. Refuse instead: 409 —
+// the codebase's conflict status (Decision 0063) — naming the occupant. The
+// trashed entry stays fully intact and visible in the trash.
+if ($found->nameCollision()) {
+    jsonApiResponse([
+        'success' => false,
+        'message' => 'Cannot restore: the name "' . $foundFilename . '" is occupied by another entry. Remove or rename it first.',
+        'data' => [
+            'slug' => $slug,
+            'collection' => $collectionName,
+            'occupied_by' => $foundFilename,
+        ],
+    ], 409);
+}
+
 // Get the current user for audit trail
 $user = Auth::user();
 $by = is_array($user) ? ($user['username'] ?? 'admin') : 'admin';
