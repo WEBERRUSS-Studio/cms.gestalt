@@ -172,8 +172,10 @@ describe('PANELUI-02b: card labels carry data-i18n and flip with the panel local
 
   test('applyDataI18n re-applies both data-i18n text and data-i18n-attr titles', () => {
     const i18nSrc = fs.readFileSync(path.join(PANEL_DIR, 'js', 'i18n.js'), 'utf8');
-    expect(i18nSrc).toContain('document.querySelectorAll("[data-i18n]")');
-    expect(i18nSrc).toContain('document.querySelectorAll("[data-i18n-attr]")');
+    // PANELUI-12: the apply takes a root (the pre-auth path applies the
+    // catalog subset to the login screen alone) — the selectors are the pin.
+    expect(i18nSrc).toContain('root.querySelectorAll("[data-i18n]")');
+    expect(i18nSrc).toContain('root.querySelectorAll("[data-i18n-attr]")');
     expect(i18nSrc).toContain('getAttribute("data-i18n-params")');
   });
 });

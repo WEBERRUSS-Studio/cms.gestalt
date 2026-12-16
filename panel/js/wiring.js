@@ -391,6 +391,20 @@
 				// Handle initial route AFTER translations load so i18n.t() works
 				router.handleRoute();
 			} else {
+				// PANELUI-12 (issue #512): the pre-auth catalog subset
+				// bootstraps inline (panel/index.php) — the auth-gated ui.php
+				// never reached this screen, so every i18n.t() fell through to
+				// the raw key. Seed the catalog and translate the login screen's
+				// own elements; the apply is scoped to the screen because the
+				// subset carries its keys only — a whole-document apply would
+				// mark every key outside the subset missing (console noise on
+				// the panel's front door). After login the page reloads and the
+				// full catalog loads through the authenticated route.
+				if (window.cms_preauth_i18n && window.i18n) {
+					window.i18n.init(window.cms_preauth_i18n, {
+						applyRoot: document.getElementById("login-screen"),
+					});
+				}
 				showLogin();
 			}
 		} catch (err) {

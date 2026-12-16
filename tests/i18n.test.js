@@ -268,7 +268,7 @@ describe("I18n", () => {
 	test("applyDataI18n translates elements with data-i18n", () => {
 		i18n.init({
 			locale: "en",
-			translations: { en: { hello: "Hello" } },
+		translations: { en: { hello: "Hello" } },
 		});
 
 		const mockElement = {
@@ -288,6 +288,67 @@ describe("I18n", () => {
 		i18n.applyDataI18n();
 
 		expect(mockElement.textContent).toBe("Hello");
+
+		global.document.querySelectorAll = originalQuerySelectorAll;
+	});
+
+	// PANELUI-12 (issue #512): the pre-auth catalog subset bootstraps inline
+	// and the apply is scoped to the login screen — the subset carries the
+	// screen's keys only, so a whole-document apply would mark every key
+	// outside the subset missing (console noise on the panel's front door).
+
+	test("init's applyRoot scopes the data-i18n apply to the root", () => {
+		const mockElement = {
+			getAttribute: jest.fn((attr) => (attr === "data-i18n" ? "login-sign-in" : null)),
+			setAttribute: jest.fn(),
+			textContent: "",
+		};
+		const mockRoot = {
+			querySelectorAll: jest.fn((selector) =>
+				selector === "[data-i18n]" ? [mockElement] : [],
+			),
+		};
+
+		// The house capture/restore pattern, not jest.spyOn — measured: a
+		// spyOn on document.querySelectorAll + mockRestore leaves later
+		// tests in this spec seeing the method return undefined (the suite
+		// mock does not come back the way the specs expect). Capture/
+		// restore is what every other spec in the file uses.
+		const documentApplySpy = jest.fn();
+		const originalQuerySelectorAll = global.document.querySelectorAll;
+		global.document.querySelectorAll = documentApplySpy;
+
+		i18n.init(
+			{
+				locale: "de",
+				translations: { de: { "login-sign-in": "Anmelden" } },
+			},
+			{ applyRoot: mockRoot },
+		);
+
+		expect(mockElement.textContent).toBe("Anmelden");
+		expect(mockRoot.querySelectorAll).toHaveBeenCalled();
+		// The document itself is not touched — the scoped apply replaces it.
+		expect(documentApplySpy).not.toHaveBeenCalled();
+
+		global.document.querySelectorAll = originalQuerySelectorAll;
+	});
+
+	test("applyDataI18n defaults to the document (existing behavior)", () => {
+		const mockElement = {
+			getAttribute: jest.fn((attr) => (attr === "data-i18n" ? "hello" : null)),
+			setAttribute: jest.fn(),
+			textContent: "",
+		};
+
+		const originalQuerySelectorAll = global.document.querySelectorAll;
+		global.document.querySelectorAll = jest.fn((selector) =>
+			selector === "[data-i18n]" ? [mockElement] : [],
+		);
+
+		i18n.applyDataI18n();
+
+		expect(mockElement.textContent).toBe("hello");
 
 		global.document.querySelectorAll = originalQuerySelectorAll;
 	});

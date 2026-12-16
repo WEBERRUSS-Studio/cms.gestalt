@@ -138,7 +138,11 @@ panel/js/components/fileArea.js::handleFileUpload 74
 # 2026-12-12 — GODFILE-22 stage 4 (issue #193): the wiring skeleton moved to
 # panel/js/wiring.js; the row re-paths into the module (count identical, body
 # verbatim).
-panel/js/wiring.js::init 38
+# 2026-12-16 +14 lines: PANELUI-12 — the logged-out branch seeds the inline
+# pre-auth catalog subset (the auth-gated ui.php never reached the login
+# screen; the apply is scoped to it). The growth is the seed + its comment;
+# measured, corrected here per the ratchet's rule.
+panel/js/wiring.js::init 52
 panel/js/components/fileArea.js::initFileDragAndDrop 79
 panel/js/components/panelChrome.js::initGlobalSearch 79
 panel/js/components/settings.js::initLocaleDragDrop 69
