@@ -378,7 +378,7 @@
 			return;
 		}
 
-		// The permission list is required (API-04, Decision 0092 §4): the
+		// The permission list is required (API-04): the
 		// panel refuses before the request the same way the endpoint refuses
 		// on the wire — the door says the rule, both ends.
 		const permsRaw =

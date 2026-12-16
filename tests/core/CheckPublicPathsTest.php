@@ -24,7 +24,7 @@ use PHPUnit\Framework\TestCase;
  * else with 403 (the hardened shape the script's own header documents). The
  * protected set is never hard-coded: the hardened router refuses whatever the
  * script probes, so the test cannot drift from PROTECTED_PATHS. The CSP leg
- * (SEC-12 / Decision 0089) follows the same discipline: the hardened router
+ * (SEC-12) follows the same discipline: the hardened router
  * emits the frame-src posture the script's own EMBED_ORIGINS list declares,
  * read from the script at test time.
  */
@@ -161,7 +161,7 @@ PHP;
         }
 
         // The hardened shape: the site serves, everything else is refused.
-        // The CSP leg (SEC-12 / Decision 0089): the fixture emits the
+       // The CSP leg (SEC-12): the fixture emits the
         // frame-src posture the script's own EMBED_ORIGINS list declares —
         // read from the script at test time, so the fixture cannot drift
         // from the list (the PROTECTED_PATHS discipline applied to the

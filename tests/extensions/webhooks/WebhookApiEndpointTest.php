@@ -75,7 +75,7 @@ final class WebhookApiEndpointTest extends TestCase
             . $serverLines
             . "\$_POST = json_decode(\$argv[4], true) ?: [];\n"
             . "register_shutdown_function(function () { echo \"\\nSTATUS:\" . (http_response_code() ?: 200); });\n"
-            // SEC-11 / Decision 0090 §2: hostnames resolve-then-check — the
+           // SEC-11 §2: hostnames resolve-then-check — the
             // child injects the resolver seam BEFORE the endpoint loads (its
             // require_once then dedupes), so the suite never opens a socket.
             . "require \$argv[2] . '/extensions/webhooks/lib/bootstrap.php';\n"
@@ -135,7 +135,7 @@ final class WebhookApiEndpointTest extends TestCase
     }
 
     /**
-     * SEC-11 / Decision 0090 §3: the wiring door moved from `file.edit` to
+    * SEC-11 §3: the wiring door moved from `file.edit` to
      * `admin` — destination wiring is operator work. A redakteur (who held
      * file.edit) is refused at both the write and the read door.
      */

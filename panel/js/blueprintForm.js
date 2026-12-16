@@ -83,8 +83,8 @@
 		// A markdown/content field without blueprint help still names its
 		// boundary (QUALITY-15): the parser is a documented subset, and the
 		// limit belongs where the typing happens, not only in the user guide.
-		// A select/multiselect without blueprint help names its door (EDT-08,
-		// Decision 0083): the option set is structure the admin edits, so the
+		// A select/multiselect without blueprint help names its door (EDT-08):
+		// the option set is structure the admin edits, so the
 		// editor is told where a missing option lives, not handed a raw reject.
 		const helpSource = schema.help
 			|| (schema.type === "markdown" || schema.type === "content"

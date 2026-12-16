@@ -132,7 +132,7 @@ PROTECTED_PATHS=(
     "/extensions/demo-design/templates/"
     "/extensions/demo-design/templates/news-item.php"
     # Historical shape, kept refused as defense: the pre-cutover generated published
-    # mirror (its tool retired by Decision 0048, 2026-12-11) put a second copy of
+   # mirror (its tool retired by the 2026-12-11 cutover) put a second copy of
     # the application inside the served root. /github/.git was the worktree
     # pointer — a dot file with no trailing slash, the shape the root-anchored
     # dot rule misses (measured 2026-12-07: it answered 200 with the
@@ -224,7 +224,7 @@ for path in "${PROTECTED_PATHS[@]}"; do
     fi
 done
 
-# SEC-12 (Decision 0089) — the embed CSP posture joins the drill set: the
+# SEC-12 — the embed CSP posture joins the drill set: the
 # policy must have learned frame-src, and the activated design package's
 # declared embed hosts must ride it. The shipped video block renders
 # youtube-nocookie/vimeo iframes; with no frame-src the fallback refused

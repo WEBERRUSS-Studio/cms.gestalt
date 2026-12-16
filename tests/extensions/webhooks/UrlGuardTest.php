@@ -11,20 +11,20 @@ use Webhooks\UrlGuard;
 require_once __DIR__ . '/../../../extensions/webhooks/lib/bootstrap.php';
 
 /**
- * The SSRF guard (SEC-11, Decision 0090) — its first test file.
+ * The SSRF guard (SEC-11) — its first test file.
  *
  * The row measured two bypass classes at the old filter:
  *   1. obfuscated literal forms — decimal (http://2130706433/), octal
  *      (http://0177.0.0.1/), hex (http://0x7f.0.0.1/) — which fail
  *      FILTER_VALIDATE_IP, fall through as "ordinary hostnames" and the
- *      HTTP stack resolves to 127.0.0.1 class. Decision 0090 §1: refused
+ *     HTTP stack resolves to 127.0.0.1 class. Posture, first clause: refused
  *      at the door, not canonicalised (the house does not own a second IP
  *      parser). The red probes are recorded in the decision's Context.
  *   2. attacker DNS — a hostname whose A record points at private space,
- *      with no resolution at create or dispatch. Decision 0090 §2:
+ *     with no resolution at create or dispatch. Posture, second clause:
  *      resolve-then-check at both doors, fail-closed.
  *
- * The resolver is the second seam (Decision 0090 §4): the suite never
+ * The resolver is the second seam : the suite never
  * opens a socket either — useResolverForTests replaces gethostbynamel/
  * dns_get_record wholesale.
  */
@@ -35,7 +35,7 @@ final class UrlGuardTest extends TestCase
         UrlGuard::useResolverForTests(null);
     }
 
-    // ── Decision 0090 §1: obfuscated literal forms refused ─────────────────
+   // ── obfuscated literal forms refused ───────────────────────────────────
 
     /**
      * The measured red probes: every form the HTTP stack resolves to
@@ -78,7 +78,7 @@ final class UrlGuardTest extends TestCase
         $this->assertStringContainsString('obfuscated', (string) $error);
     }
 
-    // ── Decision 0090 §2: resolve-then-check, fail-closed ──────────────────
+   // ── resolve-then-check, fail-closed ────────────────────────────────────
 
     public function testAHostnameResolvingToAPublicAddressPasses(): void
     {

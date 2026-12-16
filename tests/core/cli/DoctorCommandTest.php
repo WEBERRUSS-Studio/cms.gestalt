@@ -609,7 +609,7 @@ final class DoctorCommandTest extends TestCase
     }
 
     // ========================
-    // UPDATE-03 — the migration door's truth half (Decision 0086)
+   // UPDATE-03 — the migration door's truth half
     // ========================
 
     public function testAMigrationBehindTheRecordFailsTheDoctorNamingTheRepair(): void
@@ -642,7 +642,7 @@ final class DoctorCommandTest extends TestCase
     }
 
     // ========================
-    // OPR-09 — the opcache posture gate (Decision 0087)
+   // OPR-09 — the opcache posture gate
     // ========================
     //
     // The seam carries the ini values as parameters, the zip preflight's

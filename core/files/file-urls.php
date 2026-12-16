@@ -16,7 +16,7 @@ namespace gestalt;
  *
  *  - Panel DISPLAY (file grid, media picker, lightbox) must resolve from the
  *    panel document. The panel JS derives the project root proxy-proof from
- *    location.pathname (window.BASE_URL, Decision 0005) and routes portable
+ *   location.pathname (window.BASE_URL) and routes portable
  *    references through it — a BASE_URL-prefixed URL would double the path
  *    behind the production proxy and 404.
  *

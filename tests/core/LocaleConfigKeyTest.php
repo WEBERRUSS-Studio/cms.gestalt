@@ -108,7 +108,7 @@ final class LocaleConfigKeyTest extends TestCase
     {
         $root = dirname(__DIR__, 2);
         // tests/TestCase.php and tests/core/AuthTest.php used to be listed here. Since
-        // Decision 0016 they write no config at all — both delegate to
+        // under the isolation rule they write no config at all — both delegate to
         // tests/Support/SiteConfigFixture.php, which is the single writer and therefore
         // the file this assertion has to read.
         $targets = [
@@ -236,7 +236,7 @@ final class LocaleConfigKeyTest extends TestCase
     }
 
     /**
-     * Decision 0016: a test never names the real site config. The two files that used to
+    * The isolation rule: a test never names the real site config. The two files that used to
      * write one must now delegate, so a future test cannot reintroduce the defect.
      */
     public function testTestsNeverWriteTheRealSiteConfig(): void

@@ -219,7 +219,7 @@ template that renders the header) rides the same row.
 
 ## Recorded run — 2026-12-15 (QUALITY-76: the page cache posture)
 
-The row (Decision 0088) flipped the anonymous page answer from uncachable to
+The 2026-12-15 posture flip took the anonymous page answer from uncachable to
 cacheable, and the measurement names what the flip bought — and what it cost.
 
 **Method.** Two scratch installs of the same content tree, one `php -S`

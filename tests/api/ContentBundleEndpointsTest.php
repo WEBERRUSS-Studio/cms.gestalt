@@ -484,7 +484,7 @@ final class ContentBundleEndpointsTest extends TestCase
         $response = $this->spawn('api/components/index.php', 'GET', [], [], true, 'eddie', 'editor');
 
         $this->assertSame(403, $response['status']);
-        // API-04 (Decision 0092): the permission gate answers the one error
+       // API-04 : the permission gate answers the one error
         // envelope — errors present, empty.
         $this->assertSame(
             ['success' => false, 'message' => 'Insufficient privileges.', 'errors' => []],

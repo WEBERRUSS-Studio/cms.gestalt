@@ -13,7 +13,7 @@ namespace gestalt;
 class Router
 {
     /**
-     * QUALITY-76 / Decision 0088 — the page answer's freshness posture.
+    * QUALITY-76 — the page answer's freshness posture.
      * Shared caches hold the answer for the TTL; browsers revalidate every
      * time (the 304 is the cheap half); the content-identity validator makes
      * revalidation correct — an edit changes the hash, the next revalidation
@@ -101,7 +101,7 @@ class Router
     }
 
     /**
-     * QUALITY-76 / Decision 0088 — the frontend cache floor.
+    * QUALITY-76 — the frontend cache floor.
      *
      * Every frontend answer declares its cache posture: the frontend entry
      * emits no floor (the router owns the story), so an answer without a
@@ -299,7 +299,7 @@ class Router
         }
 
         if ($pageDir) {
-            // QUALITY-76 / Decision 0088: the anonymous page answer is the
+           // QUALITY-76: the anonymous page answer is the
             // one response class the cache earns. The frontend entry emits
             // no Cache-Control floor (the posture above); the router applies
             // it here, where the response class is known: the page answer
@@ -356,7 +356,7 @@ class Router
         }
 
         http_response_code(404);
-        // The error answer keeps the no-store floor (Decision 0088): a 404
+       // The error answer keeps the no-store floor : a 404
         // is not the page the cache earns — and a cached 404 would outlive
         // the page that answers it once it exists.
         return Response::html($this->renderNotFound(), 404)
@@ -478,7 +478,7 @@ class Router
     }
 
     /**
-     * QUALITY-76 / Decision 0088 — the page answer's content-identity ETag.
+    * QUALITY-76 — the page answer's content-identity ETag.
      *
      * The payload: the locale, plus the contentFileValidator hash (QUALITY-58's
      * validator — the hash of the file's bytes, sound against every writer,
@@ -617,7 +617,7 @@ class Router
     }
 
     /**
-     * Design seam (v1.3 TASK-14, Decision 0066): the resolved path passes
+    * Design seam (v1.3 TASK-14): the resolved path passes
      * the generic `template.file` filter — an activated extension may
      * override the template, by declaring a `templates` directory (config)
      * or a hook file for this event (code). The filtered value is never

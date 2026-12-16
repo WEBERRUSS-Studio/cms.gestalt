@@ -121,7 +121,7 @@ if (!defined('SITE_DIR')) {
 }
 if (!defined('SITE_MANAGED_FILE')) {
     // Decision 0060: the managed-mode flag gets the same scratch isolation as
-    // the site config (the Decision 0016 pattern) — the suite never reads or
+   // the site config (the isolation pattern) — the suite never reads or
     // writes the real installation state. Every run starts with the flag
     // absent: a leftover from an interrupted run would silently turn the mode
     // on for the next one.
@@ -167,7 +167,7 @@ if (!defined('SITE_COMPONENTS_DIR')) {
 // site/config.php holds the login credentials of this installation. Auth read it
 // at a path fixed to core/security/, so testing Auth meant overwriting that file
 // and restoring it afterwards — and an interrupted Auth run destroyed a live
-// admin account (weberruss.studio, 2026-10-03; Decision 0016). Restoring heals
+// admin account (weberruss.studio, 2026-10-03). Restoring heals
 // the result, not the cause: a SIGKILL skips the process end, and the next run
 // then treats the leftover test file as the "original" and destroys the last copy.
 //
@@ -272,7 +272,7 @@ if (!defined('PASSWORD_ARGON2ID_THREADS')) {
 // Test die Konstante umgeht (handgebauter Pfad) — er heilt das Ergebnis und ist
 // kein Ersatz fuer die Isolation, weil ein SIGKILL das Prozessende ueberspringt.
 // Gefunden am 2026-10-03: ein abgebrochener Auth-Lauf hatte in weberruss.studio
-// die echte Config mit dem Admin-Hash ersetzt (Decision 0016).
+// die echte Config mit dem Admin-Hash ersetzt.
 (function (): void {
     $configFile = SITE_DIR . '/config.php';
     if (!is_file($configFile)) {
@@ -311,6 +311,6 @@ if (!defined('PASSWORD_ARGON2ID_THREADS')) {
                 return;
             }
         }
-        fwrite(STDERR, "FEHLER: ein Test hat die echte site/config.php geschrieben, obwohl SITE_CONFIG_FILE auf den Kratzbaum zeigt — dieser Pfad ist ein Bug (Decision 0016). Datei wurde zurueckgesetzt.\n");
+       fwrite(STDERR, "FEHLER: ein Test hat die echte site/config.php geschrieben, obwohl SITE_CONFIG_FILE auf den Kratzbaum zeigt — dieser Pfad ist ein Bug. Datei wurde zurueckgesetzt.\n");
     });
 })();

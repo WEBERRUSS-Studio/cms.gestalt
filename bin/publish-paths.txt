@@ -6,7 +6,7 @@
 # git tracks, never the filesystem — two release defects came from asking the
 # filesystem instead).
 #
-# Since the single-public-history cutover (Decision 0048), tracked history IS
+# Since the single-public-history cutover , tracked history IS
 # the published history — there is no second, filtered publish step. What this
 # file decides today is one thing: what an installation needs. Every tracked
 # top-level path still names a scope here, and PublishPathsTest fails when a
@@ -23,7 +23,7 @@
 # A denylist for the ZIP was measured to be unusable here: 150 distinct
 # top-level paths have existed in this repository's history, among them a 40 MB
 # tool cache, another CMS's full source tree, and a customer's photography.
-# The allowlist never has to know what the past contained (Decision 0029).
+# The allowlist never has to know what the past contained.
 #
 # Paths are git pathspecs relative to the repository root. A directory name
 # means "everything tracked inside it".
@@ -82,7 +82,7 @@ public   phpstan-bootstrap.php
 public   tests
 public   ci
 public   .github
-# Since the cutover (Decision 0048) the whole `.agents/` foundation in this
+# Since the cutover the whole `.agents/` foundation in this
 # tree is public goods — rules, skills, and the decision records the rules
 # cite. Internal knowledge (audits, notes, memory, plans, boards) lives in a
 # private zone that never merges here (AGENTS.md, knowledge-layer rule).

@@ -200,7 +200,7 @@ php cli/gestalt migrate:run                    # the migration door: converges c
 **Migrations are the load-bearing detail.** A core migration is a file in
 `core/migrations/`; the applier runs every pending migration in the version
 gap after the swap, and the git path runs the same `Migrator` through
-`migrate:run` after the pull (Decision 0086). The git door converges the
+`migrate:run` after the pull. The git door converges the
 record to the tree: every migration whose target sits at-or-below the
 installed version and which the record never ran, oldest first — idempotence
 is the convention that makes re-runs safe, and a failed migration stays
@@ -208,7 +208,7 @@ unrecorded so the retry is honest. `update:status` names the pending ids
 before the act; `doctor` fails an install whose record lags its tree. The
 debt is visible, never silent.
 
-**The restart is the deploy's opcode half (Decision 0087).** `git pull`
+**The restart is the deploy's opcode half.** `git pull`
 swaps PHP files; whether the *running* code changes depends on the opcode
 cache. With `opcache.validate_timestamps=0` — a common production hardening
 — the old opcode is served until the pool restarts, and the deploy is

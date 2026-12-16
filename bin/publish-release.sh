@@ -8,7 +8,7 @@
 # The version comes from core/version.php, the channel from that version: a
 # pre-release (0.2.0-beta.1) is published to `beta`, anything else to `stable`.
 # Which channel a release belongs to is decided here, once, at publish time —
-# an installation only chooses which channels it reads (.agents/decisions/0027).
+# an installation only chooses which channels it reads (.agents/decisions/0032).
 #
 # Required environment:
 #   RELEASE_PLATFORM_TOKEN   CI credential (`wic_…`) for the publish API

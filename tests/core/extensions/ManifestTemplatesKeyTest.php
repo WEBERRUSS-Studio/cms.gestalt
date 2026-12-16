@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
  *
  * A design extension is not a third package layer — Decision 0031 knows
  * two package kinds, and a design extension is an extension that ships
- * template overrides (Decision 0066: "design", not "theme"). The row's
+ * template overrides ("design", not "theme"). The row's
  * sketch wanted a separate layer (core/themes/, THEMES_DIR, theme.json, a
  * ThemeManager); that would be a second installer, a second activation
  * store and a second truth. What ships instead: the extension manifest

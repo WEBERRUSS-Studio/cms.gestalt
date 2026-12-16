@@ -24,7 +24,7 @@ namespace gestalt;
  *  - signature + TTL — Preview's door, plus the installed-design check here;
  *  - noindex — Router::dispatch stamps X-Robots-Tag on the preview response;
  *  - cache bypass — the router's page branch answers the preview around the
- *    page cache (no-store floor, no validator — QUALITY-76 / Decision 0088;
+ *   page cache (no-store floor, no validator — QUALITY-76;
  *    the app-level store bypass it replaces died with renderCached());
  *  - absent from the export — cli/render-route.php refuses a query-carrying
  *    route, so a preview parameter never reaches a frozen page.

@@ -58,7 +58,7 @@ if (!defined('CMS_UPDATE_TRUSTED_KEYS')) {
     //
     // EMPTY MEANS NO UPDATE IS EVER APPLIED. That is deliberate: a missing
     // anchor fails closed, it does not fall back to trusting the download
-    // (.agents/decisions/0007 and 0027). Populate it when the product's first
+    // (.agents/decisions/0007 and 0032). Populate it when the product's first
     // release is published:
     //
     //   1. generate a key pair — bin/generate-update-keys.php

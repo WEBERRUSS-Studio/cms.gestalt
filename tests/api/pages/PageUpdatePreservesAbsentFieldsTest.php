@@ -29,7 +29,7 @@ use PHPUnit\Framework\TestCase;
  * established by tests/api/LocalesConfigLockTest.php): fake session, CSRF
  * pool and request globals, then require the production endpoint. Everything
  * past api/bootstrap.php is the production code path. Writes land in
- * tests/tmp/ (Decision 0016), never in tracked content/.
+ * tests/tmp/ , never in tracked content/.
  */
 final class PageUpdatePreservesAbsentFieldsTest extends TestCase
 {
@@ -231,7 +231,7 @@ YAML);
     }
 
     /**
-     * Scratch config — never the real site/config.php (Decision 0016).
+    * Scratch config — never the real site/config.php.
      */
     private function writeConfig(): void
     {

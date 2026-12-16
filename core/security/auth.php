@@ -40,7 +40,7 @@ class Auth
     // password lifecycle. Zero substitution — the trait's self:: calls
     // (configFile(), the static caches) resolve against this class, and the
     // public surface never moves. What stays is the facade: the config address
-    // (Decision 0016) and the two per-request caches.
+   // and the two per-request caches.
     use AuthSession;
     use AuthCredentials;
     use AuthPermissions;
@@ -62,7 +62,7 @@ class Auth
      * against a scratch copy (tests/bootstrap.php): Auth used to read the config
      * at a path fixed to core/security/, so the only way to test it was to
      * overwrite the file that carries the real login credentials — and an
-     * interrupted Auth run destroyed a live admin account (Decision 0016).
+    * interrupted Auth run destroyed a live admin account.
      *
      * Same resolution as site_config_file() in core/helpers.php, kept here so
      * Auth never depends on the helpers being loaded.

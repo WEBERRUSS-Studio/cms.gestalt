@@ -2,7 +2,7 @@
 
 The shipped reference for what a design extension is in cms.gestalt: **an
 extension that declares a template directory** — v1.3 TASK-14, Decision 0031,
-named by Decision 0066. There is no third package kind, no `designs/`
+named by the design-extension vocabulary. There is no third package kind, no `designs/`
 install root and no DesignManager: the manifest carries
 
 ```json

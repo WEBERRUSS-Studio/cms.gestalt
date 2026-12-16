@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
  * The QUALITY-71 review pass measured the one dispatch door the 25-site
  * sweep did not cover: the global event() helper (core/helpers.php,
  * beside e()) — a raw-bus door: a content-lifecycle event (entry, page,
- * file — the Decision 0085 set) dispatched through it registered no
+ * file — the lifecycle-event set) dispatched through it registered no
  * manifest hook, and an activated extension heard nothing. The decision
  * named in the row: route through the facade, do not delete.
  *
@@ -89,7 +89,7 @@ final class EventHelperWiringTest extends TestCase
     {
         // The one production caller (api/pages/blueprint.php) dispatches
         // 'page.blueprint_updated' through the helper — a page.* lifecycle
-        // event, squarely inside Decision 0085's set. Pin the real name,
+       // event, squarely inside the lifecycle-event set. Pin the real name,
         // not only a synthetic one.
         $this->installActivatedStub('page.blueprint_updated');
 

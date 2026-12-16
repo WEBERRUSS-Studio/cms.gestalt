@@ -83,7 +83,7 @@ final class ExtensionListCommandTest extends ExtensionCommandTestBase
 
     public function testDesignExtensionsAreNamedByTheirKind(): void
     {
-        // Decision 0066's definition: a design extension declares a
+        // The design-extension definition: a design extension declares a
         // `templates` directory (or listens on template.file). ext:list
         // names the category (DES-06 acceptance — the pilot package must
         // read as a design, not as an anonymous extension).

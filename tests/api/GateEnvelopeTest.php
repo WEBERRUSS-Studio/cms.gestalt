@@ -7,7 +7,7 @@ namespace gestalt\tests\api;
 use PHPUnit\Framework\TestCase;
 
 /**
- * One error envelope across the gates (API-04, Decision 0092 §1).
+ * One error envelope across the gates (API-04).
  *
  * The measured incoherence: the endpoint envelope is
  * `{success, message, errors, fieldErrors?}` (core/helpers-api.php) while the

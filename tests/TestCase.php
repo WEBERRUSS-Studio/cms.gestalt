@@ -55,7 +55,7 @@ abstract class TestCase extends PHPUnitTestCase
      * Erstellt die site/config.php, gegen die der Lauf testet.
      *
      * SITE_CONFIG_FILE zeigt in den Kratzbaum der Suite (tests/bootstrap.php) —
-     * die Datei mit den echten Login-Daten ist kein Testziel (Decision 0016).
+    * die Datei mit den echten Login-Daten ist kein Testziel.
      */
     protected function createTestConfig(array $users = []): string
     {

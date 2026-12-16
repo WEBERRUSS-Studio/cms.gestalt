@@ -134,7 +134,7 @@ trait ExtensionManifestAccessors
      * @return list<string>
      */
     /**
-     * Decision 0066's definition as one call (named by DES-06's ext:list
+    * the design-extension definition as one call (named by DES-06's ext:list
      * category): a design extension declares a `templates` directory or
      * listens on `template.file`. The directory half re-derives containment
      * (templatesDir's rule) — a manifest that names an absent directory

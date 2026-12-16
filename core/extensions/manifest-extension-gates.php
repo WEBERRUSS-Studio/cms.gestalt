@@ -200,7 +200,7 @@ trait ManifestExtensionGates
      * A design extension is an extension that ships template overrides —
      * Decision 0031 knows two package kinds and a separate design layer
      * would have been a third installer, a third activation store, a third
-     * truth (named "design extension" by Decision 0066, not "theme"). The
+    * truth (named "design extension", not "theme"). The
      * manifest names one package-relative directory; the override itself is
      * Core mechanics (HookNames::TEMPLATE_FILE at the Router door). The path
      * gate mirrors hooks: relative, no traversal. Containment is re-checked

@@ -19,7 +19,7 @@ use PHPUnit\Framework\TestCase;
  * headers_list() is empty — header() is a no-op there — so a pin of wire
  * headers can only be taken over HTTP. api/ and core/ are COPIED into the
  * scratch (a symlink would resolve __DIR__ back to the repo via realpath and
- * BASE_PATH would name the dev checkout — Decision 0016's address rule in
+ * BASE_PATH would name the dev checkout — the single-address rule in
  * miniature); the rest is symlinked. The thumbnail file is PLANTED so
  * hasThumbnail() answers true — gd is absent on this host (DoctorCommandTest
  * pins that state), the door and the headers are what is pinned. Two measured

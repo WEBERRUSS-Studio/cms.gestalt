@@ -11,7 +11,7 @@ use gestalt\File;
 use PHPUnit\Framework\TestCase;
 
 /**
- * QUALITY-71 / Decision 0085 — the CLI leg and the model delete path ride
+ * QUALITY-71 — the CLI leg and the model delete path ride
  * the wiring facade.
  *
  * Red first on main (measured): `publish:scheduled` dispatched entry.updated

@@ -284,7 +284,7 @@ function apiSpecBuild(): array
             $responses['200'] = ['description' => 'The thumbnail bytes, typed by the endpoint\'s own Content-Type header.', 'content' => ['image/png' => new stdClass(), 'image/jpeg' => new stdClass(), 'image/svg+xml' => new stdClass()]];
         } elseif (($meta['pagination'] ?? false) === true) {
             // A paginated list endpoint: the 200 binds the REST list meta
-            // (API-04, Decision 0092 §2) — the meta is a field schema, not
+           // (API-04) — the meta is a field schema, not
             // prose, and the drift test holds it against the wire.
             $responses['200'] = [
                 'description' => 'The success envelope; data.pagination carries the REST list meta.',
@@ -414,7 +414,7 @@ function apiSpecBuild(): array
                 ],
                 'ErrorEnvelope' => [
                     'type' => 'object',
-                    'description' => 'The ONE answer convention for refusals (API-04, Decision 0092): every gate — endpoint, auth, permission, role, resource — answers this shape. errors: a flat list of human sentences; fieldErrors: keyed by field; redirect: a NAMED OPTIONAL member, present on the auth gate\'s 401 only — the installation\'s panel root, where the human authenticates.',
+                   'description' => 'The ONE answer convention for refusals (API-04): every gate — endpoint, auth, permission, role, resource — answers this shape. errors: a flat list of human sentences; fieldErrors: keyed by field; redirect: a NAMED OPTIONAL member, present on the auth gate\'s 401 only — the installation\'s panel root, where the human authenticates.',
                     'properties' => [
                         'success' => ['type' => 'boolean'],
                         'message' => ['type' => 'string'],
@@ -426,7 +426,7 @@ function apiSpecBuild(): array
                 ],
                 'RestPaginationMeta' => [
                     'type' => 'object',
-                    'description' => 'The REST list meta — ONE shape on the REST wire (API-04, Decision 0092 §2): current_page/has_prev and their companions. The MCP surface keeps its own shape (page/has_more — the catalog norms it); the two are named side by side in the developer guide.',
+                   'description' => 'The REST list meta — ONE shape on the REST wire (API-04): current_page/has_prev and their companions. The MCP surface keeps its own shape (page/has_more — the catalog norms it); the two are named side by side in the developer guide.',
                     'properties' => [
                         'current_page' => ['type' => 'integer'],
                         'per_page' => ['type' => 'integer'],

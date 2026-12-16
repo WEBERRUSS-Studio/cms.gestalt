@@ -7,8 +7,8 @@ namespace gestalt\tests\core;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Tripwire — the "components" vocabulary is closed (Decision 0003,
- * Fassung 3): no snippet calls, no legacy part-helper calls, no
+ * Tripwire — the "components" vocabulary is closed (the
+ * vocabulary decision, third revision): no snippet calls, no legacy part-helper calls, no
  * site/snippets/ or site/parts/ directories anywhere in code + tests,
  * and the components
  * API exists with its admin gate. This test keeps the hard renames from

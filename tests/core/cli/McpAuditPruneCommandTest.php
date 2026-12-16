@@ -9,11 +9,11 @@ use gestalt\CLI\Console;
 use PHPUnit\Framework\TestCase;
 
 /**
- * mcp:audit-prune — the MCP audit retention act (OPR-11, Decision 0091).
+ * mcp:audit-prune — the MCP audit retention act (OPR-11).
  *
  * The row's second acceptance: a retention/deletion door for the audit
  * surfaces — "a config-retention posture or a `cli/gestalt` act — the row
- * decides which, not silence." Decision 0091 §2 takes both: the configured
+ * decides which, not silence." The recorded posture takes both: the configured
  * retention posture (the extension's settings home — the webhooks config
  * pattern: committed defaults + machine-local runtime override) applied by
  * a named act, the BackupCleanup precedent (config-driven age/count).

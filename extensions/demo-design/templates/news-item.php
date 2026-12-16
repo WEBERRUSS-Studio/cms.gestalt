@@ -1,6 +1,6 @@
 <?php use gestalt\Str; ?>
 <?php /*
- * Demo Design override of `news-item` (v1.3 TASK-14, Decision 0066).
+ * Demo Design override of `news-item` (v1.3 TASK-14).
  *
  * The one honest demonstration: a design extension is an extension that
  * declares a `templates` directory (extension.json) — Core resolves

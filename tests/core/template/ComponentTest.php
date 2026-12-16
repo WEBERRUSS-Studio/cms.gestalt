@@ -9,7 +9,7 @@ use gestalt\Renderer;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Decision 0003 (Fassung 3) — "components" vocabulary: Renderer::component(),
+ * The components vocabulary, third revision — Renderer::component(),
  * the global component() helper and Field::component() resolve components
  * through the ONE chain (Decision 0067 R1: site/ override → active design
  * extensions — DES-06 moved the starter components into the default-design

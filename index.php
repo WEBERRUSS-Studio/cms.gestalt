@@ -24,7 +24,7 @@ if (!defined('CONTENT_DIR')) {
 if (!defined('SITE_DIR')) {
     define('SITE_DIR', BASE_PATH . '/site');
 }
-// The site config has one address (Decision 0016). Readers and writers use
+// The site config has one address. Readers and writers use
 // site_config_file(); the test suite redefines the constant to a scratch copy.
 if (!defined('SITE_CONFIG_FILE')) {
     define('SITE_CONFIG_FILE', SITE_DIR . '/config.php');
@@ -107,7 +107,7 @@ if (session_status() === PHP_SESSION_NONE) {
 
     ini_set('session.cookie_httponly', '1');
     ini_set('session.use_only_cookies', '1');
-    // QUALITY-76 / Decision 0088: the session layer stops speaking cache.
+   // QUALITY-76: the session layer stops speaking cache.
     // The default 'nocache' limiter emits Expires/Pragma headers that fight
     // the router's per-response-class posture — Pragma no-cache alone is the
     // HTTP/1.0 door that makes a cacheable answer uncachable. The limiter
@@ -147,7 +147,7 @@ ExtensionManager::instance()->loadActivated();
 
 // Set security headers
 require_once BASE_PATH . '/core/security/headers.php';
-// QUALITY-76 / Decision 0088: the frontend posture — no nonce source (the
+// QUALITY-76: the frontend posture — no nonce source (the
 // templates ship no inline scripts) and no Cache-Control floor here; the
 // router applies the page answer's cache posture where the response class
 // is known. The panel and the API keep the app posture (their entries call

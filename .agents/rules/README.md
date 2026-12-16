@@ -10,7 +10,8 @@ extensions and templates** for this CMS are published; the rules that run **this
 project's own development** are not.
 
 The split's old machinery — a `bin/publish-paths.txt` allowlist plus
-`tests/core/PublishPathsTest.php` — retired with Decision 0048 (2026-12-11):
+`tests/core/PublishPathsTest.php` — retired with the 2026-12-11
+cutover (one public history, no filtered branch):
 there is one public history now, and the separation lives in the **content**.
 Internal operational knowledge (task boards, orchestration notes) is authored in
 the ops repository and never pushed here; tracked files are scrubbed at writing
@@ -61,7 +62,7 @@ the public half exists for.
 | Change | Where |
 | --- | --- |
 | `changelog.md` — the format rule the index always named, written at last: one bullet per user-visible change, ≤ 320 characters, four sections, `[Unreleased]` until the publish act, released sections immutable | `changelog.md`; `CONTRIBUTING.md` carries the short form |
-| The retired publication machinery (`bin/publish-paths.txt`, `tests/core/PublishPathsTest.php`) no longer cited as the authority — Decision 0048 moved the separation from branch to content | this file's zone section |
+| The retired publication machinery (`bin/publish-paths.txt`, `tests/core/PublishPathsTest.php`) no longer cited as the authority — the 2026-12-11 cutover moved the separation from branch to content | this file's zone section |
 
 ## Revision 2026-12-07 (two-zone split, language of the published half)
 

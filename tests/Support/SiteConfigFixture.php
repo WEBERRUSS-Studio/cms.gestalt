@@ -12,7 +12,7 @@ namespace gestalt\tests\Support;
  * 1. The file is written to SITE_CONFIG_FILE — the scratch copy the whole suite
  *    runs against (tests/bootstrap.php). A test has no reason to name
  *    site/config.php itself; that is how a live admin account was destroyed
- *    when an Auth run was interrupted (Decision 0016).
+ *   when an Auth run was interrupted.
  * 2. The file carries a marker. tests/bootstrap.php refuses to treat a marked
  *    file as the "original" it should restore, because restoring an artifact is
  *    how the second run overwrote the last copy of the real config.

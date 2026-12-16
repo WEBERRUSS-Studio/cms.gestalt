@@ -107,7 +107,7 @@
 # function hosts require'd from this file — the four entry points never
 # re-point; every global signature is unchanged. The row leaves the list.
 # 2026-12-12 — GODFILE-12: the largest PHP file split by concern (issue #97):
-# auth.php 1272 → 83 — the facade keeps the config address (Decision 0016) and
+# auth.php 1272 → 83 — the facade keeps the config address and
 # the two per-request caches; the four concerns named by the row left as
 # zero-substitution traits: AuthSession (353 — cookie hygiene, startSession,
 # check/timeout, identity readers, the API-token identity, logout),
@@ -491,14 +491,14 @@ modules/content/src/pages/page.php 661
 # leaves the list when the split pays it off.
 panel/js/components/entryActions.js 642
 # 2026-12-15: OPR-09 — doctor-checks.php 522 → 652. The migration-state gate
-# (UPDATE-03, Decision 0086) and the opcache-posture gate (OPR-09, Decision
+# (UPDATE-03) and the opcache-posture gate (OPR-09, Decision
 # 0087) landed on the checks file; the growth is the gates' and measured. The
 # file is one cohesive unit — every doctor check — and splitting it is
 # godfile-wave work, not a deploy-posture row's scope. The line leaves the
 # list when the split pays it off.
 core/cli/doctor-checks.php 652
 # 2026-12-15: QUALITY-76 — router.php 570 → 686. The page-cache seam
-# (Decision 0088) landed in the router's page branch: the freshness
+# landed in the router's page branch: the freshness
 # constants, the content-identity validator (pageCacheEtag) and the
 # 304/error posture. The seam belongs where the response class is known —
 # the router — and the template-chain resolution the validator rides is a

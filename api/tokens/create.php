@@ -12,7 +12,7 @@ declare(strict_types=1);
  *   name             string  1-128 chars (display name)
  *   permissions      array   REQUIRED — permission names, or ['*'] as an
  *                            explicit grant; missing and explicitly empty
- *                            both refuse (API-04, Decision 0092 §4)
+ *                           both refuse (API-04)
  *   expires_in_days  int?    0/omitted = never expires
  */
 
@@ -74,7 +74,7 @@ if ($userId === '') {
     }
 }
 
-// The permission list is REQUIRED (API-04, Decision 0092 §4): missing and
+// The permission list is REQUIRED (API-04): missing and
 // explicitly empty both refuse — ['*'] is an explicit grant, never a silent
 // default. The least-privilege posture (token ∩ role) is the project's own,
 // and 0.1.0 is not published, so the silent god-token default carries no

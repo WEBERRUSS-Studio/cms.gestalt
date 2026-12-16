@@ -554,7 +554,7 @@ class BlueprintValidator
     /**
      * The select/multiselect rejection names the door: the option set lives in
      * the collection's blueprint, an admin act — not a raw "invalid value"
-     * (EDT-08, Decision 0083). Two languages, picked by the editor's locale;
+    * (EDT-08). Two languages, picked by the editor's locale;
      * these are the only server-side validation messages that carry a table —
      * the house shape keeps every other one English-by-default.
      */
