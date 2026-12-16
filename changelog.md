@@ -178,6 +178,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **Core mechanics no longer name the content domain — the boundary-test allow-list is empty** (PILLAR-08, Groups B+C).
 
 ### Fixed
+- **Six false claims in the standing docs corrected, and `project.md` joins the MCP claim gate — shipped status, `create:admin`, the README update link, the CLI install door, real handover secrets, the pre-`0.1.0` wire posture** (QUALITY-85, API-05; issue #482).
 - **The shipped video block renders embeds again — the CSP learns `frame-src`, admitting exactly the origins the activated design packages declare (`embed_hosts` in the manifest: youtube-nocookie + vimeo in the starter design); every other frame origin stays refused** (SEC-12, Decision 0089; issue #466).
 - **The extension-state writers ride the atomic seam — the per-user file's predictable `.tmp` name (a symlink-redirect surface the uniqid tripwire cannot see) is gone, short writes and failed flushes are refused, no failure path leaves a temp, and the settings rename no longer leaks an unguarded warning** (QUALITY-80)
 - **Webhooks hear content events on every write door — API endpoints, `publish:scheduled`, MCP writes and `File::delete()` ride the wiring facade, not the bare bus where an API/CLI process registers no listener; 25 sites swept, the ten-event promise is true on every door** (QUALITY-71, Decision 0085).

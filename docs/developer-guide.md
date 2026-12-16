@@ -798,7 +798,10 @@ answers the three questions an outside consumer asks, in the integrator's words:
 - **There is no `/v1` prefix, and there will not be one this line of
   releases needs.** The promise is the shape, not the path: the JSON wire of
   an endpoint is **stable within a major release line**. A breaking wire
-  change is a major-version act. The contract starts at `0.1.0`.
+  change is a major-version act. The contract starts at `0.1.0` — until that
+  tag, both public surfaces (the REST wire and the shipped MCP interface) are
+  pre-contract: a pre-`0.1.0` tree may change shape without a major-version
+  act, and the tag itself is the expiry of that caveat.
 - **The public surface is a named list, not the whole API.** External
   integrations build against the read endpoints: `collections` index+show,
   `entries` index+show, `pages` index+show, `search`, `blueprints`

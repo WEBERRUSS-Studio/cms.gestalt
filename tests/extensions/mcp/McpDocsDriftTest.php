@@ -85,6 +85,12 @@ final class McpDocsDriftTest extends TestCase
         $this->assertStringNotContainsString('not built yet', $readme);
         $roadmap = (string) file_get_contents(self::ROOT . '/roadmap.md');
         $this->assertStringNotContainsString('nothing ships as MCP until then', $roadmap);
+        // QUALITY-85 (2026-12-16): project.md carried the same species — "scoped
+        // and planned, not built" while the extension ships and the catalog says
+        // "shipped". The surface no gate covered is now covered.
+        $project = (string) file_get_contents(self::ROOT . '/project.md');
+        $this->assertStringNotContainsString('not built: a **Model Context Protocol', $project);
+        $this->assertStringNotContainsString('scoped and planned, not built', $project);
     }
 
     // ── extraction ───────────────────────────────────────

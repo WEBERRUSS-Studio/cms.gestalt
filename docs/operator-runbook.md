@@ -367,10 +367,12 @@ hostnames, paths, or secrets.
 
 - [ ] **Server and shell access** confirmed for the new operator, on the host
       that runs the installation.
-- [ ] **`.env` secrets rotated.** The new operator's access does not inherit
-      the previous one's secrets: rotate every value in `.env` (database
-      credentials, API keys, mail credentials) and confirm the install reads
-      the new set.
+- [ ] **Secrets rotated.** The new operator's access does not inherit the
+      previous one's: change every admin password (panel **Users**, or
+      `cli/gestalt create:admin`), revoke and reissue API tokens, and review
+      webhook secrets. The product is flat-file — there is no `.env` and no
+      database to rotate; the secret material lives in the site
+      configuration and the token store.
 - [ ] **`site/config.php` and admin users reviewed.** Confirm the config is
       the install's own, not a development leftover. List the admin users;
       remove anyone who should not hold the role, and create the new
