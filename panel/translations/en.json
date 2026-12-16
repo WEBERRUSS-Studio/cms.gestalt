@@ -786,5 +786,14 @@
     "updates.loading": "Loading update info...",
     "login.lockout_seconds": "Too many login attempts. Try again in {seconds} seconds.",
     "login.lockout_minute": "Too many login attempts. Try again in about 1 minute.",
-    "login.lockout_minutes": "Too many login attempts. Try again in about {minutes} minutes."
+    "login.lockout_minutes": "Too many login attempts. Try again in about {minutes} minutes.",
+    "collection.wizard_name_label": "Name (slug)",
+    "action.remove": "Remove",
+    "collection.wizard_review_name": "Name:",
+    "collection.wizard_empty": "(empty)",
+    "collection.wizard_uses_name": "(uses name)",
+    "collection.wizard_default": "(default)",
+    "collection.wizard_no_fields": "None (will use defaults)",
+    "toast.wizard_field_added": "Added \"{name}\" field.",
+    "toast.collection_create_failed": "Failed to create collection."
 }

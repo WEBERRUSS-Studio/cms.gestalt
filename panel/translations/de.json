@@ -786,5 +786,14 @@
     "updates.loading": "Aktualisierungsinformationen werden geladen…",
     "login.lockout_seconds": "Zu viele Anmeldeversuche. Bitte in {seconds} Sekunden erneut versuchen.",
     "login.lockout_minute": "Zu viele Anmeldeversuche. Bitte in etwa einer Minute erneut versuchen.",
-    "login.lockout_minutes": "Zu viele Anmeldeversuche. Bitte in etwa {minutes} Minuten erneut versuchen."
+    "login.lockout_minutes": "Zu viele Anmeldeversuche. Bitte in etwa {minutes} Minuten erneut versuchen.",
+    "collection.wizard_name_label": "Name (Slug)",
+    "action.remove": "Entfernen",
+    "collection.wizard_review_name": "Name:",
+    "collection.wizard_empty": "(leer)",
+    "collection.wizard_uses_name": "(Name wird verwendet)",
+    "collection.wizard_default": "(Standard)",
+    "collection.wizard_no_fields": "Keine (Standards werden verwendet)",
+    "toast.wizard_field_added": "Feld \"{name}\" hinzugefügt.",
+    "toast.collection_create_failed": "Sammlung konnte nicht erstellt werden."
 }

@@ -29,6 +29,26 @@
 		fields: [],
 	};
 
+	// PANELUI-15 (issue #516): the wizard joins the dialog contract
+	// (QUALITY-46/52) — measured: focus stayed on the opener button, Tab
+	// left the modal, and closing dropped focus to the document. The open
+	// captures the trigger, focuses the close button and traps; the family's
+	// close (the overlay's Escape, the close buttons, and the success path —
+	// all ride closeCollectionWizard) releases and returns.
+	let wizardTrapRelease = null;
+	let wizardTrapTrigger = null;
+
+	const armWizardTrap = () => {
+		const modal = document.getElementById("create-collection-modal");
+		if (!modal) return;
+		// A navigation can remove an open modal without the close path —
+		// arming again releases the previous trap so listeners never stack.
+		if (wizardTrapRelease) wizardTrapRelease();
+		wizardTrapTrigger = document.activeElement;
+		modal.querySelector(".modal-close")?.focus();
+		wizardTrapRelease = trapDialogFocus(modal, closeCollectionWizard);
+	};
+
 	const showCreateCollectionModal = () => {
 		collectionWizardState = {
 			step: 1,
@@ -85,7 +105,7 @@
             <div class="modal-overlay" id="create-collection-modal">
                 <div class="modal" style="max-width:600px;">
                     <div class="modal-header">
-                        <h3>Create New Collection</h3>
+                        <h3>${escapeHtml(i18n.t("heading.create_collection"))}</h3>
                         <button class="modal-close" data-action="closeCollectionWizard">&times;</button>
                     </div>
                     <div class="modal-body">
@@ -100,42 +120,43 @@
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <button class="btn btn-outline" data-action="closeCollectionWizard">Cancel</button>
-                        <button class="btn btn-primary" id="wizard-next-btn" data-action="wizardNext">Next</button>
+                        <button class="btn btn-outline" data-action="closeCollectionWizard">${escapeHtml(i18n.t("collection.wizard_cancel"))}</button>
+                        <button class="btn btn-primary" id="wizard-next-btn" data-action="wizardNext">${escapeHtml(i18n.t("collection.wizard_next"))}</button>
                     </div>
                 </div>
             </div>`,
 		);
+		armWizardTrap();
 	};
 	registerAction("showCreateCollectionModal", showCreateCollectionModal);
 
 	function renderWizardStep1() {
 		return `
-            <h4>Step 1: Basic Info</h4>
+            <h4>${escapeHtml(i18n.t("heading.wizard_step1"))}</h4>
             <div class="form-field">
-                <label for="wizard-col-name">Name (slug) <span class="required">*</span></label>
+                <label for="wizard-col-name">${escapeHtml(i18n.t("collection.wizard_name_label"))} <span class="required">*</span></label>
                 <input type="text" id="wizard-col-name" value="${escapeHtml(collectionWizardState.name)}" placeholder="${i18n.t("collection.wizard_name")}" aria-describedby="wizard-col-name-help" data-action-input="wizardColNameChanged">
-                <div class="help-text" id="wizard-col-name-help">Unique identifier using lowercase letters, numbers, hyphens and underscores.</div>
+                <div class="help-text" id="wizard-col-name-help">${escapeHtml(i18n.t("collection.wizard_name_help"))}</div>
             </div>
             <div class="form-field">
-                <label for="wizard-col-title">Title</label>
+                <label for="wizard-col-title">${escapeHtml(i18n.t("collection.wizard_title"))}</label>
                 <input type="text" id="wizard-col-title" value="${escapeHtml(collectionWizardState.title)}" placeholder="${i18n.t("collection.wizard_title")}" aria-describedby="wizard-col-title-help">
-                <div class="help-text" id="wizard-col-title-help">Display name for the collection.</div>
+                <div class="help-text" id="wizard-col-title-help">${escapeHtml(i18n.t("collection.wizard_title_help"))}</div>
             </div>`;
 	}
 
 	function renderWizardStep2() {
 		return `
-            <h4>Step 2: Template Settings</h4>
+            <h4>${escapeHtml(i18n.t("heading.wizard_step2"))}</h4>
             <div class="form-field">
-                <label>Template</label>
+                <label>${escapeHtml(i18n.t("collection.wizard_template"))}</label>
                 <input type="text" id="wizard-col-template" value="${escapeHtml(collectionWizardState.template)}" placeholder="news">
-                <div class="help-text">Frontend template used to render entries (e.g., "news", "event"). Leave empty to use collection name.</div>
+                <div class="help-text">${escapeHtml(i18n.t("collection.wizard_template_help"))}</div>
             </div>
             <div class="form-field">
-                <label>Entry Template</label>
+                <label>${escapeHtml(i18n.t("collection.wizard_entry_template"))}</label>
                 <input type="text" id="wizard-col-entry-template" value="${escapeHtml(collectionWizardState.entryTemplate)}" placeholder="news-item">
-                <div class="help-text">Template for individual entry pages. Leave empty for default.</div>
+                <div class="help-text">${escapeHtml(i18n.t("collection.wizard_entry_template_help"))}</div>
             </div>`;
 	}
 
@@ -148,7 +169,7 @@
                     <div class="wizard-field-item">
                         <span class="field-type-badge">${escapeHtml(f.type)}</span>
                         <span>${escapeHtml(f.name)}</span>
-                        <button class="btn-icon btn-danger btn-sm" data-action="wizardRemoveField" data-params='{"raw":"${i}"}' title="Remove">
+                        <button class="btn-icon btn-danger btn-sm" data-action="wizardRemoveField" data-params='{"raw":"${i}"}' title="${escapeHtml(i18n.t("action.remove"))}">
                             ${icon("x", 14)}
                         </button>
                     </div>`;
@@ -167,8 +188,8 @@
 			.join("");
 
 		return `
-            <h4>Step 3: Add Fields</h4>
-            <p style="font-size:0.85rem;color:var(--color-text-light);margin-bottom:var(--space-16px);">Click field types to add them to your collection. You can always add more later in the blueprint editor.</p>
+            <h4>${escapeHtml(i18n.t("heading.wizard_step3"))}</h4>
+            <p style="font-size:0.85rem;color:var(--color-text-light);margin-bottom:var(--space-16px);">${escapeHtml(i18n.t("collection.wizard_add_fields_hint"))}</p>
             ${fieldsHtml}
             <div class="field-type-grid" style="margin-top:var(--space-16px);">
                 ${typesGridHtml}
@@ -181,22 +202,22 @@
 				? collectionWizardState.fields
 						.map((f) => `<li><code>${escapeHtml(f.name)}</code> (${f.type})</li>`)
 						.join("")
-				: "<li>None (will use defaults)</li>";
+				: `<li>${escapeHtml(i18n.t("collection.wizard_no_fields"))}</li>`;
 
 		return `
-            <h4>Step 4: Review and Create</h4>
+            <h4>${escapeHtml(i18n.t("heading.wizard_step4"))}</h4>
             <div class="wizard-review">
                 <div class="review-row">
-                    <strong>Name:</strong> <code>${escapeHtml(collectionWizardState.name || "(empty)")}</code>
+                    <strong>${escapeHtml(i18n.t("collection.wizard_review_name"))}</strong> <code>${escapeHtml(collectionWizardState.name || i18n.t("collection.wizard_empty"))}</code>
                 </div>
                 <div class="review-row">
-                    <strong>Title:</strong> ${escapeHtml(collectionWizardState.title || "(uses name)")}
+                    <strong>${escapeHtml(i18n.t("collection.wizard_title"))}:</strong> ${escapeHtml(collectionWizardState.title || i18n.t("collection.wizard_uses_name"))}
                 </div>
                 <div class="review-row">
-                    <strong>Template:</strong> ${escapeHtml(collectionWizardState.template || "(uses name)")}
+                    <strong>${escapeHtml(i18n.t("collection.wizard_template"))}:</strong> ${escapeHtml(collectionWizardState.template || i18n.t("collection.wizard_uses_name"))}
                 </div>
                 <div class="review-row">
-                    <strong>Entry Template:</strong> ${escapeHtml(collectionWizardState.entryTemplate || "(default)")}
+                    <strong>${escapeHtml(i18n.t("collection.wizard_entry_template"))}:</strong> ${escapeHtml(collectionWizardState.entryTemplate || i18n.t("collection.wizard_default"))}
                 </div>
                 <div class="review-row">
                     <strong>${escapeHtml(i18n.t("blueprint.fields_heading", { count: collectionWizardState.fields.length }))}:</strong>
@@ -357,7 +378,7 @@
 		}
 		collectionWizardState.fields.push({ name: fieldName, type });
 		updateWizardUI();
-		showToast(`Added "${fieldName}" field.`, "success", 1500);
+		showToast(i18n.t("toast.wizard_field_added", { name: fieldName }), "success", 1500);
 	};
 	registerAction("wizardAddField", wizardAddField);
 
@@ -387,10 +408,10 @@
 			closeCollectionWizard();
 
 			if (result?.success) {
-				showToast(`Collection "${state.name}" created successfully.`, "success");
+				showToast(i18n.t("toast.collection_created"), "success");
 				router.navigate("/collections");
 			} else {
-				showToast(result?.message || "Failed to create collection.", "error");
+				showToast(result?.message || i18n.t("toast.collection_create_failed"), "error");
 			}
 		} finally {
 			hideLoading();
@@ -399,6 +420,16 @@
 
 	const closeCollectionWizard = () => {
 		document.getElementById("create-collection-modal")?.remove();
+		// PANELUI-15: the trap releases and the focus returns (the cleanup
+		// arrangement of the persistent dialogs — dialogs.js showConfirm).
+		if (wizardTrapRelease) {
+			wizardTrapRelease();
+			wizardTrapRelease = null;
+		}
+		if (wizardTrapTrigger && document.contains(wizardTrapTrigger)) {
+			wizardTrapTrigger.focus();
+		}
+		wizardTrapTrigger = null;
 	};
 	registerAction("closeCollectionWizard", closeCollectionWizard);
 	// The wizard's name input normalizes through the registry — the
