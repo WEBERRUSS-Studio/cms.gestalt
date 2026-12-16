@@ -161,22 +161,29 @@
 /* ===================================
    Skip to Content
    =================================== */
+/* QUALITY-104 (issue #534): one definition — the cascade-decided set.
+   The file carried the rule twice; the later definition won every
+   shared property, so the merge freezes what shipped: that block's
+   superset plus this block's one survivor, font-size. */
 .skip-to-content {
 	position: absolute;
 	top: -100%;
 	left: var(--space-16px);
-	padding: var(--space-8px) var(--space-16px);
+	z-index: 9999;
+	padding: var(--space-12px) var(--space-24px);
 	background: var(--color-primary);
-	color: var(--color-bg);
+	color: #fff;
+	font-weight: 500;
 	font-size: var(--font-size-sm);
 	text-decoration: none;
 	border-radius: var(--radius-default);
-	z-index: 100;
-	transition: top 0.15s;
+	transition: top 0.2s ease;
 }
 
 .skip-to-content:focus {
-	top: var(--space-8px);
+	top: var(--space-16px);
+	outline: 2px solid var(--color-primary-foreground);
+	outline-offset: 2px;
 }
 
 /* ===================================
@@ -315,27 +322,6 @@ html {
 /* ===================================
    Focus Visible Styles
    =================================== */
-/* ── Skip to Content ── */
-.skip-to-content {
-	position: absolute;
-	top: -100%;
-	left: var(--space-16px);
-	z-index: 9999;
-	padding: var(--space-12px) var(--space-24px);
-	background: var(--color-primary);
-	color: #fff;
-	text-decoration: none;
-	font-weight: 500;
-	border-radius: var(--radius-default);
-	transition: top 0.2s ease;
-}
-
-.skip-to-content:focus {
-	top: var(--space-16px);
-	outline: 2px solid var(--color-primary-foreground);
-	outline-offset: 2px;
-}
-
 /* ── Focus Visible ── */
 *:focus {
 	outline: none;
