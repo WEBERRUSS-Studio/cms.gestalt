@@ -46,9 +46,16 @@
 	}
 
 	function bannerLine(others) {
-		const names = others.map((c) => c.user).join(", ");
-		const since = new Date((others[0].since || 0) * 1000).toLocaleTimeString();
-		return `${i18n.t("presence.being_edited", { users: names })} ${i18n.t("presence.since", { time: since })}`;
+		// PANELUI-16 (issue #518): the time claim matches the name list —
+		// each name carries its own since (the decision on the row: time per
+		// name). The old shape timed others[0] for the whole list.
+		const names = others
+			.map((c) => {
+				const since = new Date((c.since || 0) * 1000).toLocaleTimeString();
+				return `${c.user} (${i18n.t("presence.since", { time: since })})`;
+			})
+			.join(", ");
+		return i18n.t("presence.being_edited", { users: names });
 	}
 
 	function takeoverButton() {

@@ -147,6 +147,12 @@ describe("sortEntries — evaluated for real", () => {
 			params.push(p);
 			return `t:${key}`;
 		};
+		// PANELUI-16: the badge formats through the shared helper — the
+		// stub is predictable so the assertion pins the wiring (the helper
+		// receives the raw value, the interpolation carries the formatted
+		// one), not the format itself.
+		const originalFormat = window.formatPanelDateTime;
+		window.formatPanelDateTime = (v) => `fmt:${v}`;
 		try {
 			store.get.mockReturnValue([
 				{
@@ -162,10 +168,11 @@ describe("sortEntries — evaluated for real", () => {
 			expect(tbody.innerHTML).toContain('class="entry-next-fire"');
 			expect(tbody.innerHTML).toContain("t:entry.scheduled_for");
 			expect(params).toEqual(
-				expect.arrayContaining([{ time: "2026-04-15T09:30" }]),
+				expect.arrayContaining([{ time: "fmt:2026-04-15T09:30" }]),
 			);
 		} finally {
 			i18n.t = originalT;
+			window.formatPanelDateTime = originalFormat;
 		}
 	});
 
@@ -178,6 +185,12 @@ describe("sortEntries — evaluated for real", () => {
 		);
 		expect(routeSource).toContain("entry-next-fire");
 		expect(routeSource).toContain("entry.scheduled_for");
+		// PANELUI-16: both templates format through the shared helper — the
+		// raw publish_at cannot reach the interpolation again.
+		expect(routeSource).toContain("formatPanelDateTime(entry.fields.publish_at)");
+		expect(moduleSource).toContain("formatPanelDateTime(entry.fields.publish_at)");
+		expect(routeSource).not.toContain("{ time: entry.fields.publish_at }");
+		expect(moduleSource).not.toContain("{ time: entry.fields.publish_at }");
 	});
 
 	test("the actions honour the store's permissions", () => {

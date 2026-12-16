@@ -6,7 +6,8 @@
  * the seam — the consumer (app.js's sort select) is unchanged.
  *
  * Free variables, all window globals resolved at call time: store,
- * document, escapeHtml, i18n.
+ * document, escapeHtml, i18n, formatPanelDateTime (PANELUI-16 — the badge
+ * formats the next-fire value through the utilities.js publication).
  */
 (() => {
 	window.sortEntries = (collectionName, sortValue) => {
@@ -61,7 +62,7 @@
                             <td><span class="entry-status ${escapeHtml(status)}">${escapeHtml(status)}</span>${
 								status === "scheduled" && entry.fields?.publish_at
 									? ` <span class="entry-next-fire">${escapeHtml(
-											i18n.t("entry.scheduled_for", { time: entry.fields.publish_at }),
+											i18n.t("entry.scheduled_for", { time: formatPanelDateTime(entry.fields.publish_at) }),
 										)}</span>`
 									: ""
 							}</td>

@@ -363,3 +363,8 @@ renderMcpActivityTable 1 cross-file
 # this publication — the renderBlueprintEditor seam above carries the same
 # shape; the component owns the view.
 renderManagedBlueprintReadonly 1 cross-file
+# 2026-12-16 — PANELUI-16 (issue #518): formatPanelDateTime — the scheduled
+# badge formats publish_at in the panel locale. The two badge sites
+# (routes/collections.js, components/entrySort.js) resolve it bare at call
+# time — the imagePreviewSrc seam carries the same shape.
+formatPanelDateTime 1 seam

@@ -86,8 +86,32 @@ test("the banner names the other editors and never myself", async () => {
 
 	const banner = document.getElementById("presence-banner");
 	expect(banner).not.toBeNull();
-	expect(banner.textContent).toContain(JSON.stringify({ users: "redakteur" }));
-	expect(banner.textContent).not.toContain(JSON.stringify({ users: "me, redakteur" }));
+	expect(banner.textContent).toContain("redakteur");
+	// PANELUI-16: the viewer is never in the list — a leaked self would
+	// render as "me (since …)" in the users value.
+	expect(banner.textContent).not.toContain("me (");
+});
+
+test("the banner times each name with its own since (PANELUI-16)", async () => {
+	// Two others with different since values: the old behaviour timed
+	// others[0] for the whole list — the second name carried no time claim
+	// of its own. Each name now rides its own since.
+	const answer = claimAnswer("me", ["alice", "bob"]);
+	answer.claims[2].since = 1_700_000_600;
+	post.mockResolvedValue(answer);
+	await presence.open("page", "about", {}, "#/pages/about");
+
+	const banner = document.getElementById("presence-banner");
+	const aliceTime = new Date(1_700_000_000 * 1000).toLocaleTimeString();
+	const bobTime = new Date(1_700_000_600 * 1000).toLocaleTimeString();
+	const text = banner.textContent;
+	// Both times appear, each attached to its own name (order pins the
+	// association — a single-time banner reddens on the second assertion).
+	expect(text).toContain(aliceTime);
+	expect(text).toContain(bobTime);
+	expect(text.indexOf("alice")).toBeLessThan(text.indexOf(aliceTime));
+	expect(text.indexOf(aliceTime)).toBeLessThan(text.indexOf("bob"));
+	expect(text.indexOf("bob")).toBeLessThan(text.indexOf(bobTime));
 });
 
 test("takeover is one click landing as an explicit takeover", async () => {

@@ -69,12 +69,23 @@ test.describe("Scheduled publishing (Decision 0075)", () => {
 			await api.del("/api/entries/delete.php", { collection: NEWS, entryId });
 		});
 
-		// The panel shows the scheduled state and the next-fire value.
+		// The panel shows the scheduled state and the next-fire value —
+		// formatted in the panel locale (PANELUI-16), never the raw ISO.
 		await panel.goto(page, `#/collections/${NEWS}`);
 		await page.waitForSelector(".entry-status", { timeout: 10000 });
 		const row = page.locator(`tr:has-text("${title}")`);
 		await expect(row.locator(".entry-status.scheduled")).toHaveCount(1);
-		await expect(row).toContainText(publishAt);
+		const badge = row.locator(".entry-next-fire");
+		await expect(badge).toBeVisible();
+		const panelLocale = await page.evaluate(
+			() => window.i18n?.getLocale() ?? "en",
+		);
+		const formatted = await page.evaluate(
+			([value, locale]) => new Date(value).toLocaleString(locale),
+			[publishAt, panelLocale],
+		);
+		await expect(badge).toContainText(formatted);
+		await expect(badge).not.toContainText(publishAt);
 
 		// The frontend gate keeps its word: scheduled is not published.
 		const url = entry.url || `/news/${entry.slug}`;
