@@ -413,9 +413,12 @@
 
 		const actionsEl = folderEl.querySelector(".folder-actions");
 		if (actionsEl) {
+			// PANELUI-14 (issue #514): the bilingual module's buttons come
+			// from the catalog — hardcoding one language made the other
+			// always wrong.
 			actionsEl.innerHTML = `
-                <button class="btn btn-sm btn-primary" data-action="confirmFolderRename" data-params='{"raw":"${escapeHtml(folderPath)}"}'>Save</button>
-                <button class="btn btn-sm btn-outline" data-action="router.navigate" data-params='{"url":"/files${parentDir ? "?subdir=" + encodeURIComponent(parentDir) : ""}"}'>Cancel</button>
+                <button class="btn btn-sm btn-primary" data-action="confirmFolderRename" data-params='{"raw":"${escapeHtml(folderPath)}"}'>${escapeHtml(i18n.t("action.save"))}</button>
+                <button class="btn btn-sm btn-outline" data-action="router.navigate" data-params='{"url":"/files${parentDir ? "?subdir=" + encodeURIComponent(parentDir) : ""}"}'>${escapeHtml(i18n.t("action.cancel"))}</button>
             `;
 		}
 	};

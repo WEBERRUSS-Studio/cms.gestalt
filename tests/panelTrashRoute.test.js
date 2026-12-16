@@ -160,7 +160,10 @@ describe("/trash route module", () => {
 		await reg.handler();
 		const html = ctx.safeRender.mock.calls[0][1];
 		expect(html).toContain("trash-toolbar");
-		expect(html).toContain("3 item(s)");
+		// PANELUI-14: the count reads the catalog — the ctx mock renders the
+		// key with its params.
+		expect(html).toContain('trash.count::{"count":3}');
+		expect(html).toContain("trash.empty_button");
 		expect(html).toContain('data-action="emptyTrashAll"');
 		expect(html).toContain('data-collection="pages"');
 		expect(html).toContain('data-slug="old-page"');

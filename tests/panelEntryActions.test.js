@@ -199,7 +199,9 @@ describe("the init wiring — observed through saveEntry", () => {
 		});
 		expect(markClean).toHaveBeenCalled();
 		expect(window.showToast).toHaveBeenCalledWith(
-			"Entry created successfully.",
+			// PANELUI-14: the toast reads the catalog; the spec's i18n mock
+			// passes the key through.
+			"toast.entry_created",
 			"success",
 		);
 		// A fresh entry navigates to its own editor URL.
@@ -330,8 +332,10 @@ describe("deleteEntry and duplicateEntry", () => {
 		window.showConfirm = jest.fn(async () => true);
 		await registered.deleteEntry("news", "e1");
 		expect(global.store.deleteEntry).toHaveBeenCalledWith("news", "e1");
+		// PANELUI-14: the outcome toast reads the catalog — the mock has no
+		// trashed flag, so the deleted arm is the one that fires.
 		expect(window.showToast).toHaveBeenCalledWith(
-			'Entry "e1" deleted.',
+			"toast.entry_deleted",
 			"success",
 		);
 		expect(global.router.navigate).toHaveBeenCalledWith("/collections/news");

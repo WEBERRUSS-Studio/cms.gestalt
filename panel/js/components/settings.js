@@ -132,7 +132,7 @@
 
 		localeSlot.innerHTML = `
             <div class="locale-settings">
-                    <p class="text-muted">Configure the languages available on your site. The language at the top is the default. Drag to reorder.</p>
+                    <p class="text-muted">${escapeHtml(i18n.t("settings.languages_desc"))}</p>
 
                     <div class="locale-list" id="locale-drag-list">
                         ${localesListHtml}

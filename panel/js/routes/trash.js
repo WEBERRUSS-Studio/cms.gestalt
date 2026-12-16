@@ -59,10 +59,10 @@ export function register(router, ctx) {
 				html = `
                     <div class="trash-toolbar">
                         <div class="trash-toolbar-left">
-                            <span class="trash-count">${trashItems.length} item(s)</span>
+                            <span class="trash-count">${escapeHtml(i18n.t("trash.count", { count: trashItems.length }))}</span>
                         </div>
                         <div class="trash-toolbar-right">
-                            <button class="btn btn-sm btn-danger" data-action="emptyTrashAll">Empty Trash</button>
+                            <button class="btn btn-sm btn-danger" data-action="emptyTrashAll">${escapeHtml(i18n.t("trash.empty_button"))}</button>
                         </div>
                     </div>
                     <div class="trash-list">`;

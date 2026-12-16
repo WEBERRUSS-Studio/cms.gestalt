@@ -17,16 +17,32 @@
  * the rate window resets; naming it removes the blind wait, so the
  * server's vague "later" sentence is replaced, not appended to. Non-429
  * failures keep the server's message.
+ *
+ * PANELUI-14 (issue #514): the sentences come from the catalog — the
+ * hardcoded English sat outside it. Three keys carry the wait's arms
+ * (seconds / one minute / {minutes} minutes; the plural arm the code
+ * picks); the pre-auth seed subset carries them (the lockout happens
+ * pre-auth). The guard keeps the module honest when i18n is absent
+ * (degraded environments): the server's message survives, nothing
+ * crashes, no raw key renders.
  */
 function loginFailureMessage(err) {
+	const t = window.i18n && window.i18n.t ? (key, params) => window.i18n.t(key, params) : null;
 	const retryAfter = Number(err.body?.retryAfter);
 	if (err.status === 429 && retryAfter > 0) {
+		if (!t) {
+			// Degraded: no catalog. The server's message is the fallback.
+			return err.message || "";
+		}
 		const minutes = Math.ceil(retryAfter / 60);
-		return retryAfter < 60
-			? `Too many login attempts. Try again in ${retryAfter} seconds.`
-			: `Too many login attempts. Try again in about ${minutes} minute${minutes === 1 ? "" : "s"}.`;
+		if (retryAfter < 60) {
+			return t("login.lockout_seconds", { seconds: retryAfter });
+		}
+		return minutes === 1
+			? t("login.lockout_minute")
+			: t("login.lockout_minutes", { minutes });
 	}
-	return err.message || "Login failed";
+	return err.message || (t ? t("error.login_failed") : "");
 }
 
 Object.assign(Store.prototype, {

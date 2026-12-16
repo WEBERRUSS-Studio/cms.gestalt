@@ -150,7 +150,7 @@
 												}
                         ${
 													entryId
-														? `<button class="btn btn-outline" data-action="openRevisionHistory" data-params='{"collectionName":"${escapeHtml(collectionName)}","entryId":"${escapeHtml(entryId)}"}' title="Revision History">
+														? `<button class="btn btn-outline" data-action="openRevisionHistory" data-params='{"collectionName":"${escapeHtml(collectionName)}","entryId":"${escapeHtml(entryId)}"}' title="${escapeHtml(i18n.t("page.history"))}">
                             ${icon("rotate-ccw", 14)}
                             ${escapeHtml(i18n.t("action.history"))}
                         </button>`

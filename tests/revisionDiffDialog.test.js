@@ -133,7 +133,9 @@ describe("revisionHistory.js — the diff seam (EDT-06)", () => {
 
 		expect(showConfirm).toHaveBeenCalledTimes(1);
 		const message = showConfirm.mock.calls[0][0];
-		expect(message).toContain("Restore this revision?");
+		// PANELUI-14: the standing sentence reads the catalog — the spec's
+		// i18n mock renders the key (the EDT-06 suffix follows).
+		expect(message).toContain("t:revision.restore_confirm");
 		expect(message).toContain("title");
 	});
 });

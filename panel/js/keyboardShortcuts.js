@@ -50,17 +50,17 @@
 	const KEYBOARD_SHORTCUTS = [
 		{
 			keys: ["Ctrl", "S"],
-			action: "Save entry / blueprint",
+			actionKey: "shortcuts.action_save",
 			handler: handleSaveShortcut,
 		},
 		{
 			keys: ["Escape"],
-			action: "Close modal / lightbox",
+			actionKey: "shortcuts.action_close",
 			handler: handleEscapeShortcut,
 		},
 		{
 			keys: ["← / →"],
-			action: "Navigate lightbox images",
+			actionKey: "shortcuts.action_navigate",
 			handler: (e) => {
 				if (document.getElementById("image-lightbox")) {
 					navigateLightbox(e.key === "ArrowLeft" ? -1 : 1);
@@ -69,12 +69,12 @@
 		},
 		{
 			keys: ["Ctrl", "Z"],
-			action: "Go back in history",
+			actionKey: "shortcuts.action_back",
 			handler: handleBackShortcut,
 		},
 		{
 			keys: ["?"],
-			action: "Show keyboard shortcuts",
+			actionKey: "shortcuts.action_show",
 			handler: window.openShortcutsModal,
 		},
 	];
@@ -140,7 +140,7 @@
 		const gridHtml = KEYBOARD_SHORTCUTS.map(
 			(s) => `
             <div class="shortcut-item">
-                <span>${s.action}</span>
+                <span>${escapeHtml(i18n.t(s.actionKey))}</span>
                 <span class="shortcut-key">${s.keys.map((k) => `<span class="kbd">${escapeHtml(k)}</span>`).join(" ")}</span>
             </div>
         `,
@@ -149,7 +149,7 @@
             <div class="modal-overlay" id="shortcuts-modal">
                 <div class="modal" style="max-width:500px;">
                     <div class="modal-header">
-                        <h3>Keyboard Shortcuts</h3>
+                        <h3>${escapeHtml(i18n.t("shortcuts.title"))}</h3>
                         <button class="modal-close" data-action="closeModal">&times;</button>
                     </div>
                     <div class="modal-body">
