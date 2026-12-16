@@ -118,7 +118,7 @@ Current as of main `8fa38bcb`, 2026-12-14.
   [developer guide § How a module is discovered](developer-guide.md#how-a-module-is-discovered).
 - **Eight shipped extensions** — `default-design`, `demo-design`,
   `hello-world`, `img-alt`, `mcp`, `password`, `protected-media`, `webhooks`;
-  installed by ZIP upload or CLI, inert while deactivated —
+  installed at the CLI, settings in the panel, inert while deactivated —
   [developer guide § Extensions](developer-guide.md#extensions).
 - **Event bus & hooks** — `{domain}.{action}` naming, inversion of control —
   [developer guide](developer-guide.md#extensions).

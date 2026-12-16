@@ -137,8 +137,10 @@ of both package layers, and names no package. `modules/` holds the feature domai
 (`content`); `extensions/` holds the hook behaviour and the shipped
 design packages (`default-design`, `demo-design`, `hello-world`, `img-alt`,
 `mcp`, `password`, `protected-media`, `webhooks`) —
-installed by ZIP upload or at the command line (`cli/gestalt ext:install`,
-`ext:list`, `ext:activate`, `ext:deactivate`, `ext:preview`, `ext:remove`),
+installed at the command line (`cli/gestalt ext:install`,
+`ext:list`, `ext:activate`, `ext:deactivate`, `ext:preview`, `ext:remove`) —
+the panel carries status and per-extension settings, not the lifecycle
+(Decision 0059) —
 attached through hooks, inert while deactivated.
 The separation is enforced by a test (`tests/core/CoreBoundaryTest.php`), not by
 prose; what is still open is named in the Roadmap section below.
@@ -262,7 +264,7 @@ at `releases.weberruss.studio`.
    the server is a failure, never a silent pass. Without `--url` it checks the
    shipped configs at file level and prints the instruction to probe.
 6. **How this install gets its fixes, on day one:** the **git-deploy path**
-   under [Update](#update) is the primary update path for `0.1.0`; the signed
+   under [Update](docs/operator-runbook.md#update) is the primary update path for `0.1.0`; the signed
    channel debuts with its trust anchor, its first signed artifact and its
    operator drill (decision
    [0072](.agents/decisions/0072-the-010-update-story-git-deploy-primary-channel-promised.md)).

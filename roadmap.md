@@ -27,10 +27,12 @@ versions of this page is **complete in its structural part**:
 - **Extensions** — eight packages ship: `default-design`, `demo-design`,
   `hello-world`, `img-alt`, `mcp`, `password`, `protected-media`, `webhooks`;
   runtime in `core/extensions/` (manifest validation, install pipeline, manager).
-  Two install doors, both behind the same gates: ZIP upload, and the command line
+  One install door — the command line
   (`cli/gestalt ext:install`, `ext:list`, `ext:activate`, `ext:deactivate`,
   `ext:preview`, `ext:remove`) — the terminal-management campaign, closed
-  2026-12-13. The marketplace and its machinery are deleted, not disabled
+  2026-12-13; the panel carries settings, not the lifecycle (Decision 0059).
+  A ZIP-upload door was planned and deliberately not shipped.
+  The marketplace and its machinery are deleted, not disabled
   (decision [0031](.agents/decisions/0031-name-the-layers-core-modules-extensions.md)
   § 5, changing [0006](.agents/decisions/0006-no-plugin-marketplace.md)).
 - **Core separation is a test, not a promise** — `tests/core/CoreBoundaryTest.php`

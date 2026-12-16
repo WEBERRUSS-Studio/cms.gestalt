@@ -26,7 +26,7 @@ cms.gestalt is a flat-file CMS: content lives as Markdown + YAML frontmatter, th
 is no database. The security model is session-based auth, a CSRF token on every
 mutation, rate limiting on the API, path validation, output encoding and security
 headers. There is no self-service password reset — an administrator changes a
-password in the panel under **Users**, with `create-admin`, or in the site's
+password in the panel under **Users**, with `create:admin`, or in the site's
 configuration file — and no two-factor authentication in v1: accounts live in the
 site's configuration and there is no per-user secret storage yet, so 2FA waits for
 that design. The binding rules live in `.agents/rules/security.md` and the layer
