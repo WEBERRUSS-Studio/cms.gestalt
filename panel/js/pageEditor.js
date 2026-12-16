@@ -238,7 +238,7 @@ ${renderPageDeleteTranslationButton(page)}
 
 	function pageHistoryButtonHtml(page) {
 		if (!page) return "";
-		return `<button class="btn btn-outline" data-action="openPageRevisionHistory" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="${i18n.t("page.history")}"
+		return `<button class="btn btn-outline" data-action="openPageRevisionHistory" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="${i18n.t("page.history")}">
                                 ${icon("rotate-ccw", 14)}
                                 ${i18n.t("page.history")}
                             </button>`;
