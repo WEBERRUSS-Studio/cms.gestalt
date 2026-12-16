@@ -208,7 +208,11 @@ panel/js/components/revisionHistory.js::restoreRevision 49
 panel/js/components/blueprintSavePreview.js::saveBlueprint 63
 # 2026-12-12 -17 lines: QUALITY-52 wave A — saveEntry's manual FormData loop
 # moved into assembleFormDataPayload (structure-aware, shared with savePage).
-panel/js/components/entryActions.js::saveEntry 150
+# 2026-12-16 +6 lines: PANELUI-11 — the create landing read the envelope where
+# the wire puts the entry (the create wire double-wraps; the one-level-up read
+# sent the creator to the list). The growth is the fix's comment + the
+# envelope read; measured, corrected here per the ratchet's rule.
+panel/js/components/entryActions.js::saveEntry 156
 # 2026-12-12 +3 lines: QUALITY-52 wave A — the structure-aware payload note.
 # 2026-12-12 — GODFILE-22 stage 4 (issue #183): the Page Actions region moved
 # to components/pageActions.js; the two rows re-path into the module (counts
