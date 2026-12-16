@@ -379,7 +379,10 @@
 	display: flex;
 	flex-direction: column;
 }
-.landing-mock-nav a {
+/* EDT-09 (issue #522): the mockup is a picture of the panel — its nav
+   rows are spans, not anchors, so the front door ships no <a href="#">
+   from the picture either. */
+.landing-mock-nav span {
 	display: flex;
 	align-items: center;
 	gap: 4px;
@@ -390,9 +393,8 @@
 	line-height: 130%;
 	letter-spacing: -0.5px;
 	color: var(--ld-ink);
-	text-decoration: none;
 }
-.landing-mock-nav a.is-active {
+.landing-mock-nav span.is-active {
 	background: var(--ld-mute);
 }
 .landing-mock-nav svg {

@@ -27,7 +27,6 @@ function isActiveNav(string $path, string $currentUri, string $basePath): bool {
 
 $navItems = [
     '/news'    => __('nav-news'),
-    '/demo'    => __('nav-demo'),
     '/about'   => __('nav-about'),
 ];
 ?>

@@ -43,6 +43,16 @@ $landingHref = static function (array $item): string {
     return $url !== '' ? $url : '#';
 };
 
+// EDT-09 (issue #522): the front door ships no links that do nothing. An
+// empty or '#' URL is the dead shape — items and CTAs carrying it render
+// nothing (the recorded decision: strip, not wire). The content's '#'
+// values stay placeholders: an operator filling a real URL brings the
+// link back.
+$landingLiveUrl = static function (mixed $url): bool {
+    $url = (string) $url;
+    return $url !== '' && $url !== '#';
+};
+
 $navItems = $landingItems('nav_items');
 if ($navItems === []) {
     $navItems = [
@@ -54,6 +64,9 @@ if ($navItems === []) {
         ['label' => 'Donate', 'url' => ''],
     ];
 }
+$navItems = array_values(
+    array_filter($navItems, static fn(array $item): bool => $landingLiveUrl($item['url'] ?? '')),
+);
 $loopCards = $landingItems('loop_cards');
 if ($loopCards === []) {
     $loopCards = [
@@ -99,6 +112,9 @@ if ($footerLinks === []) {
         ['label' => 'License', 'url' => ''],
     ];
 }
+$footerLinks = array_values(
+    array_filter($footerLinks, static fn(array $item): bool => $landingLiveUrl($item['url'] ?? '')),
+);
 
 // Hard line breaks are board truth (characters carries \n) -> <br>.
 $landingBr = static fn (string $text): string => nl2br(e($text));
@@ -114,7 +130,10 @@ $landingBr = static fn (string $text): string => nl2br(e($text));
             <?php endforeach; ?>
         </div>
         <div class="landing-nav-actions">
-            <a class="landing-btn landing-btn-primary" href="<?= e($landingField('nav_cta_url', '#')) ?>"><?= e($landingField('nav_cta_label', 'GitHub')) ?></a>
+            <?php $navCtaUrl = (string) $landingField('nav_cta_url', '#'); ?>
+            <?php if ($landingLiveUrl($navCtaUrl)): ?>
+            <a class="landing-btn landing-btn-primary" href="<?= e($navCtaUrl) ?>"><?= e($landingField('nav_cta_label', 'GitHub')) ?></a>
+            <?php endif; ?>
         </div>
     </nav>
 
@@ -124,8 +143,14 @@ $landingBr = static fn (string $text): string => nl2br(e($text));
             <h1 class="landing-h1"><?= $landingBr($landingField('hero_title', "Lean core.\nAgentic extension.")) ?></h1>
             <p class="landing-lead"><?= e($landingField('hero_lead', 'cms.gestalt provides a stable, lightweight skeleton that handles the essentials of web orchestration. From this lean foundation, the system is designed to be shaped and scaled through agentic engineering—allowing you to build custom extensions that evolve with your specific needs.')) ?></p>
             <div class="landing-cta-row">
-                <a class="landing-btn landing-btn-primary" href="<?= e($landingField('hero_cta_primary_url', '#')) ?>"><?= e($landingField('hero_cta_primary_label', 'Read the docs')) ?></a>
-                <a class="landing-btn landing-btn-outline" href="<?= e($landingField('hero_cta_secondary_url', '#')) ?>"><?= e($landingField('hero_cta_secondary_label', 'View on GitHub')) ?></a>
+                <?php $heroPrimaryUrl = (string) $landingField('hero_cta_primary_url', '#'); ?>
+                <?php if ($landingLiveUrl($heroPrimaryUrl)): ?>
+                <a class="landing-btn landing-btn-primary" href="<?= e($heroPrimaryUrl) ?>"><?= e($landingField('hero_cta_primary_label', 'Read the docs')) ?></a>
+                <?php endif; ?>
+                <?php $heroSecondaryUrl = (string) $landingField('hero_cta_secondary_url', '#'); ?>
+                <?php if ($landingLiveUrl($heroSecondaryUrl)): ?>
+                <a class="landing-btn landing-btn-outline" href="<?= e($heroSecondaryUrl) ?>"><?= e($landingField('hero_cta_secondary_label', 'View on GitHub')) ?></a>
+                <?php endif; ?>
             </div>
         </div>
     </section>
@@ -196,7 +221,10 @@ $landingBr = static fn (string $text): string => nl2br(e($text));
             <p class="landing-lead"><?= e($landingField('agentic_p1', 'Agents serve as tools for augmentation. By providing a structured “knowledge layer”—comprising decisions, rules, and memory—cms.gestalt allows AI agents to operate within defined constraints.')) ?></p>
             <p class="landing-lead"><?= e($landingField('agentic_p2', 'They act as skilled assistants, maintaining standards and handling repetition while the user maintains control. The editorial MCP interface ships: an agent reads the corpus, runs analysis reports and drafts revisions under its own bound identity — publishing stays a human act in the panel.')) ?></p>
             <div class="landing-cta-row">
-                <a class="landing-btn landing-btn-outline" href="<?= e($landingField('agentic_cta_url', '#')) ?>"><?= e($landingField('agentic_cta_label', 'Read the knowledge layer')) ?></a>
+                <?php $agenticCtaUrl = (string) $landingField('agentic_cta_url', '#'); ?>
+                <?php if ($landingLiveUrl($agenticCtaUrl)): ?>
+                <a class="landing-btn landing-btn-outline" href="<?= e($agenticCtaUrl) ?>"><?= e($landingField('agentic_cta_label', 'Read the knowledge layer')) ?></a>
+                <?php endif; ?>
             </div>
         </div>
     </section>
@@ -238,8 +266,14 @@ $landingBr = static fn (string $text): string => nl2br(e($text));
                 <p class="landing-lead"><?= e($landingField('cta_text', 'From the first design token to the final client hand-off.')) ?></p>
             </div>
             <div class="landing-cta-actions">
-                <a class="landing-btn landing-btn-outline" href="<?= e($landingField('cta_btn_primary_url', '#')) ?>"><?= e($landingField('cta_btn_primary_label', 'Read the docs')) ?></a>
-                <a class="landing-btn landing-btn-outline" href="<?= e($landingField('cta_btn_secondary_url', '#')) ?>"><?= e($landingField('cta_btn_secondary_label', 'View on GitHub')) ?></a>
+                <?php $ctaPrimaryUrl = (string) $landingField('cta_btn_primary_url', '#'); ?>
+                <?php if ($landingLiveUrl($ctaPrimaryUrl)): ?>
+                <a class="landing-btn landing-btn-outline" href="<?= e($ctaPrimaryUrl) ?>"><?= e($landingField('cta_btn_primary_label', 'Read the docs')) ?></a>
+                <?php endif; ?>
+                <?php $ctaSecondaryUrl = (string) $landingField('cta_btn_secondary_url', '#'); ?>
+                <?php if ($landingLiveUrl($ctaSecondaryUrl)): ?>
+                <a class="landing-btn landing-btn-outline" href="<?= e($ctaSecondaryUrl) ?>"><?= e($landingField('cta_btn_secondary_label', 'View on GitHub')) ?></a>
+                <?php endif; ?>
             </div>
         </div>
     </section>
