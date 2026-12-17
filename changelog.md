@@ -92,7 +92,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - Public source publication: the repository carries a single public history — there is no filtered branch and no separate published checkout. The boundary between what ships and what stays is enforced as tests: `tests/core/ReleaseArtifactTest.php` guards what a release artifact may contain (QUALITY-50).
 - Flat-file CMS with Markdown and YAML content, pages, collections, blueprints, revisions, and media management.
 - Vanilla JS admin panel and REST API with session-based authentication.
-- Extension system with ZIP uploads (no marketplace).
+- Extension system with declared settings and lifecycle, managed from the terminal (Decision 0059; no uploads door, no marketplace).
 - Security layer: CSRF, rate limiting, CSP headers, path validation, and input sanitization.
 
 - **The dependency-audit gate exists** (QUALITY-09).

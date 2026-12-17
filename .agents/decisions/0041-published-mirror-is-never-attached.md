@@ -4,10 +4,10 @@
 **Status:** accepted
 **Deciders:** the maintainer chose the placement (option (a)) when asked; the agent
 recorded the measured reasons and implemented it
-**Related:** QUALITY-21 (`.agents/tasks/quality/QUALITY-21-published-mirror-served-copy.md`),
+**Related:** QUALITY-21 (the published-mirror served-copy row on the quality board, ops zone),
 Decision [0029](0029-public-source-history-is-a-filtered-branch.md),
 Decision [0025](0025-a-release-contains-what-git-tracks.md),
-`.agents/memory/generated-mirror-is-a-served-second-copy.md` (corrected by this record),
+the generated-mirror memory record (corrected by this record, ops zone),
 `bin/publish-github.sh`, `bin/detach-published-mirror.sh`,
 `tests/core/PublishedMirrorDetachmentTest.php`, `tests/core/PublishedRulesGuardTest.php`
 
@@ -107,7 +107,7 @@ Reasons, each measured:
   folder by hand and the next build must refuse a weaker copy. `HtaccessSyntaxTest` keeps
   pinning the `github/` literals for exactly that reason (QUALITY-21 subtask 5: the
   entries live as long as the path can exist).
-- The memory `.agents/memory/generated-mirror-is-a-served-second-copy.md` is corrected
+- The generated-mirror memory record is corrected
   (memories are corrected, decision records are not): its proposed parent-refusal remedy
   is struck through and qualified, and the general rule is recorded — **a surface whose
   rules you cannot guarantee is a surface you do not leave in place**; for anything

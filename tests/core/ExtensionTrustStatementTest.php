@@ -104,8 +104,8 @@ final class ExtensionTrustStatementTest extends TestCase
         // the host belongs beside it, in the public guide, not in private
         // notes under .agents/. Measured 2026-12-11: docs/ named neither
         // disable_functions nor open_basedir anywhere; the recommendations
-        // existed only in .agents/docs/extension-security.md, which never
-        // reaches a third-party install (not in bin/publish-paths.txt).
+        // existed only in the ops zone’s extension-security note, which never
+        // reaches a third-party install (the old publish-path allowlist).
         // Assert the knobs by name — the words an admin greps for — not one
         // fixed paragraph.
         $guide = (string) file_get_contents(self::ROOT . '/docs/developer-guide.md');

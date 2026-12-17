@@ -12,7 +12,7 @@ declare(strict_types=1);
  *   name             string  1-128 chars (display name)
  *   permissions      array   REQUIRED — permission names, or ['*'] as an
  *                            explicit grant; missing and explicitly empty
- *                           both refuse (API-04)
+ *                            both refuse (API-04)
  *   expires_in_days  int?    0/omitted = never expires
  */
 

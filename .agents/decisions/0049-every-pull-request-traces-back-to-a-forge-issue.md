@@ -6,7 +6,7 @@
 
 ## Context
 
-The task boards (`.agents/tasks/`) are the agent-side task source: one row per task, worked
+The task boards (kept in the ops zone) are the agent-side task source: one row per task, worked
 in a worktree, integrated by PR (Decision 0002/0004). The forge itself carried no issue for
 most PRs — the board row was the only stated problem, and it lives in the repository, not
 where the PR, its CI runs and its review live.

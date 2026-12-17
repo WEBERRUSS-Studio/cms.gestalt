@@ -3,7 +3,7 @@
 **Date:** 2026-12-09
 **Status:** accepted
 **Deciders:** user (chose vendoring when the three options were put to them) + agent (measurement and record)
-**Related:** QUALITY-22 (`.agents/tasks/quality/QUALITY-22-ci-runner-egress.md`),
+**Related:** QUALITY-22 (the CI-runner egress row on the quality board, ops zone),
 `.gitea/workflows/ci.yml`, `.github/actions/upload-artifact/VENDORED.md`,
 `tests/core/CIWorkflowParityTest.php`,
 QUALITY-06 (the two CI files may differ, but only where they deliberately must)

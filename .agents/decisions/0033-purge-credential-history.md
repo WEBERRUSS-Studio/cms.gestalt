@@ -3,7 +3,7 @@
 **Date:** 2026-12-06
 **Status:** accepted
 **Deciders:** user (maintainer instruction) + agent (execution)
-**Related:** [0029](0029-public-source-history-is-a-filtered-branch.md) (the public history is a filtered branch), QUALITY-01 (`.agents/tasks/quality/QUALITY-01-credential-rotation-history.md`), `.agents/audits/2026-11-28-security-audit-full-tree.md` finding 2
+**Related:** [0029](0029-public-source-history-is-a-filtered-branch.md) (the public history is a filtered branch), QUALITY-01 (the credential-rotation history row on the quality board, ops zone), the 2026-11-28 full-tree security audit finding 2 (ops zone)
 
 ## Context
 

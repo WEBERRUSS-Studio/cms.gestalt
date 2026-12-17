@@ -3,12 +3,12 @@
 **Date:** 2026-12-07
 **Status:** accepted
 **Deciders:** user (chose the policy) + agent (measurement and record)
-**Related:** `.agents/audits/2026-12-07-content-pipeline-sanitizer-markdown-render.md`
+**Related:** the content-pipeline sanitizer audit of 2026-12-07 (ops zone)
 (findings F1, F2, F4), [0031](0031-name-the-layers-core-modules-extensions.md) (Core is
 mechanics), [0029](0029-public-source-history-is-a-filtered-branch.md) /
 [0025](0025-release-ships-what-git-tracks.md) (what a release contains),
-QUALITY-13 (`.agents/tasks/quality/QUALITY-13-sanitizer-single-policy.md`),
-`.agents/memory/htmlpurifier-orphan-in-vendor-switches-the-security-policy.md`
+QUALITY-13 (the sanitizer single-policy row on the quality board, ops zone),
+the htmlpurifier-orphan memory record (ops zone)
 
 ## Context
 

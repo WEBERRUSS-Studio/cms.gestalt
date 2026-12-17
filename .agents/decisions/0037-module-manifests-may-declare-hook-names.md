@@ -4,7 +4,7 @@
 **Status:** accepted
 **Deciders:** agent (scoped session autonomy, reasons recorded) — the maintainer may
 re-open; the record then gets a successor, not an edit
-**Related:** ARCH-07 (`.agents/tasks/quality/ARCH-07-module-hook-registration.md`),
+**Related:** ARCH-07 (the module-hook registration row on the quality board, ops zone),
 Decision [0031](0031-name-the-layers-core-modules-extensions.md) § 3 and § 7,
 `tests/core/CoreBoundaryTest.php` rule 5, `core/extensions/manifest-validator.php`,
 ARCH-03 (the same contribution pattern one layer down, Decision 0031 § 3)

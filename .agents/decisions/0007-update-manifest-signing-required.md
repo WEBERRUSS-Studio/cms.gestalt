@@ -8,7 +8,7 @@
 
 ## Context
 
-The release-readiness audit (`.agents/audits/pending/release-readiness-audit-2026-09-09.md`, § 1.3) found two independent defects in the self-updater's chain of trust: `CMS_UPDATE_PUBLIC_KEY` was `null`, which made signature verification **disabled** ("manifests are accepted unsigned"), and `CMS_UPDATE_MANIFEST_URL` pointed at `https://updates.gestalt.page/manifest.json`, a host unreachable at the time of the audit. A self-update that is enabled by default and pulls an unsigned manifest from an unobserved host means: compromised manifest host = arbitrary code on every installed site. The verification and signing pipeline itself already existed and was tested (`Updater::verifyManifestSignature()`, `bin/generate-update-keys.php`, `bin/sign-manifest.php`, `bin/publish-release.sh`) — what was missing was baking the key and deciding the default.
+The release-readiness audit of 2026-09-09 (§ 1.3, carried in the ops zone) found two independent defects in the self-updater's chain of trust: `CMS_UPDATE_PUBLIC_KEY` was `null`, which made signature verification **disabled** ("manifests are accepted unsigned"), and `CMS_UPDATE_MANIFEST_URL` pointed at `https://updates.gestalt.page/manifest.json`, a host unreachable at the time of the audit. A self-update that is enabled by default and pulls an unsigned manifest from an unobserved host means: compromised manifest host = arbitrary code on every installed site. The verification and signing pipeline itself already existed and was tested (`Updater::verifyManifestSignature()`, `bin/generate-update-keys.php`, `bin/sign-manifest.php`, `bin/publish-release.sh`) — what was missing was baking the key and deciding the default.
 
 ## Decision
 

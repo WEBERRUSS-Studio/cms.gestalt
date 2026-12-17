@@ -7,10 +7,10 @@ recovery and its decision for token-less writers (imports, restore, CLI) survive
 body below stands as written — history is not rewritten.
 **Deciders:** agent (scoped session autonomy, decision made with reasons recorded) — the
 maintainer may re-open; the record then gets a successor, not an edit
-**Related:** QUALITY-12 (`.agents/tasks/quality/QUALITY-12-same-field-concurrency.md`),
+**Related:** QUALITY-12 (the same-field concurrency row on the quality board, ops zone),
 `tests/core/ConcurrentSaveTest.php` (C55 — the different-field half),
 `modules/content/src/entries/entry.php:804` (the revision-before-write that makes recovery real),
-`.agents/features/collections-entries.md`, `.agents/features/revisions.md`
+the collections-entries and revisions feature records (ops zone)
 
 ## Context
 
@@ -48,7 +48,7 @@ the entry's revision history.** Three consequences, all pinned:
    A companion test pins that with `revisions: false` the history is empty — the recovery leg
    is a precondition of the decision, not a free guarantee.
 2. Editors get the one sentence where they read about revisions and entry editing
-   (`docs/user-guide.md`, `.agents/features/collections-entries.md`): the last save wins and
+   (`docs/user-guide.md`, the collections-entries feature record, ops zone): the last save wins and
    earlier versions are in the revision history — recovery exists, so the overwrite is not
    data loss.
 3. **No optimistic locking is added for symmetry.** No version token in the save wire, no 409

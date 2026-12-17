@@ -163,8 +163,8 @@ test.describe("Users", () => {
 		// the very list this test deletes from, and going through the same view
 		// keeps the scenario self-contained. (Observation while this was created
 		// through the API: users/create.php reported success, yet the account was
-		// gone from the list later in the file — see the open item in
-		// .agents/notes/handoff-e2e-admin-panel-tests.md about the unlocked
+		// gone from the list later in the file — see the open item (ops zone,
+		// e2e admin-panel handoff note) about the unlocked
 		// read-modify-write of site/config.php in api/users/*.php.)
 		await panel.goto(page, "#/users");
 		await page.click('[data-action="showCreateUserModal"]');

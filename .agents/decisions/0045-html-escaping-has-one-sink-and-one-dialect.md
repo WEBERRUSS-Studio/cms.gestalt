@@ -6,7 +6,7 @@
 the only dialect that survives both the malformed-input case and the Markdown
 round trip) and implemented the conversion; the rule itself is the shape
 `ApiGateCoverageTest` and `CoreBoundaryTest` already use
-**Related:** QUALITY-33 (`.agents/tasks/quality/QUALITY-33-html-escaping-sink.md`),
+**Related:** QUALITY-33 (the HTML-escaping sink row on the quality board, ops zone),
 Decision [0034](0034-sanitising-policy-is-single-and-dependency-free.md),
 Decision [0035](0035-content-field-is-markdown-not-html.md),
 `core/utils/html.php` (`Html::e`), `core/helpers.php` (`e()`),

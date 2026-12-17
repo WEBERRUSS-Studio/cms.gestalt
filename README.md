@@ -156,7 +156,8 @@ redesign, not a feature, and it is not on the roadmap.
 ceiling (`tests/core/FileCohesionRuleTest.php`, which reads the ceiling from
 `AGENTS.md` so document and gate cannot drift) was armed on 2026-12-08, when the
 largest first-party source file was `panel/js/app.js` at 11,155 lines.
-That file measured 448 lines when it left the debt list (re-measured 2026-12-16).
+That file measured 414 lines when it left the debt list and reads 448 today — it
+grew after leaving, which is allowed (re-measured 2026-12-16).
 The ledger — `tests/baselines/file-length.txt` — names the files still owed and
 tracks them by line count; four files were listed at this writing (issue #486
 re-counted it; prose no longer carries a stale subset). A ratchet that reports
@@ -249,8 +250,9 @@ at `releases.weberruss.studio`.
    ```bash
    git clone <repo-url> <your-web-root>/your-site
    ```
-2. **Set permissions** for the writable directories: `content/`, `uploads/`,
-   `.backups/`, `.cache/`.
+2. **Set permissions** for the writable directories: `content/` and `uploads/`
+   ship in the tree; `.backups/` and `.cache/` are created on first use —
+   include them when you set permissions.
 3. **Configure the site.** Copy `site/config.example.php` to `site/config.php`
    and set the site settings and the admin credentials. `site/config.php` holds
    password hashes: it is gitignored and must never be committed.
@@ -263,7 +265,11 @@ at `releases.weberruss.studio`.
    directories, the site config — and probes the server that actually serves
    the site with the product's protected-path list. A check that cannot reach
    the server is a failure, never a silent pass. Without `--url` it checks the
-   shipped configs at file level and prints the instruction to probe.
+   shipped configs at file level and prints the instruction to probe. A dev
+   stand-in — `php -S localhost:8080 router.php`, the shipped router mimics
+   Apache's routing — answers the live legs against localhost, but `php -S`
+   does not read `.htaccess`: the path-protection probe goes red there, and
+   red against a dev server is not a production finding.
 6. **How this install gets its fixes, on day one:** the **git-deploy path**
    under [Update](docs/operator-runbook.md#update) is the primary update path for `0.1.0`; the signed
    channel debuts with its trust anchor, its first signed artifact and its

@@ -53,7 +53,6 @@ final class ChangelogShapeTest extends TestCase
     private const REFERENCE_EXEMPT = [
         'Flat-file CMS with Markdown' => 'Founding description — states what the product is, not a change with a home record.',
         'Vanilla JS admin panel' => 'Founding description — states what the product is, not a change with a home record.',
-        'Extension system with ZIP' => 'Founding description — states what the product is, not a change with a home record.',
         'Security layer: CSRF' => 'Founding description — states what the product is, not a change with a home record.',
     ];
 

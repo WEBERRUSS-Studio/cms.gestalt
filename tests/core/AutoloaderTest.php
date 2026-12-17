@@ -26,7 +26,7 @@ final class AutoloaderTest extends TestCase
 {
     /**
      * The content bundle: 15 classes moved to modules/content/ in PILLAR-04
-     * slice 1 (.agents/notes/pillar-04-core-classification.md).
+     * slice 1 (the core-classification note, carried in the ops zone).
      */
     private const BUNDLE_CLASSES = [
         'Blueprint', 'Collection', 'ConditionEvaluator', 'Content', 'Entry', 'EntryList',

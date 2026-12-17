@@ -238,8 +238,10 @@ RewriteRule ^site/.*\.php$ - [F,L]
 # pure waste, and revalidating it is pure latency.
 #
 # The product's own code (css/js/json) is the opposite: it changes with every
-# release, and the shipped templates reference it with a hand-maintained ?v=
-# stamp. A one-month max-age behind a stamp somebody has to remember to bump
+# release. The shipped panel pages stamp their references automatically
+# (filemtime), but the posture cannot depend on every reference carrying a
+# correct stamp - a third-party template or a hand-written include may omit
+# it, and a one-month max-age then
 # serves the old file to every visitor after an update - the failure is silent.
 # So: the body may be stored, but every visit revalidates. An unchanged file
 # costs a 304 (headers only), a changed file is never stale.

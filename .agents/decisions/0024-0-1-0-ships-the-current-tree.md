@@ -11,7 +11,7 @@
 Decision 0023 made `0.1.0` the first public release, which turns "what is still missing"
 from a non-question ("no number means anything publicly") into a scope question. The tree
 currently carries two work boards named after numbers that were never released —
-`.agents/tasks/v1.2/` (Produktionsreife, ~98 %) and `.agents/tasks/v1.3/` (Developer Platform,
+the v1.2 board (Produktionsreife, ~98 %) and the v1.3 board (Developer Platform,
 ~35 %, open rows include TASK-01 field-type registry, TASK-02 events/hooks, TASK-07 webhooks,
 TASK-08 unified locale detection). Left unstated, the first public release would drift into
 "whichever board happens to finish first".
@@ -19,7 +19,7 @@ TASK-08 unified locale detection). Left unstated, the first public release would
 ## Decision
 
 1. **`0.1.0` is the tree as it stands.** Its content is what `main` carries when the publish
-   act runs — the release rule's steps 1–5 (`.agents/rules/release-process.md`) plus nothing
+   act runs — the release rule's steps 1–5 (carried in the ops zone) plus nothing
    else. No board row gates it.
 2. **The v1.3 board ships as `0.2.0+`.** The Developer Platform rows are feature work; under
    normal semver that is `+0.1.0`, not the first release. They stay open on their own board.

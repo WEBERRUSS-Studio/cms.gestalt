@@ -205,7 +205,7 @@ final class RouterStaticPathTest extends TestCase
         // process includes at runtime (setUpBeforeClass). Resolved through a
         // variable because a static reference is judged against the workspace
         // index, which is rooted at the main checkout, not this worktree
-        // (.agents/memory/intelephense-index-is-rooted-at-the-main-checkout.md).
+        // (the intelephense-index memory record, carried in the ops zone).
         // The assertion is the real check that the shipped file declares it.
         $this->assertTrue(
             function_exists('router_named_script'),
@@ -266,8 +266,8 @@ final class RouterStaticPathTest extends TestCase
         // for an internal script must stay on the old path instead of being
         // executed, the way the shipped nginx deny rules and .htaccess keep
         // core/, site/ and bin/ from being executed at all. A worktree route is
-        // bound to the LAN address by rule (.agents/memory/
-        // serve-the-verification-stack-on-the-lan-address.md), so "only the dev
+        // bound to the LAN address by rule (the serve-on-the-LAN-address memory
+        // record, ops zone), so "only the dev
         // server" is not a reason to be loose here.
         mkdir($this->docRoot . '/core/update', 0755, true);
         mkdir($this->docRoot . '/bin', 0755, true);

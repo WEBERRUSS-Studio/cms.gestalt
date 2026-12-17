@@ -213,7 +213,7 @@ Additional implementation conventions:
 - Content files under `content/` are server-managed (git-ignored in the site
   snapshot) — they live on disk and are verified by rendering, not by git.
 - **Learning loop (Decision 0011):** measured values → the audit; open threads →
-  `.agents/notes/`; a binding rule → `.agents/decisions/` + `.agents/rules/`; a skill
+  the ops zone’s notes; a binding rule → `.agents/decisions/` + `.agents/rules/`; a skill
   error proven in this task → **this skill, in the same commit** (and the drift marker
   above gets updated).
 
