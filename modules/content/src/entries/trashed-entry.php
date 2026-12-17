@@ -267,6 +267,12 @@ class TrashedEntry
             unlink($trashFilePath);
         }
 
+        // QUALITY-94 (issue #552): the content landed back — the listing
+        // must answer it in the same process (the library-layer rule).
+        if ($result) {
+            Collection::clearCache($this->collectionName);
+        }
+
         return $result;
     }
 
@@ -309,6 +315,16 @@ class TrashedEntry
     /**
      * Permanently delete the trashed entry from disk.
      *
+     * QUALITY-108 (issue #544) owns the collection-side arm: the copy
+     * under the name is this entry's own leftover exactly when it is
+     * byte-identical to the trashed content — the only ownership signal
+     * before the identity seam (QUALITY-92) rules. A different file is
+     * the reused-name impostor (the QUALITY-93 shape): unlinked here,
+     * purging the trashed entry silently destroyed the live entry.
+     * Ambiguous means untouched. The arm may remove a LISTED file, so
+     * it invalidates the listing at the library layer (QUALITY-94,
+     * issue #552 — the family rule, DATA-FS-5).
+     *
      * @return bool True if deletion was successful.
      */
     public function permanentlyDelete(): bool
@@ -326,16 +342,11 @@ class TrashedEntry
             }
         }
 
-        // Also check collection directory (in case file was restored there)
-        // — QUALITY-108 (issue #544): only when the copy IS this entry's.
-        // A collection-side file under the name is the entry's own leftover
-        // exactly when it is byte-identical to the trashed content — the
-        // only ownership signal before the identity seam (QUALITY-92)
-        // rules. A different file is the reused-name impostor (the
-        // QUALITY-93 shape): unlinked here, purging the trashed entry
-        // silently destroyed the live entry. Ambiguous means untouched.
+        // Also check the collection directory — the ownership arm
+        // (QUALITY-108, see the docblock).
         $collectionDir = Collection::directoryFor($this->collectionName);
         $collectionFilePath = $collectionDir . '/' . $this->filename;
+        $collectionCopyRemoved = false;
         if (
             file_exists($collectionFilePath)
             && $trashedBody !== null
@@ -344,6 +355,7 @@ class TrashedEntry
             if (!unlink($collectionFilePath)) {
                 $allDeleted = false;
             }
+            $collectionCopyRemoved = true;
         }
 
         // Delete trash metadata
@@ -353,11 +365,24 @@ class TrashedEntry
             }
         }
 
+        // QUALITY-94: a purged collection-side file was a listed one.
+        if ($collectionCopyRemoved) {
+            Collection::clearCache($this->collectionName);
+        }
+
         return $allDeleted;
     }
 
     /**
      * Move an entry to the trash.
+     *
+     * QUALITY-108 (issue #544): rename() overwrites, so a trashed namesake
+     * already at the target means the used name is shared — moving would
+     * silently replace the trashed content and rewrite its metadata. The
+     * door refuses instead: the live entry, the trashed content, and its
+     * metadata all stay intact. The door that soft deletes names the
+     * occupant (the 409 idiom); purging or restoring the namesake frees
+     * the way.
      *
      * @param Collection $collection The collection the entry belongs to.
      * @param Entry $entry The entry to trash.
@@ -377,13 +402,8 @@ class TrashedEntry
         // Move the actual entry file to trash directory
         $trashedFilePath = $trashDir . '/' . basename($filePath);
 
-        // QUALITY-108 (issue #544): rename() overwrites. A trashed
-        // namesake already at the target means the used name is shared —
-        // moving would silently replace the trashed content and rewrite
-        // its metadata. Refuse instead: the live entry, the trashed
-        // content, and its metadata all stay intact. The door that soft
-        // deletes names the occupant (the 409 idiom); purging or
-        // restoring the namesake frees the way.
+        // QUALITY-108 (issue #544): rename() overwrites — refuse instead of
+        // clobbering the trashed namesake (see the docblock).
         if (file_exists($trashedFilePath)) {
             return false;
         }
@@ -398,6 +418,10 @@ class TrashedEntry
                 $by
             );
             $trashedEntry->saveMetadata();
+
+            // QUALITY-94 (issue #552): the listing changed — invalidate at
+            // the library layer, not only at the HTTP doors (DATA-FS-5).
+            Collection::clearCache($collection->slug());
 
             // Dispatch event
             ExtensionManager::instance()->dispatchEvent(HookNames::ENTRY_TRASHED, [
