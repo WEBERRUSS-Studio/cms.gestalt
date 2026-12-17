@@ -136,7 +136,7 @@ if (!function_exists('portableUploadPaths')) {
 
 if (!function_exists('app')) {
     /**
-     * Get the application container instance.
+     * Get the application instance (configuration, environment, i18n).
      *
      * @return Application
      */
