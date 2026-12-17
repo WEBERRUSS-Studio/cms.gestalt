@@ -203,6 +203,43 @@ final class DoctorCommandTest extends TestCase
         $this->assertStringMatchesFormat('%a40 days%a', $out);
     }
 
+    public function testLogsPastTheSizePostureAreNamedWithTheirTotalAndLargest(): void
+    {
+        // OPR-17 (issue #550, OPS-FS-7): the leg ages the oldest file but
+        // nothing anywhere reads SIZE — a runaway .logs grew in green
+        // silence. The size arm joins the same door: WARN over the
+        // posture, naming the total and the largest file. Red first:
+        // shipped, the threshold door does not exist and no size sentence
+        // answers. The threshold rides the parameter door (the
+        // zip-preflight pattern); the config default sits behind it.
+        mkdir($this->root . '/.logs', 0777, true);
+        file_put_contents($this->root . '/.logs/2026-12.log', str_repeat('x', 4096));
+        file_put_contents($this->root . '/.logs/2026-11.log', str_repeat('y', 512));
+
+        $result = DoctorChecks::logRetention($this->root, 1024);
+
+        $this->assertTrue($result['ok'], 'volume is an ops gap, not a broken deployment — WARN class (OPR-07 posture)');
+        $lines = implode("\n", $result['lines']);
+        $this->assertStringContainsString('WARN — log retention', $lines, 'the size arm answers as a WARN');
+        $this->assertStringContainsString('2026-12.log', $lines, 'the largest file is named — where the waste lives');
+        $this->assertStringContainsString('KiB', $lines, 'the size is stated, not hinted');
+        $this->assertStringContainsString('largest', strtolower($lines));
+    }
+
+    public function testNormalLogVolumeStaysGreenOnTheSizeArm(): void
+    {
+        // The arm does not newly bark at a normal install: under the
+        // posture the sentence stays the OPR-07 OK line.
+        mkdir($this->root . '/.logs', 0777, true);
+        file_put_contents($this->root . '/.logs/2026-12.log', "[2026-12-01 00:00:00] [INFO] small\n");
+
+        $result = DoctorChecks::logRetention($this->root, 1048576);
+
+        $this->assertTrue($result['ok']);
+        $this->assertStringContainsString('OK — log retention', $result['lines'][0]);
+        $this->assertStringNotContainsString('carries', strtolower(implode(' ', $result['lines'])));
+    }
+
     public function testFreshLogsAnswerByName(): void
     {
         mkdir($this->root . '/.logs', 0777, true);

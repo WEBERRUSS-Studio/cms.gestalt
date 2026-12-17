@@ -34,6 +34,8 @@ final class DoctorChecks
      * same number so one operator mental model covers all three.
      */
     public const LOG_RETENTION_DAYS = 30;
+    /** OPR-17 — the log-volume posture in MiB, config-overridable (doctor.log_warn_mb). */
+    public const LOG_WARN_MB_DEFAULT = 100;
     public const BACKUP_STALE_DAYS = 30;
 
     /**
@@ -536,9 +538,17 @@ final class DoctorChecks
      * runbook carries the find line. WARN, never FAIL: an old log is an ops
      * gap, not a broken deployment.
      *
+     * OPR-17 grew the leg its size arm (issue #550, OPS-FS-7): age alone
+     * was blind to volume — .logs sits outside the publish boundary, so a
+     * runaway log grew and the door never spoke. The arm WARNs over a
+     * posture total (config `doctor.log_warn_mb`, default 100 MiB — the
+     * shipped defaults log per event, so a tree past that is a loop or a
+     * flood); the alarm names the total and the LARGEST file with its size
+     * (where the waste lives is the diagnosis). Same WARN class, same cure.
+     *
      * @return array{ok: bool, lines: list<string>}
      */
-    public static function logRetention(string $root): array
+    public static function logRetention(string $root, ?int $sizeWarnBytes = null): array
     {
         $dir = $root . '/.logs';
         if (!is_dir($dir)) {
@@ -553,23 +563,59 @@ final class DoctorChecks
             return ['ok' => true, 'lines' => ['NOTE — log retention: .logs/ holds no monthly log file yet']];
         }
 
+        // The size arm (OPR-17): total and largest, measured before the
+        // age sort touches the list.
+        $totalBytes = 0;
+        $largestFile = null;
+        $largestBytes = 0;
+        foreach ($logs as $file) {
+            $size = (int) filesize($file);
+            $totalBytes += $size;
+            if ($size > $largestBytes) {
+                $largestBytes = $size;
+                $largestFile = $file;
+            }
+        }
+        $warnBytes = $sizeWarnBytes
+            ?? ((int) config('doctor.log_warn_mb', self::LOG_WARN_MB_DEFAULT) * 1048576);
+
         usort($logs, static fn(string $a, string $b): int => (int) filemtime($a) <=> (int) filemtime($b));
         $oldest = $logs[0];
         $ageDays = (int) floor((time() - (int) filemtime($oldest)) / 86400);
         $name = basename($oldest);
 
+        $lines = [];
         if ($ageDays > self::LOG_RETENTION_DAYS) {
-            return ['ok' => true, 'lines' => [
-                "WARN — log retention: {$name} is {$ageDays} days old (oldest of " . count($logs)
-                    . ' monthly files, window ' . self::LOG_RETENTION_DAYS . ' days) — review, then remove; '
-                    . 'the runbook\'s log section carries the find line',
-            ]];
+            $lines[] = "WARN — log retention: {$name} is {$ageDays} days old (oldest of " . count($logs)
+                . ' monthly files, window ' . self::LOG_RETENTION_DAYS . ' days) — review, then remove; '
+                . 'the runbook\'s log section carries the find line';
+        } else {
+            $lines[] = "OK — log retention: oldest monthly file {$name} is {$ageDays} days old (window "
+                . self::LOG_RETENTION_DAYS . ' days)';
         }
 
-        return ['ok' => true, 'lines' => [
-            "OK — log retention: oldest monthly file {$name} is {$ageDays} days old (window "
-                . self::LOG_RETENTION_DAYS . ' days)',
-        ]];
+        if ($totalBytes > $warnBytes && $largestFile !== null) {
+            $lines[] = sprintf(
+                'WARN — log retention: .logs/ carries %s across %d monthly files (largest %s, %s) — '
+                . 'past the %d MiB posture this is a loop or a flood: review, then remove; '
+                . 'the runbook\'s log section carries the find line',
+                self::humanBytes($totalBytes),
+                count($logs),
+                basename($largestFile),
+                self::humanBytes($largestBytes),
+                (int) ($warnBytes / 1048576)
+            );
+        }
+
+        return ['ok' => true, 'lines' => $lines];
+    }
+
+    /** OPR-17 — the size sentence for the size arm: MiB above the mebibyte, KiB below. */
+    private static function humanBytes(int $bytes): string
+    {
+        return $bytes >= 1048576
+            ? sprintf('%.1f MiB', $bytes / 1048576)
+            : sprintf('%.1f KiB', $bytes / 1024);
     }
 
     /**
