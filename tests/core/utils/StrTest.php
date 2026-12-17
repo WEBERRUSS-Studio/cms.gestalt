@@ -316,7 +316,7 @@ class StrTest extends TestCase
         // leaks into every test that runs after this file. Tests downstream
         // compute their expected prefix instead of assuming a clean process —
         // see the note in "Str::markdown() — BASE_URL edge cases" below and
-        // .agents/memory/process-wide-constants-and-isolated-process-traps.md.
+        // the process-wide-constants memory record (carried in the ops zone).
     }
 
     public function testMarkdownLinkWithJavasciptProtocolStripped(): void

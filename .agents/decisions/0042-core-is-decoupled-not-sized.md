@@ -4,7 +4,7 @@
 **Status:** accepted
 **Deciders:** the maintainer chose the option when asked; the agent recorded the
 measured numbers and implemented it
-**Related:** QUALITY-11 (`.agents/tasks/quality/QUALITY-11-lean-core-budget.md`),
+**Related:** QUALITY-11 (the lean-core budget row on the quality board, ops zone),
 Decision [0031](0031-name-the-layers-core-modules-extensions.md),
 Decision [0040](0040-module-identity-is-physical-not-namespaced.md),
 `tests/core/CoreSelfDescriptionTest.php` (new), `tests/core/CoreBoundaryTest.php`,

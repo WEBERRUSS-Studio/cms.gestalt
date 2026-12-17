@@ -5,6 +5,9 @@
   "description": "cms.gestalt — flat-file CMS; npm holds the panel JavaScript test tooling only",
   "license": "MIT",
   "type": "commonjs",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "test": "jest --ci",
     "test:js": "jest --ci",

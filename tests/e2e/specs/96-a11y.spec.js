@@ -1,6 +1,6 @@
 /**
  * Accessibility pins — QUALITY-46 subtask 4, extended by QUALITY-52 subtask 6.
- * One pin per finding class of the sweeps (ops: .agents/audits/):
+ * One pin per finding class of the accessibility sweeps (ops zone):
  *
  *   F1  every swept control carries an accessible name
  *   F2  the confirm dialog traps Tab and returns focus to its trigger

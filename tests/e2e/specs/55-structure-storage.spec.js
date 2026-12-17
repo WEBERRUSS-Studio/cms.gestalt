@@ -12,7 +12,7 @@
  * panel posts through `FormData`, which JSON-stringifies every array, so a unit
  * test only ever sees the string shape. A JSON request body delivers a real
  * array — that is the path where the writer's array branch fires
- * (`.agents/memory/panel-array-fields-travel-as-json.md`).
+ * (the panel-array-fields-travel-as-JSON memory record, ops zone).
  *
  * Contract: `/api/pages/create.php` + `/<NN>.<slug>/_fields.yml` (the endpoint
  * writes the default blueprint); `/api/pages/update.php` takes `_slug` plus the

@@ -22,8 +22,12 @@ npx playwright test --config tests/e2e/playwright.config.js
 ```
 
 - **No web server to configure.** The PHPUnit suite runs against scratch copies
-  under `tests/tmp/` (a fresh copy of the content tree per run — your real
-  content and cache are never touched), and the Playwright job starts and stops
+  under `tests/tmp/` — swept at every run start, except the infrastructure homes
+  `content/`, `.cache/` and `site/`. Your content tree is never touched; your
+  `.cache/` and `.backups/` **can be**: measured 2026-12-16, two API-subprocess
+  tests write `.cache/rate_limits/*.json` and the update-trust test runs the
+  real CLI at the checkout root, leaving `.backups/update-trust/`. Both are
+  dev-host dot-directories, never product state. The Playwright job starts and stops
   its own `php -S` instance (`tests/e2e/global-setup.js`). Apache, a dev domain
   and a database are not part of contributing; the dev host's Apache appears
   only in the performance report's optional second environment.

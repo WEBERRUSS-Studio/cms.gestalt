@@ -202,7 +202,8 @@ class HtaccessSyntaxTest extends TestCase
         $this->assertStringContainsString($rule, $nginx, 'nginx.conf must state the same rule');
 
         // A long max-age on css/js is the failure this task removed: an update
-        // behind a hand-maintained ?v= stamp would silently serve the old file.
+        // whose reference omits or mis-stamps the ?v= marker would silently
+        // serve the old file — the posture must not depend on the stamp.
         $this->assertStringNotContainsString('text/css "access plus 1 month"', $htaccess);
         $this->assertStringNotContainsString('application/javascript "access plus 1 month"', $htaccess);
         $this->assertStringNotContainsString('expires 30d', $nginx, 'css/js must not carry a 30-day max-age');

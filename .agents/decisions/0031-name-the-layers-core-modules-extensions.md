@@ -35,7 +35,7 @@ There is one mechanism per job, and its name is the pillar name. The rename is m
 | `plugins/.settings.json` | `extensions/.settings.json` |
 | `api/plugins/` | `api/extensions/` |
 | panel label "Plugins" | "Extensions" |
-| skill `.agents/skills/gestalt-plugin/` | `.agents/skills/gestalt-extension/` (same branch as the code rename — skill self-iteration) |
+| skill `gestalt-plugin/` | `gestalt-extension/` (same branch as the code rename — skill self-iteration; the skill has since been re-named again, now `cms-gestalt-extension`) |
 
 **Compatibility: none.** No aliases, no deprecated shims, no dual reads, no migration path — before 0.1.0 a hard break is the cheapest correct state (Decision 0023, user mandate 2026-12-04). One branch, one mechanical rename, the suite green on every commit. The two shipped packages get the rename plus their version bump + changelog line in the same commit (the rule Decision 0019 already enforces via `BundledPluginManifestTest`).
 

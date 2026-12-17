@@ -2,7 +2,7 @@
  * Name note: deliberately NOT tests/panelEditorChrome.test.js — that file is
  * PANELUI-03/04's (logo theming, chrome lines, breadcrumb placement). This check
  * first landed on that occupied name and deleted 24 cases; see
- * .agents/memory/never-create-a-test-file-over-an-existing-one.md.
+ * the never-overwrite-an-existing-test-file memory record (carried in the ops zone).
  *
  * Panel chrome: one hairline for every dashed surface, the framed blocks field,
  * the hidden block preview, and the file-browser count in the breadcrumb.

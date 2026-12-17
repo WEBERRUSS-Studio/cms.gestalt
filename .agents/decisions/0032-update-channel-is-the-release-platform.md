@@ -9,7 +9,7 @@
 
 The self-updater had a complete trust chain and no counterpart: `CMS_UPDATE_MANIFEST_URL`
 pointed at `https://updates.gestalt.page/manifest.json`, a host that was never reachable
-(0007, `.agents/features/self-update.md` — REL-2: „kein Release-Prozess, der Updater hat
+(0007 and the self-update feature record (ops zone) — REL-2: „kein Release-Prozess, der Updater hat
 aktuell kein Gegenstück"). Since 2026-11 the release platform
 [`releases.weberruss.studio`](https://releases.weberruss.studio) exists for exactly this
 job: products, immutable releases, channels, Ed25519-signed artifacts, audit log, a CI
@@ -33,7 +33,7 @@ gate's `password_hash` in `plugins/*/runtime/config.json`.
    `core/version.php` (`CMS_UPDATE_PLATFORM_URL`, `CMS_UPDATE_PRODUCT_SLUG`).
    The static manifest is removed: `CMS_UPDATE_MANIFEST_URL`, the `manifest.json`
    fetch and its `.sig`, `bin/sign-manifest.php`. `bin/publish-release.sh` stays — it is
-   the publish act of `.agents/rules/release-process.md` — but it now publishes to the
+   the publish act of the release-process rule (carried in the ops zone) — but it now publishes to the
    platform instead of writing a manifest.
 
 2. **Releases are public, downloads are anonymously reachable.** Published with

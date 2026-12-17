@@ -3,11 +3,11 @@
 **Date:** 2026-12-07
 **Status:** accepted
 **Deciders:** user (product decision) + agent (measurement and record)
-**Related:** `.agents/audits/2026-12-07-content-pipeline-sanitizer-markdown-render.md` (F5),
+**Related:** the content-pipeline sanitizer audit of 2026-12-07 (F5, ops zone),
 [0034](0034-sanitising-policy-is-single-and-dependency-free.md) (the sanitising policy this
 decision stops relying on for content fields),
-QUALITY-13 (`.agents/tasks/quality/QUALITY-13-sanitizer-single-policy.md`),
-QUALITY-14 (`.agents/tasks/quality/QUALITY-14-editor-html-in-content-fields.md`),
+QUALITY-13 (the sanitizer single-policy row on the quality board, ops zone),
+QUALITY-14 (the editor-HTML-in-content-fields row on the quality board, ops zone),
 `core/utils/str.php:195` (the escape that makes this decision true)
 
 ## Context

@@ -12,9 +12,9 @@ not published — the timing that makes a hard cut cheap), Decision
 the cheapest correct state" — the precedent this record follows), Decision
 [0035](0035-content-field-is-markdown-not-html.md) (the content field is Markdown — the
 body this decision moves out of the fence is that field), QUALITY-25
-(`.agents/tasks/quality/QUALITY-25-block-writer-duplication.md`, merged PR #103 — it
+(the QUALITY-25 row on the quality board, merged PR #103 — it
 unified the writers, which is what makes the migration surface one grammar per side);
-plan: `.agents/plans/yaml-frontmatter-migration.md`; board: `.agents/tasks/format/`
+plan and board: the YAML frontmatter migration plan and the format board (ops zone)
 
 ## Context
 

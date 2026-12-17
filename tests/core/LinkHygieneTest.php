@@ -172,8 +172,8 @@ final class LinkHygieneTest extends TestCase
      * Decision citations carry substance, and only substance the reader can
      * reach. QUALITY-88 (issue #488): the public tree grew 117 citations of
      * decision records it does not carry — bare "Decision 00NN" prose and
-     * `.agents/decisions/00NN` path comments, neither visible to the link
-     * scan. The rule (recorded in this tree's own Decision 0079): a public
+     * `decisions/` path comments of the same shape, neither visible to the
+     * link scan. The rule (recorded in this tree's own Decision 0079): a public
      * file cites a decision number only when this tree carries the record.
      * The fix is the form 0079 names: state the substance inline, no number.
      *
@@ -263,6 +263,116 @@ final class LinkHygieneTest extends TestCase
             $stale,
             'Dead citation exceptions are holes that stopped being reviewed: the number no longer '
             . 'occurs as a citation in the named file, or the record is now carried — remove the entry.'
+        );
+    }
+
+    /** @var array<string, array<string, string>> reviewed pointer exceptions: file => {citation => reason} */
+    private const POINTER_EXCEPTIONS = [
+        'cli/commands/docs-command.php' => [
+            '.agents/docs' => 'the site DISCUSSES the private-zone path as the docs command\'s '
+                . 'default output shape — a mention of the subject, not an in-tree pointer',
+        ],
+        'tests/core/cli/DocsCommandTest.php' => [
+            '.agents/docs' => 'the pin DISCUSSES the default output path the command names — '
+                . 'a mention of the subject, not an in-tree pointer',
+        ],
+    ];
+
+    /**
+     * QUALITY-98 (issue #562, campaign DOC-FS-4/ONB-FS-6): a backtick-shaped
+     * `.agents/<dir>/…` citation in a tracked file is a pointer — and the
+     * campaign measured the class re-growing after QUALITY-88's sweep missed
+     * it (61 sites outside `.agents/` plus 42 inside the curated records, all
+     * citing directories this tree does not carry). `.agents/README.md` rule 1
+     * already forbids naming internal-only files as link targets; this is the
+     * gate that keeps that rule true. A cited directory must exist at the
+     * tree root, and a cited file name must resolve inside it. State the
+     * substance in place instead ("the architecture assessment of 2026-12-05,
+     * carried in the ops zone") — the pointer's payload survives, the dead
+     * path does not.
+     */
+    public function testEveryAgentsPointerCitationResolvesInThisTree(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $dir = 'agents'; // split so this file's own source is not a pointer
+        $pattern = '#\.' . $dir . '/([a-z][a-z-]*)(?:/([\w.\-]+))?#';
+
+        $unresolved = [];
+        foreach ($this->trackedTextFiles() as $file) {
+            if ($file === 'tests/core/LinkHygieneTest.php') {
+                continue; // the gate's own source names the citations it excuses; the
+                // split-identity trick cannot cover an exception table's key literals
+            }
+            $text = (string) file_get_contents($root . '/' . $file);
+            if (preg_match_all($pattern, $text, $m, PREG_SET_ORDER) === false) {
+                continue;
+            }
+            foreach ($m as $set) {
+                [$citation, $dirName] = [$set[0], $set[1]];
+                $sub = $set[2] ?? '';
+                if (isset(self::POINTER_EXCEPTIONS[$file][$citation])) {
+                    continue;
+                }
+                if (!is_dir($root . '/.' . $dir . '/' . $dirName)) {
+                    $unresolved[] = "{$file} cites {$citation} (no such directory here)";
+                    continue;
+                }
+                if ($sub === '') {
+                    continue;
+                }
+                if (preg_match('/^\d{4}$/', $sub)) {
+                    // short citation of a record: the number, not the slug
+                    if (glob($root . '/.' . $dir . '/' . $dirName . '/' . $sub . '-*.md') === []) {
+                        $unresolved[] = "{$file} cites {$citation} (no such record here)";
+                    }
+                    continue;
+                }
+                if (!is_file($root . '/.' . $dir . '/' . $dirName . '/' . $sub)
+                    && !is_dir($root . '/.' . $dir . '/' . $dirName . '/' . $sub)) {
+                    $unresolved[] = "{$file} cites {$citation} (no such file here)";
+                }
+            }
+        }
+
+        $this->assertSame(
+            [],
+            array_values(array_unique($unresolved)),
+            "A tracked file points at a .{$dir}/ path this tree does not carry. Paraphrase the "
+            . "substance where the pointer stands; name a reviewing exception in POINTER_EXCEPTIONS "
+            . "only where the line DISCUSSES the path as its subject.\n"
+            . implode("\n", array_values(array_unique($unresolved)))
+        );
+    }
+
+    /**
+     * Pointer exceptions live only while their site still discusses the path:
+     * the exact citation must still occur in the named file, and the file must
+     * still NOT resolve. A swept or carried site turns the exception into a
+     * hole that stopped being reviewed — same discipline as the citation
+     * exceptions, and the list only shrinks.
+     */
+    public function testEveryPointerExceptionStillFires(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $dir = 'agents';
+        $stale = [];
+        foreach (self::POINTER_EXCEPTIONS as $file => $citations) {
+            $text = is_file($root . '/' . $file) ? (string) file_get_contents($root . '/' . $file) : '';
+            foreach (array_keys($citations) as $citation) {
+                $dirName = explode('/', trim($citation, '.'))[1] ?? '';
+                $stillCited = str_contains($text, $citation);
+                $resolves = $dirName !== '' && is_dir($root . '/.' . $dir . '/' . $dirName);
+                if (!$stillCited || $resolves) {
+                    $stale[] = "{$file} -> {$citation}";
+                }
+            }
+        }
+
+        $this->assertSame(
+            [],
+            $stale,
+            "Dead pointer exceptions are holes that stopped being reviewed: the citation no longer "
+            . "occurs in the named file, or the path now resolves — remove the entry."
         );
     }
 

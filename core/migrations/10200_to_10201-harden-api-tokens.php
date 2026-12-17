@@ -14,7 +14,7 @@ use gestalt\Log;
  * Rechte nach und ist idempotent: korrekte Rechte sind ein No-op.
  *
  * Vorlage für alle Migrationen — Konvention und Regeln:
- * .agents/docs/migrations.md
+ * die Migrations-Notiz in der Ops-Zone (nicht in diesem Baum)
  *
  * Notiert 2026-11-26 (Decision 0023, superseding 0022): this migration's window
  * (10200 → 10201) is unreachable under the 0.x line (0.1.0 = code 100), and the

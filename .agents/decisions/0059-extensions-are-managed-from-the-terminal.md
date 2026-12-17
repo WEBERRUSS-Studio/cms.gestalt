@@ -19,7 +19,7 @@ versioned content — the CLI tests build temp instances),
 the product-is-the-operator-role decision (maintainer, 2026-12-13: the operator role is
 the product; all first-party package code stays MIT and public — this record is the
 extension half of that role's technical basis), the ops board
-`.agents/tasks/extensions/` (EXTUX-01…06)
+the extensions board (EXTUX-01…06, ops zone)
 
 ## Context
 

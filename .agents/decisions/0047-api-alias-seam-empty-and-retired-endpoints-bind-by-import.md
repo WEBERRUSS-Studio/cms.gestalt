@@ -9,7 +9,7 @@ re-open; the record then gets a successor, not an edit
 [0043](0043-static-analysis-sees-api-seam-is-read-not-mirrored.md) (the seam reader it
 recorded retires with the seam it read), Decision
 [0031](0031-name-the-layers-core-modules-extensions.md) § 2, ARCH-09, ARCH-11
-(`.agents/tasks/quality/ARCH-11-alias-seam-shrink.md`, closed by this act), ARCH-12
+(the ARCH-11 row on the quality board, closed by this act, ops zone), ARCH-12
 
 ## Context
 

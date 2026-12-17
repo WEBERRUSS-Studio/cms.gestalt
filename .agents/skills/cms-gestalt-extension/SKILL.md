@@ -79,7 +79,7 @@ follow the core process in `AGENTS.md`.
 
 These four are not style. Each is the general form of a defect a 2026-10-25
 audit of 11 live extensions measured in the wild (the audit report itself lives in
-the private workshop records — `.agents/audits/`, not shipped in this repository;
+the private workshop’s audit records, not shipped in this repository;
 the measurements quoted below are quoted from it). Binding as a standing rule:
 `.agents/decisions/0019-every-plugin-is-documented-and-portable.md`.
 
@@ -308,7 +308,7 @@ feature measured only on a provisioned host proves nothing about an install.
   "never keep a variant bigger than the source".
 - Rate/CPU: generation under a time budget; heavy encodes deferred to
   batch/CLI.
-- See `.agents/docs/extension-security.md` for the trust model.
+- The trust model: `.agents/rules/extensions.md` and the hardening guidance in `docs/developer-guide.md`.
 
 ## Ship checklist (run before the PR)
 
@@ -339,7 +339,7 @@ generic core can be extracted later without rework.
 
 ## Learning loop (Decision 0011)
 
-After every extension task: measured values and root causes → `.agents/memory/`
+After every extension task: measured values and root causes → the ops zone’s memory records
 or the site repo's `docs/audits/`; binding design decisions → new decision
 record (numbered, never edited in place); a workflow you drove for the second
 time → extend or fork this skill; never let an insight end in the chat.
@@ -352,9 +352,9 @@ time → extend or fork this skill; never let an insight end in the chat.
 - `extensions/password/` — the fullest exemplar shipped here: manifest, gate class,
   its own `api.php` / `login.php` / `logout.php` / `panel.php`, config file, and the
   test override.
-- `.agents/features/extension-system.md` — core extension system documentation
+- `docs/developer-guide.md` — the layers and package lifecycles (Core / modules / extensions)
   (private workshop record, not shipped here).
-- `.agents/docs/extension-security.md` — trust model (private workshop record).
+- the trust-model record in the ops zone (not shipped here); the shipped rule is `.agents/rules/extensions.md`.
 - `.agents/decisions/0010-plugins-template-code-free.md` — the binding law.
 - `.agents/decisions/0019-every-plugin-is-documented-and-portable.md` — the
   switch contract, the endpoint gate rule, and the documentation a extension must

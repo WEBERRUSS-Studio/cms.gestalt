@@ -6,7 +6,7 @@
 
 ## Context
 
-The release-readiness audit (`.agents/audits/pending/release-readiness-audit-2026-09-09.md`, §4) classified an open plugin marketplace as "a second product with its own team" (curation, abuse/malware handling, DMCA, plugin support, marketplace infrastructure) — beyond the maintenance budget of this project. The marketplace itself is also in a half-finished state today: two config keys with divergent defaults (`marketplace_enabled` default `true` vs. `plugin_platform_url` missing/empty), no signed plugin pipeline in place.
+The release-readiness audit of 2026-09-09 (§ 4, carried in the ops zone) classified an open plugin marketplace as "a second product with its own team" (curation, abuse/malware handling, DMCA, plugin support, marketplace infrastructure) — beyond the maintenance budget of this project. The marketplace itself is also in a half-finished state today: two config keys with divergent defaults (`marketplace_enabled` default `true` vs. `plugin_platform_url` missing/empty), no signed plugin pipeline in place.
 
 ## Decision
 

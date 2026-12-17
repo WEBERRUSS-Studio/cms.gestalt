@@ -16,7 +16,7 @@ Feature PRs target **`main`** directly; feature branches are created from an up-
 
 - One long-lived branch (`main`) — simpler mental model, no sync step between an integration branch and production
 - Every merged PR lands in production: PR review + CI are the only gates
-- AGENTS.md §"Git & Commit Rules", SYSTEM.md, README.md §"Git Workflow", and `.agents/agent-knowledge.md` updated to match
+- AGENTS.md §"Git & Commit Rules", SYSTEM.md, README.md §"Git Workflow", and the agent-knowledge notes updated to match
 - The `main-development` branch remains in the repo (all its commits are reachable from `main`) until it is explicitly deleted
 
 ## Alternatives (briefly)

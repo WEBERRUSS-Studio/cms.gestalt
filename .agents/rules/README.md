@@ -10,8 +10,8 @@ extensions and templates** for this CMS are published; the rules that run **this
 project's own development** are not.
 
 The split's old machinery — a `bin/publish-paths.txt` allowlist plus
-`tests/core/PublishPathsTest.php` — retired with the 2026-12-11
-cutover (one public history, no filtered branch):
+`tests/core/PublishPathsTest.php` — survived the 2026-12-11
+cutover repurposed, not retired (one public history, no filtered branch):
 there is one public history now, and the separation lives in the **content**.
 Internal operational knowledge (task boards, orchestration notes) is authored in
 the ops repository and never pushed here; tracked files are scrubbed at writing
@@ -92,7 +92,7 @@ commented in German.
 | --- | --- |
 | Rule added sentence by sentence | `AGENTS.md` § Coding Conventions, `php.md`, `javascript.md` |
 | Scope recorded | code comments, docblocks, developer documentation (READMEs, test names, `.agents/**`) in English; `AGENTS.md` and `.agents/rules/` deliberately German |
-| Existing backlog recorded | `.agents/notes/e2e-innerhtml-followup.md` documents why an existing `innerHTML` backlog was not changed in the same pass |
+| Existing backlog recorded | the e2e innerHTML follow-up note (ops zone) documents why an existing `innerHTML` backlog was not changed in the same pass |
 
 The last row of that table is superseded on 2026-12-07 for the published half of
 `.agents/rules/` — see above. The internal half stayed German until it moved zones.

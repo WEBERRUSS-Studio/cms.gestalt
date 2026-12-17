@@ -20,7 +20,7 @@ versioned content — injectable paths, fixtures in `tests/tmp/`; the site-confi
 copy is the same isolation pattern applied to installation state, and the flag file
 inherits it),
 [0049](0049-every-pull-request-traces-back-to-a-forge-issue.md) (every PR traces to an
-issue), the ops board `.agents/tasks/managed/` (MGD-01…06)
+issue), the managed board (MGD-01…06, ops zone)
 
 ## Context
 

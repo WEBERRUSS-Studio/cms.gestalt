@@ -106,7 +106,7 @@ distribution unit of workflows). A skill is read **before** work and
 | PHP version | 8.3+ minimum (`composer.json`: `">=8.3"`), raised from 8.2 on 2026-12-11 — the QUALITY-45 decision: 8.2's security support ends 2026-12-31, 8.3 is what the live site runs and the site-parity image is built for, and 8.3's security support runs to 2027-12-31 (php.net supported-versions, read 2026-12-11), so the same question is due again before that date. Measured 2026-12-11: the agent container runs **8.5.13** (with `mbstring`), the CI matrix executes **8.3 + 8.4** on every PR head, the site-parity image **8.3**, the live site **8.3.33** (measured 2026-12-10). `tests/core/PhpFloorTest.php` keeps the floor one number in every place that states it |
 | Namespace | `gestalt\` for all core classes |
 | Autoloading | `core/autoloader.php` is the real contract — namespace path + lowercase/kebab-case filenames, a load counts only if the file declares the class, duplicate module basenames refused at build. Composer's PSR-4 block is **nominal** (the tree's kebab-case filenames are not PSR-4 names); see the file header (QUALITY-42) |
-| Test framework | PHPUnit 10.5 (`vendor/bin/phpunit`) |
+| Test framework | PHPUnit `^10.5 \|\| ^11.0` (`vendor/bin/phpunit`) — CI runs 11 on PHP 8.3/8.4; 8.5 is untested, its `setAccessible()` deprecation notices in the suite are sighted and known |
 | Run tests | `php vendor/bin/phpunit` (from project root) |
 | PHP binary | `php` — measure it (`php -v`) before quoting a version in a record; measured 2026-12-10 it is 8.5.13 in the agent container, not 8.2 |
 | Version | `0.1.0` — defined in `core/version.php`; `0.1.0` **is the first public release** and is not published yet, so `changelog.md` carries its section as `[Unreleased]` until the publish act |
@@ -167,7 +167,7 @@ The top-level entries, by group:
 | Operator tooling | `bin/` | backup, release signing, deployment checks, security audit |
 | Tooling (root-pinned by convention) | `composer.json`, `composer.lock`, `package.json`, `package-lock.json`, `jest.config.js`, `phpunit.xml.dist`, `.env.example`, `.gitignore` | the tools read these exact paths from the root |
 | CI | `.github/workflows/` | the CI that runs on the public remote |
-| Gitignored dev state | `.cache/`, `.logs/`, `.backups/`, `.e2e/`, `dist/`, `tmp/`, `test-results/`, `node_modules/`, `vendor/`, `.env` | never public goods; `.backups/.htaccess` is the one tracked file there — a second deny layer for the backup directory |
+| Gitignored dev state | `.cache/`, `.logs/`, `.backups/`, `.e2e/`, `dist/`, `tmp/`, `test-results/`, `node_modules/`, `vendor/`, `.env` | never public goods; nothing under them is tracked — `.backups/` is guarded by the root `.htaccess` deny, pinned by `tests/core/HtaccessSyntaxTest.php` |
 
 The tree below maps the inside of the main directories. What an agent may change where is
 the six-surface table under "The surfaces an agent works in (ARCH-06)".
@@ -219,7 +219,7 @@ the six-surface table under "The surfaces an agent works in (ARCH-06)".
 ├── panel/                  # Admin panel SPA
 │   ├── index.php           # Panel entry point (injects auth state)
 │   ├── js/
-│   │   ├── app.js          # Main application logic (~9000 lines)
+│   │   ├── app.js          # Main application logic — the panel SPA entry
 │   │   ├── api.js          # API client wrapper
 │   │   ├── store.js        # State management — the façade (QUALITY-43)
 │   │   ├── store/          # Domain slices the façade assembles (QUALITY-43)

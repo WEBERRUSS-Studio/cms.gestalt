@@ -81,7 +81,7 @@ final class CoreBoundaryTest extends TestCase
      * non-empty at PILLAR-04 slice 1 (2026-12-06): the content bundle moved to
      * `modules/content/`, and the eight Core wiring references below kept
      * naming moved classes — wiring references are what this list is for
-     * during the move (.agents/notes/pillar-04-core-classification.md: they
+     * during the move (the core-classification note, ops zone: they
      * "shrink as the bundle move names them in the allow-list"). The list must
      * SHRINK: a fixed violation that stays listed fails the stale test.
      *

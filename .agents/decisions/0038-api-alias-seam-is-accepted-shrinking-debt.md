@@ -4,9 +4,9 @@
 **Status:** superseded by [0047](0047-api-alias-seam-empty-and-retired-endpoints-bind-by-import.md) (the seam was emptied to zero and its mechanism removed — the debt this record accepted is paid)
 **Deciders:** agent (scoped session autonomy, reasons recorded) — the maintainer may
 re-open; the record then gets a successor, not an edit
-**Related:** ARCH-09 (`.agents/tasks/quality/ARCH-09-boundary-test-sees-api.md`),
+**Related:** ARCH-09 (the boundary-test-sees-API row on the quality board, ops zone),
 ARCH-11 (the removal row), Decision [0031](0031-name-the-layers-core-modules-extensions.md) § 2,
-PILLAR-07 (`.agents/notes/pillar-07-api-classification.md`),
+PILLAR-07 (the API classification note, ops zone),
 `tests/core/ApiAliasSeamTest.php`, `tests/baselines/api-alias-seam.txt`
 
 ## Context

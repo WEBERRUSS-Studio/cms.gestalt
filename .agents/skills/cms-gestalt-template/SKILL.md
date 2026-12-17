@@ -317,9 +317,9 @@ with its evidence (board, shape, x/y/h).
 
 | Insight from this task | Layer |
 | --- | --- |
-| measured values, incidents, environment | the site's `docs/audits/`, or this repository's `.agents/memory/` |
-| open threads, plan | `.agents/notes/` |
-| binding rule (e.g. "the link-field rule", "a read field must be in the blueprint") | `.agents/decisions/NNNN-….md` + `.agents/rules/` |
+| measured values, incidents, environment | the site's `docs/audits/`, or the ops zone's memory records |
+| open threads, plan | the ops zone’s notes |
+| binding rule (e.g. "the link-field rule", "a read field must be in the blueprint") | `.agents/decisions/` + `.agents/rules/` |
 | a workflow you are running for the second time | **this skill** (extend it, do not fork it) |
 | tripwire for a rule that must not be broken | a test (`tests/…`) that makes the violation audible |
 
@@ -383,7 +383,7 @@ with its evidence (board, shape, x/y/h).
 - Extension workflow: `.agents/skills/cms-gestalt-extension/SKILL.md`
 - Binding law "template code-free": `.agents/decisions/0010-plugins-template-code-free.md`
 - Learning loop / skills as the unit of distribution: Decision 0011 (private workshop record)
-- Blueprints reference documentation: `.agents/features/blueprints.md` (private workshop record)
+- Blueprints reference: `docs/user-guide.md` (the fields a blueprint declares)
 - Prime Directive: `.agents/rules/00-prime-directive.md` · PHP: `.agents/rules/php.md` · Security: `.agents/rules/security.md`
 - Recorded drift of this skill: internal audit record of 2026-10-01
 - Code truth: `core/entries/field-registry.php`, `modules/content/src/entries/blueprint.php`,

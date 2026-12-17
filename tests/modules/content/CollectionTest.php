@@ -22,7 +22,7 @@ class CollectionTest extends TestCase
      * and tests/core/utils/StrTest.php leaves '/myapp' defined for every test
      * that runs after it, so expectations compute the prefix instead of
      * assuming a clean process (PILLAR-04 slice 1 moved these tests behind
-     * StrTest). See .agents/memory/process-wide-constants-and-isolated-process-traps.md.
+     * StrTest). See the process-wide-constants memory record (ops zone).
      */
     private function urlPrefix(): string
     {

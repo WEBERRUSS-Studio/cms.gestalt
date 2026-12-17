@@ -4,7 +4,7 @@
 **Status:** accepted
 **Deciders:** agent (scoped session autonomy, reasons recorded) — the maintainer may
 re-open; the record then gets a successor, not an edit
-**Related:** ARCH-04 (`.agents/tasks/quality/ARCH-04-password-privileged-extension.md`),
+**Related:** ARCH-04 (the password-as-privileged-extension row on the quality board, ops zone),
 [0038](0038-api-alias-seam-is-accepted-shrinking-debt.md), Decision
 [0010](0010-behavior-is-delivered-through-hooks.md), QUALITY-10 (the trust model row),
 `tests/extensions/password/PasswordGatePrivilegeContractTest.php`

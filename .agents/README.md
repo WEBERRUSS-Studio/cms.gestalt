@@ -25,8 +25,10 @@ in `decisions/README.md` carries the one-line summaries.
 1. A file under `.agents/` is public goods. It must be **English**, must not name a
    host path or an internal-only file as a link target, and must not carry
    credentials or instance state. The guards are `tests/core/PortabilityTest.php`
-   (internal values), `bin/secret-scan.sh` (credential shapes), and
-   `tests/core/LinkHygieneTest.php` (every relative link resolves in-tree).
+   (internal values), `bin/secret-scan.sh` (credential shapes),
+   `tests/core/DecisionNumberingTest.php` (record numbers never collide or skip),
+   and `tests/core/LinkHygieneTest.php` (every relative link, every decision-number
+   citation, and every `.agents/`-shaped pointer resolves in this tree).
 2. A skill whose API claims are stale is worse than no skill — carry a
    `Verified against <sha>` line and state what the line certifies and what it does
    not.

@@ -4,7 +4,7 @@
 **Status:** accepted
 **Deciders:** agent (scoped session autonomy, reasons recorded) — the maintainer may
 re-open; the record then gets a successor, not an edit
-**Related:** ARCH-05 (`.agents/tasks/quality/ARCH-05-module-identity-decision.md`),
+**Related:** ARCH-05 (the module-identity decision row on the quality board, ops zone),
 Decision [0031](0031-name-the-layers-core-modules-extensions.md) § 2/§ 4,
 QUALITY-17 (merged — basename-collision refusal),
 `core/autoloader.php` (discovery), `docs/developer-guide.md` § How a module is discovered

@@ -22,7 +22,7 @@ use gestalt\tests\TestCase;
  * mid-sized sites, and a database can attach as an extension hook when data outgrows
  * flat files. Neither half was falsifiable: no test said "N entries still render within
  * X ms", so exceeding the ceiling landed on a live site instead of in CI
- * (.agents/audits/2026-12-05-architecture-assessment.md § 5, R3). This test is the
+ * (the 2026-12-05 architecture assessment § 5, R3, carried in the ops zone). This test is the
  * tripwire: when it fails, the promise no longer holds at the measured scale and the
  * database hook becomes due again — the failure message says exactly that.
  *

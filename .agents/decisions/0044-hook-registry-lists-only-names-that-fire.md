@@ -5,7 +5,7 @@
 **Deciders:** agent (scoped session autonomy, reasons recorded) — the maintainer may
 re-open; the record then gets a successor, not an edit
 **Related:** QUALITY-32
-(`.agents/tasks/quality/QUALITY-32-hook-name-registry-is-the-vocabulary.md`), Decision
+(the QUALITY-32 row on the quality board, ops zone), Decision
 [0037](0037-module-manifests-may-declare-hook-names.md) (a package may add names through its
 manifest `hooks` key), Decision [0031](0031-name-the-layers-core-modules-extensions.md) (the
 three pillars — hooks are how extensions deliver behaviour), Decision

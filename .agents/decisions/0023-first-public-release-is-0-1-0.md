@@ -37,7 +37,7 @@ production-like host runs a working tree rather than a release artifact.
    after merge. Until then `0.1.0` is the target, and the tree says so honestly.
 3. **While unreleased, the changelog names the target instead of dating it.** The accumulated
    work sits under `## [Unreleased]`; the publish act performs the documented conversion
-   `## [Unreleased]` → `## [0.1.0] - YYYY-MM-DD` (`.agents/rules/release-process.md` step 2).
+   `## [Unreleased]` → `## [0.1.0] - YYYY-MM-DD` (the release-process rule’s step 2, carried in the ops zone).
    A dated `[0.1.0]` heading before publishing would state a release date that never was.
 4. **Semver proceeds normally from there**: `+0.0.1` patch, `+0.1.0` feature, `+1.0.0` when a
    breaking change is actually made. Nothing reserves or pre-commits `1.0.0`.

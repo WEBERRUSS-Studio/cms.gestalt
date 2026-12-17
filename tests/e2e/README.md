@@ -53,9 +53,9 @@ The copy carries **the checkout's own content**, so `lib/content.js` seeds the
 pages and collections the specs read (creating a missing collection through
 `/api/collections/create.php` + `/api/blueprints/update.php`). A spec that
 names a demo page or collection instead runs only in this repository and dies
-in a project checkout — measured in `weberruss.studio`, where the global setup
-failed on `team` and no spec ran at all (C31/O52, note
-`.agents/notes/e2e-seed-owns-its-fixture-content.md`).
+in a project checkout — measured on a live production checkout of the studio’s own
+site, where the global setup failed on `team` and no spec ran at all (C31/O52, the
+e2e-seed fixture-content note, carried in the ops zone).
 
 - `server-router.php` mimics Apache: every URL maps to a real `.php` file. The
   project's own `router.php` cannot be used here because it delegates any path

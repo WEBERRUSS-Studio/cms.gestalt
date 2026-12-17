@@ -11,7 +11,7 @@ Core knows shapes, never names),
 [0055](0055-the-storage-seam-stays-open-for-a-database-driver.md) (the
 tripwire doctrine the pagination caps derive from), `roadmap.md` (the MCP
 bullet), `docs/mcp-tool-catalog.md` (the normed contract every MCP row
-implements), the ops board `.agents/tasks/mcp/` (MCP-01…07)
+implements), the mcp board (MCP-01…07, ops zone)
 
 ## Context
 

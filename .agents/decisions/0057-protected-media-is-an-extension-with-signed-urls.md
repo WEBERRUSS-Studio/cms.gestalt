@@ -11,7 +11,7 @@ documented; its switch is the contract; every endpoint states its gate status),
 [0031](0031-name-the-layers-core-modules-extensions.md) (the three pillars — Core
 knows shapes, never names; the core seam is its own core PR),
 [0039](0039-privilege-is-stated-and-tested-not-a-manifest-marker.md) (privilege is
-stated and tested), the ops board `.agents/tasks/media/` (MEDIA-01…08), the exit
+stated and tested), the media board (MEDIA-01…08, ops zone), the exit
 board's EXIT-07 (the protected-freeze decision this record supplies Option B to),
 [`docs/protected-media.md`](../../docs/protected-media.md) (the normed spec every
 MEDIA row implements against)

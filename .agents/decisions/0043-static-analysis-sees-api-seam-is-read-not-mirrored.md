@@ -8,7 +8,7 @@ re-open; the record then gets a successor, not an edit
 itself — unchanged by this record), ARCH-01 (the gate: `phpstan.neon.dist`,
 `phpstan-baseline.neon`, `phpstan-bootstrap.php`, `tests/core/StaticAnalysisGateTest.php`),
 ARCH-11 (the seam-removal row), ARCH-12
-(`.agents/tasks/quality/ARCH-12-api-joins-static-analysis.md`), `tests/core/ApiAliasSeamTest.php`
+(the ARCH-12 row on the quality board, ops zone), `tests/core/ApiAliasSeamTest.php`
 
 ## Context
 

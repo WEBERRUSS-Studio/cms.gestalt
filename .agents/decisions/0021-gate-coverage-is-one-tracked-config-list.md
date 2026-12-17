@@ -21,7 +21,7 @@ Measured 2026-10-25 (B16 finding F2) and re-measured 2026-10-27 (T11) and
 already written the intended split into `www/plugins/password/config.json` — but
 under the key **`public_endpoints`** (B18), while the rule family that asked for
 the mechanism names it **`public_paths`** (this repo's decision 0019 rule 2,
-`.agents/rules/plugins.md`, `.agents/skills/gestalt-plugin/SKILL.md`, and the
+the plugins rule and skill (both since renamed under the extension naming — `.agents/rules/extensions.md`, `.agents/skills/cms-gestalt-extension/`), and the
 consuming plan `docs/features/plugin-audit-remediation.md`). Two names for one
 rule, and **neither read by any code**: measured 2026-10-31, `grep -rn
 public_endpoints` hits that config file and the site's offline CI script,

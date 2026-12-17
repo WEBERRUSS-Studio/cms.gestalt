@@ -14,9 +14,9 @@ The user's mandate: cms.gestalt is to become an **agentic CMS** — it learns fr
 1. **The learning loop is part of the product, not a by-product.** Work → insight → `.agents/`, in four layers, by durability:
    | Insight | Layer |
    | --- | --- |
-   | fact/observation (measurement, incident, environment) | `.agents/memory/` |
-   | working note, plan, open thread | `.agents/notes/` |
-   | binding decision / standing rule | `.agents/decisions/` + `.agents/rules/` |
+   | fact/observation (measurement, incident, environment) | the ops zone’s memory records |
+   | working note, plan, open thread | the ops zone’s notes |
+   | binding decision / standing rule | this tree’s `.agents/decisions/` + `.agents/rules/` |
    | recurring workflow (driven more than twice) | **skill** in `.agents/skills/` |
 2. **Everything is written for LLMs.** The `.agents/` layers are the input for every LLM implementation (Pi, Claude Code, KiloCode, …): umlaut-capable, without chat prerequisites, with links instead of copies. An LLM that reads only `AGENTS.md` + `.agents/` + `.agents/skills/` must be able to derive the next sensible step — that is the acceptance test for every knowledge entry.
 3. **Skills are the unit of distribution for workflows.** A workflow that repeats is fixed as a skill (the template for this: `penpot-to-gestalt`): SKILL.md with a routing description, roles per phase, architecture mapping, DoD. That is how a foreign LLM takes over the workflow *without* having to reconstruct the repository history.
