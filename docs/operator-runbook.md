@@ -221,6 +221,28 @@ visibility. No web door clears the opcode cache: an unauthenticated reset is
 a cache-storm door, and a CLI reset would clear a cache the serving pool
 does not share.
 
+**Reversing a git-deploy** — the way back is written, not improvised
+(UPDATE-04). The previous tree is one commit away; the legs, in order:
+
+```
+git log --oneline -5        # or git reflog — name the pre-pull commit
+git reset --hard <pre-pull-commit>
+# restart the PHP process pool — the reversal is a file swap like the deploy:
+# with validate_timestamps=0 the old code stays served until the pool turns
+php cli/gestalt update:status   # smoke reversed: the OLD version, no pending migrations
+```
+
+The content half is a named fork, not a silent default: `git reset` moves
+code only — `content/.migrations.json` and whatever a migration in the
+window changed in content stay forward; the record speaks forward only and
+no door lowers it. A window that carried no content mutation needs nothing
+further (the extra record entries are inert against the older tree). A
+window that migrated content, the fork is the operator's: restore the
+step-1 backup's content half, or accept the forward-migrated state on the
+older code — never a silent default. The smoke line re-walks as it opened:
+site renders, panel loads, `doctor` green, `update:status` names the old
+version.
+
 ## Backup and restore
 
 `php cli/gestalt backup <target-dir>` runs `bin/backup.sh`: it tars
