@@ -139,6 +139,42 @@ final class DoctorCommandTest extends TestCase
         }
     }
 
+    public function testAnUnparseablePublishAtFailsTheDoctorNamingTheEntryAndTheValue(): void
+    {
+        // OPR-16 (issue #548, OPS-FS-5): the gate reads parseDueAt() and
+        // skips on null — but null is two shapes. Empty is the genuinely
+        // undated arm (the cron command's summary names those); a PRESENT
+        // value that never parses marks an entry scheduled that can never
+        // fire, and the shipped gate stayed silent green over it. Red
+        // first: exit 0, no name.
+        $name = $this->seedScheduled('q16bad', 'stuck', 'tomorow');
+        try {
+            [$exit, $out] = $this->runCli('--root=' . $this->root);
+            $this->assertSame(1, $exit, 'a scheduled entry that can never fire reddens the preflight: ' . $out);
+            $this->assertStringContainsString('q16bad', $out, 'the alarm names the entry (collection/slug)');
+            $this->assertStringContainsString('stuck', $out);
+            $this->assertStringContainsString('tomorow', $out, 'the value is the diagnosis — it is named raw');
+            $this->assertStringContainsString('never', strtolower($out), 'the alarm states the consequence: the entry can never fire');
+        } finally {
+            $this->unseedScheduled($name);
+        }
+    }
+
+    public function testAnEmptyPublishAtIsNotTheUnparseableArm(): void
+    {
+        // The arms stay separate: the empty value is the undated shape the
+        // cron command already names in its own summary — the gate does
+        // not newly punish it. Green today, kept green by the fix.
+        $name = $this->seedScheduled('q16empty', 'nodate', '""');
+        try {
+            [$exit, $out] = $this->runCli('--root=' . $this->root);
+            $this->assertSame(0, $exit, 'the undated arm is not this gate - no FAIL for an empty value: ' . $out);
+            $this->assertStringNotContainsString('never fire', strtolower($out), 'the unparseable alarm must not fire for an empty value');
+        } finally {
+            $this->unseedScheduled($name);
+        }
+    }
+
     public function testTheHappyFixtureAnswersTheLegCheckToo(): void
     {
         [$exit, $out] = $this->runCli('--root=' . $this->root);
