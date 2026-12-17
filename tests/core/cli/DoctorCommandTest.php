@@ -699,6 +699,41 @@ final class DoctorCommandTest extends TestCase
             'the consequence must be named');
     }
 
+    public function testTheOpcacheGateReadsTheRegisteredExtensionName(): void
+    {
+        // OPR-15 (issue #546, OPS-FS-3): the standard extension registers as
+        // "Zend OPcache"; the gate asked for "opcache" and answered the
+        // NOTE — "no opcode window to close" — on hosts that have the
+        // window. The pin is host-truth: the truth comes from the loaded
+        // extension list under either name, and both the name door and the
+        // no-argument gate must agree with it. On this host class (Zend
+        // OPcache loaded) the shipped expression reddens both halves.
+        $truth = in_array('Zend OPcache', get_loaded_extensions(), true)
+            || in_array('opcache', get_loaded_extensions(), true);
+
+        $this->assertSame(
+            $truth,
+            DoctorChecks::opcacheExtensionLoaded(),
+            'the name door reads the registered name, not one spelling'
+        );
+
+        $result = DoctorChecks::opcachePosture();
+        if ($truth) {
+            $this->assertStringNotContainsString(
+                'extension is absent',
+                $result['lines'][0],
+                'a Zend-OPcache host is not a host without an opcode cache — the NOTE inversion (OPS-FS-3)'
+            );
+        } else {
+            $this->assertStringContainsString(
+                'extension is absent',
+                $result['lines'][0],
+                'a host with neither name keeps the NOTE branch — the truth cuts both ways'
+            );
+        }
+        $this->assertTrue($result['ok'], 'WARN class stands regardless (0087)');
+    }
+
     public function testOpcacheDisabledWarns(): void
     {
         $result = DoctorChecks::opcachePosture(true, false);

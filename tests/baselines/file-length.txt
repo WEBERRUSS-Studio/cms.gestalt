@@ -496,12 +496,18 @@ modules/content/src/pages/page.php 661
 # carry the comments). Measured, corrected here per the ratchet's rule.
 panel/js/components/entryActions.js 664
 # 2026-12-15: OPR-09 — doctor-checks.php 522 → 652. The migration-state gate
+# and the opcache posture gate joined the file; a future row that moves the
+# checks into their own files removes the debt — carry the growth until then.
 # (UPDATE-03) and the opcache-posture gate (OPR-09, Decision
 # 0087) landed on the checks file; the growth is the gates' and measured. The
 # file is one cohesive unit — every doctor check — and splitting it is
 # godfile-wave work, not a deploy-posture row's scope. The line leaves the
 # list when the split pays it off.
-core/cli/doctor-checks.php 652
+# 2026-12-16: OPR-15 — 652 → 666. The opcache extension-name door
+# (opcacheExtensionLoaded()) joined the gate that consumes it: the
+# registration-name fix (OPS-FS-3) needs the resolution nameable to be
+# pinned; the same split-the-checks-file debt carries it.
+core/cli/doctor-checks.php 666
 # 2026-12-15: QUALITY-76 — router.php 570 → 686. The page-cache seam
 # landed in the router's page branch: the freshness
 # constants, the content-identity validator (pageCacheEtag) and the
