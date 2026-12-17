@@ -122,4 +122,101 @@ final class WxrImporterTest extends TestCase
         $importer = new WxrImporter();
         $this->assertNotEmpty($importer->validateConfig(['xml_file' => '/nope.xml', 'collection' => $this->slug]));
     }
+
+    /**
+     * EXIT-12 (issue #556): an unparseable pubDate silently became TODAY and
+     * wp:post_date — sitting in the same item — was never consulted. The
+     * decision at the row: post_date fallback, and every substitution NAMED
+     * in the run line (the EXIT-11 honesty family: the loss is named where
+     * the operator stands — the synchronous run output is the alarm channel).
+     */
+    private function writeDateFixture(string $items): string
+    {
+        $file = dirname($this->xml) . '/dates-' . substr(md5(uniqid('', true)), 0, 6) . '.xml';
+        file_put_contents($file, <<<XML
+            <?xml version="1.0" encoding="UTF-8"?>
+            <rss version="2.0"
+                 xmlns:content="http://purl.org/rss/1.0/modules/content/"
+                 xmlns:wp="http://wordpress.org/export/1.2/">
+              <channel>
+                <title>Old Site</title>
+                {$items}
+              </channel>
+            </rss>
+            XML);
+        return $file;
+    }
+
+    public function testACorruptPubDateFallsBackToPostDateAndNamesTheSubstitution(): void
+    {
+        // Red first on main: shipped answers 2026-today in silence and the
+        // report line says only 'imported'.
+        $file = $this->writeDateFixture(<<<ITEM
+            <item>
+              <title>Mangled Date Post</title>
+              <pubDate>not a date at all</pubDate>
+              <content:encoded>Body.</content:encoded>
+              <wp:post_name>mangled</wp:post_name>
+              <wp:status>publish</wp:status>
+              <wp:post_type>post</wp:post_type>
+              <wp:post_date>2021-05-17 09:00:00</wp:post_date>
+            </item>
+            ITEM);
+
+        $importer = new WxrImporter();
+        $report = $importer->import(['xml_file' => $file, 'collection' => $this->slug]);
+
+        $collection = Collection::findByName($this->slug);
+        $this->assertNotNull($collection);
+        $entry = $collection->find('mangled');
+        $this->assertNotNull($entry);
+        $this->assertSame(
+            '2021-05-17',
+            (string) $entry->get('date'),
+            'wp:post_date is the fallback — shipped imported today in silence'
+        );
+        $this->assertStringContainsString('date from wp:post_date', $report[0]['status'], 'the substitution is named in the run line');
+    }
+
+    public function testBothDatesUnparseableStillImportsButNamesTheSubstitution(): void
+    {
+        // Today stands as the LAST resort — the silent default is what dies.
+        $file = $this->writeDateFixture(<<<ITEM
+            <item>
+              <title>No Usable Date</title>
+              <pubDate>garbage pubdate</pubDate>
+              <content:encoded>Body.</content:encoded>
+              <wp:post_name>dateless</wp:post_name>
+              <wp:status>publish</wp:status>
+              <wp:post_type>post</wp:post_type>
+              <wp:post_date>also garbage</wp:post_date>
+            </item>
+            ITEM);
+
+        $importer = new WxrImporter();
+        $report = $importer->import(['xml_file' => $file, 'collection' => $this->slug]);
+
+        $collection = Collection::findByName($this->slug);
+        $this->assertNotNull($collection);
+        $entry = $collection->find('dateless');
+        $this->assertNotNull($entry, 'the item is not discarded over one corrupt date field');
+        $this->assertSame(date('Y-m-d'), (string) $entry->get('date'), 'today stands as the last resort');
+        $this->assertStringContainsString(
+            'neither pubDate nor wp:post_date parsed',
+            $report[0]['status'],
+            'the substitution is named — shipped the line said only imported'
+        );
+    }
+
+    public function testAWellFormedPubDateStaysUnannotated(): void
+    {
+        // The clean path keeps the bare 'imported' line — the arm does not
+        // newly chatter over well-formed exports (the existing date pin rides).
+        $importer = new WxrImporter();
+        $report = $importer->import(['xml_file' => $this->xml, 'collection' => $this->slug]);
+
+        foreach ($report as $line) {
+            $this->assertSame('imported', $line['status'], 'no note without a substitution');
+        }
+    }
 }
