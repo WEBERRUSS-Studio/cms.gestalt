@@ -44,7 +44,7 @@ use gestalt\tests\TestCase;
 final class CodeLengthRuleTest extends TestCase
 {
     private const BASELINE = 'tests/baselines/code-length.txt';
-    private const ROOTS = ['core/', 'modules/'];
+    private const ROOTS = ['core/', 'modules/', 'cli/'];
 
     public function testTheLimitComesFromTheRuleDocument(): void
     {

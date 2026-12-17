@@ -5,7 +5,8 @@
 #
 # What the metric is, stated so the number is not arguable: total PHYSICAL
 # lines of the tracked file, blank lines and comments included, for first-party
-# PHP, JS and CSS under core/, modules/, extensions/, api/, panel/, site/ AND
+# PHP, JS and CSS under core/, modules/, extensions/, api/, panel/, site/,
+# cli/ AND
 # the top-level sources the checkout carries (index.php, router*.php,
 # style.css). Vendored minified assets (*.min.*) are excluded — nobody splits
 # an upstream artifact (panel/assets/lucide.min.js), and counting it would hand

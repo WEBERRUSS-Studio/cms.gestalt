@@ -10,7 +10,7 @@ use gestalt\tests\TestCase;
  * The file-size ratchet (QUALITY-07) — the method rule seen at file scale.
  *
  * CodeLengthRuleTest keeps single bodies under the AGENTS.md limit — for PHP only
- * (its ROOTS are core/ and modules/). The JS analogue arrived on 2026-12-10
+ * (its ROOTS are core/, modules/ and cli/ since QUALITY-99). The JS analogue arrived on 2026-12-10
  * (tests/panelFunctionLength.test.js, QUALITY-30) and measured app.js at 292
  * named functions, 85 of them over the 30-line rule, median 17: the average was
  * healthy, which is how a maximum went unmeasured for the whole life of the panel.
@@ -28,6 +28,9 @@ use gestalt\tests\TestCase;
  * Scope: the seven first-party roots AND the top-level sources the checkout
  * itself carries (`index.php`, `router.php` — a root-level scan is the only
  * way to cover them; a directory-only scope would miss the front door).
+ * `cli/` joined on 2026-12-17 (QUALITY-99): the AGENTS.md ceiling states no
+ * carve-out, and the command layer had grown out of the ratchet — 638 lines
+ * measured in one command file, absent from both baselines.
  * `css/` joined the roots on 2026-12-12 (GODFILE-18): the frontend
  * stylesheets, split out of the top-level `style.css` that this test used to
  * name as its top-level example — the row is gone, the split files are
@@ -50,7 +53,7 @@ final class FileCohesionRuleTest extends TestCase
     private const BASELINE = 'tests/baselines/file-length.txt';
     // DES-06 moved the starter stylesheets into the default-design package:
     // the old css/ root is gone, and the extensions/ root scans what moved.
-    private const ROOTS = ['core/', 'modules/', 'extensions/', 'api/', 'panel/', 'site/'];
+    private const ROOTS = ['core/', 'modules/', 'extensions/', 'api/', 'panel/', 'site/', 'cli/'];
     private const EXTENSIONS = ['php', 'js', 'css'];
 
     public function testTheCeilingComesFromTheRuleDocument(): void
