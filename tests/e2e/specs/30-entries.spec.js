@@ -116,7 +116,22 @@ test.describe("Entries", () => {
 
 		await panel.goto(page, `#/collections/${NEWS}/entries/${entry.id}`);
 		await page.fill("#field-title", `${title} v2`);
-		await page.click("#save-entry-btn");
+		// PANELUI-18 (issue #576): the write-completion gate. The old shape
+		// awaited the toast — and the probe measured WHAT it matched: the
+		// create toast, still inside its 4 000 ms lifetime, returned at click
+		// time (+77 ms), and the api.get — issued through the request
+		// fixture, NOT through the page's JS queue — read 11 ms after the
+		// update response. Locally the single-threaded dev server serializes
+		// the two the right way; on a loaded CI runner the page dispatches
+		// the save fetch late and the read overtakes it — the stale title
+		// the CI logs captured. Await the SAVE RESPONSE, then the toast.
+		const [saveResponse] = await Promise.all([
+			page.waitForResponse(
+				(res) => res.url().includes("/api/entries/update.php") && res.request().method() === "POST",
+			),
+			page.click("#save-entry-btn"),
+		]);
+		expect(saveResponse.ok(), "the panel's save answered successfully").toBe(true);
 		await panel.waitForToast(page);
 
 		const show = await api.get(
@@ -392,19 +407,55 @@ test.describe("Entries", () => {
 		const title = panel.unique("E2E Korb");
 		await createEntry(page, NEWS, title);
 		const entry = await findEntry(page, NEWS, title);
-		await api.del("/api/entries/delete.php", {
+		// PANELUI-18 (issue #576): the write is asserted, not assumed. The
+		// old leg awaited api.del but checked nothing — a failed write was
+		// invisible, and the row below could only answer "element not found"
+		// for 15 seconds. The envelope names the write's fate at the moment
+		// it happens.
+		const del = await api.del("/api/entries/delete.php", {
 			collection: NEWS,
 			entryId: entry.id,
 		});
+		expect(
+			del.status,
+			`the delete wire answered ${del.status}: ${JSON.stringify(del.body?.message ?? null)}`,
+		).toBe(200);
+		expect(del.body?.success, `the delete envelope: ${JSON.stringify(del.body)}`).toBe(true);
 
 		// The trash row shows TrashedEntry::slug() — the entry id without its
 		// date prefix — because the trash metadata carries no title at all.
-		await panel.goto(page, "#/trash");
-		await expect(
-			page.locator(
-				`.trash-item[data-slug="${entry.id.replace(/^\d{4}-\d{2}-\d{2}\./, "")}"]`,
-			),
-		).toBeVisible({ timeout: 15000 });
+		const slug = entry.id.replace(/^\d{4}-\d{2}-\d{2}\./, "");
+
+		// Read-through, bounded (the row's sanctioned shape): prove the
+		// SERVER state through the very endpoint the view reads, so a
+		// server-side visibility gap and a view-side one separate at the
+		// failure message instead of both reading "element not found".
+		await expect
+			.poll(
+				async () => {
+					const trash = await api.get(`/api/trash/index.php?collection=${NEWS}`);
+					return (trash.body?.data?.entries || []).some((e) => e.slug === slug);
+				},
+				{ timeout: 10000, message: "the trash API never listed the deleted row" },
+			)
+			.toBe(true);
+
+		// Then the VIEW. The store turns a dropped trash fetch into the
+		// "Trash is empty" state (its catch path), and a rendered view
+		// re-fetches nothing on its own — so a single failed fetch was the
+		// unbounded half of the old flake shape. Bounded re-navigation: the
+		// fetch gets at most three tries, the assertion still owns the
+		// verdict, and config retries stay 0.
+		const row = page.locator(`.trash-item[data-slug="${slug}"]`);
+		let visible = false;
+		for (let attempt = 0; attempt < 3 && !visible; attempt += 1) {
+			await panel.goto(page, "#/trash");
+			visible = await row
+				.waitFor({ state: "visible", timeout: 4000 })
+				.then(() => true)
+				.catch(() => false);
+		}
+		expect(visible, "the trash API listed the row, but the view never showed it").toBe(true);
 	});
 
 	// PANELUI-14 (issue #514): the confirm named a reversibility the API
