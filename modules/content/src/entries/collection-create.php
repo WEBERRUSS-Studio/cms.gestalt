@@ -28,6 +28,25 @@ trait CollectionCreate
         $slug = preg_replace('/[^a-z0-9_-]/', '-', strtolower($data['slug'] ?? $data['title']));
         $slug = trim($slug, '-');
 
+        // QUALITY-92 (issue #574): the identity claim becomes a gate HERE.
+        // Revisions key on (collection, slug), so a slug may name ONE entry
+        // in a collection — the de-collision that used to look only at the
+        // same-day FILENAME now asks the SLUG across the whole collection
+        // (every date, every locale variant), and a slug whose revision
+        // family outlived its entry (the recorded delete posture) is taken
+        // too: a new entry must never inherit a dead entry's history. The
+        // counter mechanism is the one this method already had — the scope
+        // of what it asks is what the identity decision changes.
+        // Translation shares its slug by design (Entry::cloneToLocale), and
+        // does not pass through this door.
+        $candidate = $slug;
+        $counter = 1;
+        while ($this->entrySlugTaken($candidate)) {
+            $candidate = $slug . '-' . $counter;
+            $counter++;
+        }
+        $slug = $candidate;
+
         $locale = $data['locale'] ?? null;
         $defaultLocale = config('locale.default_locale', 'en');
         $availableLocales = config('locale.available_locales', ['en']);
@@ -45,6 +64,7 @@ trait CollectionCreate
 
         $entry = new Entry($this->directory, $filename, $this);
         $result = $entry->save($data);
+
         if ($result !== true) {
             // Entry::save() returns a validation array on failure — truthy, but no
             // file was written. Returning the entry anyway made every caller
@@ -56,6 +76,28 @@ trait CollectionCreate
             );
         }
         return $entry;
+    }
+
+    /**
+     * Is this entry slug claimed in this collection? Two answers, one rule
+     * (QUALITY-92, issue #574): an entry carries it — any date, any locale
+     * variant (findBySlug matches the parsed slug, which is what revisions
+     * key on); or its revision FAMILY outlives it — the delete posture keeps
+     * snapshots, and a new entry created onto that slug would be served the
+     * dead entry's history as its own.
+     */
+    private function entrySlugTaken(string $slug): bool
+    {
+        if ($this->entries()->findBySlug($slug) !== null) {
+            return true;
+        }
+
+        // The family question goes through the Revision surface, not a raw
+        // path: the StorageBoundaryTest rule (this file names no storage
+        // constant) and Revision::count IS the question — a family with
+        // snapshots can be inherited, an empty stale directory carries
+        // nothing to inherit.
+        return Revision::count($this, $slug) > 0;
     }
 
     /**
