@@ -91,22 +91,46 @@ class WxrImporter extends ImporterBase
                 ? (string) $item->children(self::NS_CONTENT)->encoded
                 : '');
 
+            $dateNote = '';
             $report[] = $this->importEntry($collection, $slug, $title, [
                 'title' => $title,
                 'content' => $content,
-                'date' => $this->mapDate((string) ($item->pubDate ?? '')),
+                'date' => $this->mapDate((string) ($item->pubDate ?? ''), (string) ($wp->post_date ?? ''), $dateNote),
                 'status' => $this->mapStatus((string) ($wp->status ?? '')),
             ]);
+            if ($dateNote !== '') {
+                // EXIT-11 honesty at the item line: the synchronous run
+                // output IS the alarm channel for an import.
+                $report[count($report) - 1]['status'] .= ', ' . $dateNote;
+            }
         }
 
         return $report;
     }
 
-    private function mapDate(string $pubDate): string
+    /**
+     * EXIT-12 (issue #556): pubDate parses → use it silently. It doesn't and
+     * wp:post_date (same item) does → use that, and NAME the substitution in
+     * $note. Neither parses → today stands as the last resort, still named —
+     * the silent default is what died. Chosen over skip+alarm at the row:
+     * the date is metadata, not the entry; skipping would discard a
+     * re-importable post over one corrupt field.
+     */
+    private function mapDate(string $pubDate, string $postDate, string &$note): string
     {
         $timestamp = strtotime($pubDate);
+        if ($timestamp !== false) {
+            return date('Y-m-d', $timestamp);
+        }
 
-        return $timestamp === false ? date('Y-m-d') : date('Y-m-d', $timestamp);
+        $timestamp = strtotime($postDate);
+        if ($postDate !== '' && $timestamp !== false) {
+            $note = 'date from wp:post_date — pubDate unparseable';
+            return date('Y-m-d', $timestamp);
+        }
+
+        $note = 'date substituted — neither pubDate nor wp:post_date parsed';
+        return date('Y-m-d');
     }
 
     private function mapStatus(string $wpStatus): string
