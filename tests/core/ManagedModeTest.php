@@ -190,11 +190,17 @@ final class ManagedModeTest extends TestCase
         // the api entry point that defines the constant (address plumbing,
         // exactly what SITE_CONFIG_FILE carries — defining the address is not
         // touching the flag). MGD-04's CLI writer lives in cli/ — outside
-        // this scan, because the CLI is the channel.
+        // this scan, because the CLI is the channel. The static export's
+        // render helper (QUALITY-99) rides the same plumbing in reverse: it
+        // names the address only to hand the parent's defined constants to
+        // the render subprocess as one env blob — it writes no site file at
+        // all, and dropping the name would silently diverge a customised
+        // install's render from its own addresses.
         $knownFlagFiles = [
             'core/helpers-files.php',
             'core/managed/managed-mode.php',
             'api/bootstrap.php',
+            'core/cli/static-export-renderer.php',
         ];
 
         $writersChecked = 0;

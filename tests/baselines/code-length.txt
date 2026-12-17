@@ -114,3 +114,16 @@ modules/content/src/entries/search.php::results 93
 modules/content/src/entries/trashed-entry.php::getAllTrashed 56
 modules/content/src/entries/trashed-entry.php::pruneExpiredTrash 52
 modules/content/src/utils/condition-evaluator.php::parseExpression 57
+
+# QUALITY-99 arming migration (2026-12-17): cli/ joined this ratchet's roots.
+# The AGENTS.md method rule states no carve-out; the command layer was simply
+# never scanned. The bodies below measured over at arm time, carried as debt
+# exactly like the 2026-12-07 first run carried 44 for core/ and modules/; the
+# list may only shrink from here.
+cli/commands/doctor-command.php::execute 60
+cli/commands/export-source-command.php::execute 60
+cli/commands/export-static-command.php::export 78
+cli/commands/ext-install-command.php::installDirectory 72
+cli/commands/ext-list-command.php::execute 54
+cli/commands/mcp-audit-prune-command.php::execute 52
+cli/commands/publish-scheduled-command.php::execute 70
