@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace gestalt\utils;
 
+use gestalt\Log;
+
 /**
  * ContentReader — the one grammar that reads a content file (Decision 0050,
  * FORMAT-01).
@@ -61,6 +63,21 @@ class ContentReader
             return self::fromFence($fence[1], (string) substr($raw, strlen($fence[0])), $source);
         }
 
+        // FORMAT-08 (issue #572), the decided ambiguous-shape rule — alarm +
+        // skip, never reinterpret — the fence OPENER without a closer is an
+        // ambiguous shape, and until this line both doors reinterpreted it in
+        // silence — here as fields=[], which the entry then published as a
+        // plausible empty skeleton. The skip stays (the half-written
+        // frontmatter is not re-read into fields); the silence goes (the
+        // QUALITY-75 alarm pattern, extended to the fence seam). The
+        // visibility half of the rule lives in Entry: this shape never publishes.
+        if (self::openerWithoutCloser($raw)) {
+            Log::warning(sprintf(
+                'ContentReader: the frontmatter fence opens but never closes in %s — the file reads as field-less and does not publish',
+                $source ?? 'inline content'
+            ));
+        }
+
         // The hard cut (FORMAT-04): no fence at byte 0 means no fields. The
         // `===` fallback left the runtime; un-migrated content is unreadable
         // by design and the window is one command wide (content:migrate).
@@ -78,6 +95,22 @@ class ContentReader
     public static function hasFence(string $raw): bool
     {
         return preg_match(self::FENCE, self::stripBom($raw)) === 1;
+    }
+
+    /**
+     * True when the file OPENS the fence at byte 0 but never closes it —
+     * the ambiguous shape the decided rule (alarm + skip, never
+     * reinterpret) refuses (FORMAT-08, issue #572). Neither door decides this from its own copy: the runtime
+     * alarms on it (read(), above) and the migration converter refuses on
+     * it (ContentMigrator), both asking THIS class, the way hasFence() is
+     * already asked. The opener is the FENCE regex's own left edge; the
+     * shape is opener-and-not-fence, so a closer at EOF (the \z edge)
+     * never lands here.
+     */
+    public static function openerWithoutCloser(string $raw): bool
+    {
+        $raw = self::stripBom($raw);
+        return preg_match('/\A---[ \t]*\r?\n/', $raw) === 1 && !self::hasFence($raw);
     }
 
     /**

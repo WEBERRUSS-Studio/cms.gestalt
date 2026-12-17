@@ -50,6 +50,23 @@ class ContentMigrator
             return 'skipped';
         }
 
+        // FORMAT-08 (issue #572), the ambiguous-shape rule — the decided
+        // shape is neither frontmatter nor legacy — the legacy reader's
+        // BLOCKS regex matches only `===` blocks, and everything before the
+        // first marker, the frontmatter side, would be discarded while the
+        // run reported planned/migrated. The migration window is exactly
+        // where a half-written file bites (the state FORMAT-04's tripwires
+        // exist for), so this door refuses the shape instead of reclassifying
+        // it: alarm + 'failed', nothing written. The converter asks the
+        // reader for the shape, the way it already asks hasFence().
+        if (ContentReader::openerWithoutCloser($raw)) {
+            Log::warning(sprintf(
+                'content:migrate refused %s — the frontmatter fence opens but never closes; the legacy conversion would discard the frontmatter side, and the half-written file needs a repair, not a migration',
+                $path
+            ));
+            return 'failed';
+        }
+
         $fields = LegacyFormatReader::read($raw);
         if ($fields === []) {
             // No `===` blocks: pure markdown or empty — nothing to convert,
