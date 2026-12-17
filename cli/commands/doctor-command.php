@@ -159,6 +159,7 @@ class DoctorCommand extends Command
 
         $scheduled = 0;
         $overdue = [];
+        $unparseable = [];
         $oldest = 0;
 
         foreach (Collection::all() as $collection) {
@@ -168,8 +169,24 @@ class DoctorCommand extends Command
                 }
                 $scheduled++;
 
-                $at = PublishScheduledCommand::parseDueAt((string) $entry->get('publish_at', ''));
-                if ($at === null || $at > $now) {
+                $raw = (string) $entry->get('publish_at', '');
+                $at = PublishScheduledCommand::parseDueAt($raw);
+                if ($at === null) {
+                    // OPR-16 (issue #548): null is TWO shapes. Empty is the
+                    // genuinely undated arm — the cron command names those in
+                    // its own summary, and this gate does not punish it.
+                    // A PRESENT value that never parses marks an entry
+                    // scheduled that can NEVER fire — the shipped gate
+                    // skipped it in green silence (OPS-FS-5). It fails here,
+                    // naming the entry and the raw value: the value is the
+                    // diagnosis (0068's discipline caps the list, not the
+                    // name).
+                    if (trim($raw) !== '') {
+                        $unparseable[] = sprintf('%s/%s (publish_at: "%s")', $collection->name(), $entry->slug(), $raw);
+                    }
+                    continue;
+                }
+                if ($at > $now) {
                     continue;
                 }
                 if ($now - $at > $grace) {
@@ -179,18 +196,19 @@ class DoctorCommand extends Command
             }
         }
 
-        if ($overdue === []) {
+        if ($overdue === [] && $unparseable === []) {
             return ['ok' => true, 'lines' => ['Scheduled publishing: OK — '
                 . ($scheduled === 0
                     ? 'no scheduled entries (the cron leg has nothing to run)'
                     : "{$scheduled} scheduled entr" . ($scheduled === 1 ? 'y' : 'ies') . ", none more than {$grace}s overdue")]];
         }
 
-        $hb = json_decode((string) @file_get_contents(PublishScheduledCommand::heartbeatPath()), true);
-        $last = is_array($hb) ? (int) ($hb['last_run'] ?? 0) : 0;
+        $lines = [];
+        if ($overdue !== []) {
+            $hb = json_decode((string) @file_get_contents(PublishScheduledCommand::heartbeatPath()), true);
+            $last = is_array($hb) ? (int) ($hb['last_run'] ?? 0) : 0;
 
-        return ['ok' => false, 'lines' => [
-            sprintf(
+            $lines[] = sprintf(
                 'FAIL — publish:scheduled leg is not keeping up: %d entr%s more than %ds overdue (oldest %ds): %s%s',
                 count($overdue),
                 count($overdue) === 1 ? 'y' : 'ies',
@@ -198,11 +216,23 @@ class DoctorCommand extends Command
                 $oldest,
                 implode(', ', array_slice($overdue, 0, 8)),
                 count($overdue) > 8 ? ' (+more)' : ''
-            ),
-            $last === 0
+            );
+            $lines[] = $last === 0
                 ? '  no heartbeat on record (' . PublishScheduledCommand::heartbeatPath() . '): the cron line has never run'
-                : sprintf('  heartbeat: last run %ds ago — the cron line is missing, disabled, or failing', $now - $last),
-        ]];
+                : sprintf('  heartbeat: last run %ds ago — the cron line is missing, disabled, or failing', $now - $last);
+        }
+        if ($unparseable !== []) {
+            $lines[] = sprintf(
+                'FAIL — publish:scheduled leg carries entries that can never fire: %d scheduled entr%s with an unparseable publish_at: %s%s',
+                count($unparseable),
+                count($unparseable) === 1 ? 'y' : 'ies',
+                implode(', ', array_slice($unparseable, 0, 8)),
+                count($unparseable) > 8 ? ' (+more)' : ''
+            );
+            $lines[] = '  the value never parsed — set an ISO datetime (YYYY-MM-DDTHH:MM) or the entry stays scheduled forever';
+        }
+
+        return ['ok' => false, 'lines' => $lines];
     }
 
     /**
