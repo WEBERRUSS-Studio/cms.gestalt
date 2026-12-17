@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use gestalt\Auth;
 use gestalt\Collection;
+use gestalt\CollectionConfig;
 use gestalt\Csrf;
 use gestalt\ManagedMode;
 use gestalt\RateLimiter;
@@ -46,9 +47,6 @@ if (!RateLimiter::attempt('collection-update', 30, 60)) {
 }
 
 $name     = Sanitizer::slug($request->post('name', ''));
-$title    = Sanitizer::string($request->post('title', ''), 255);
-$template = Sanitizer::string($request->post('template', ''), 255);
-$entryTemplate = Sanitizer::string($request->post('entryTemplate', ''), 255);
 
 if ($name === '') {
     jsonApiError('Collection name is required.', 400, ['name' => 'A collection name is required.']);
@@ -64,14 +62,16 @@ if (!$collection) {
 }
 
 // The request values, as the transport received them. Presence matters: a
-// missing softDeletes must not read as false.
-$input = [
-    'name' => $title,
-    'template' => $template,
-    'entryTemplate' => $entryTemplate,
+// missing softDeletes must not read as false. The capped-string trio is the
+// shared module rule — every write door routes the same cap through it, the
+// door never restates it (QUALITY-100).
+$input = CollectionConfig::sanitizeStrings([
+    'name' => (string) $request->post('title', ''),
+    'template' => (string) $request->post('template', ''),
+    'entryTemplate' => (string) $request->post('entryTemplate', ''),
     'fields' => $request->post('fields', null),
     'blueprint' => $request->post('blueprint', null),
-];
+]);
 if ($request->post('softDeletes', null) !== null) {
     $input['softDeletes'] = $request->post('softDeletes');
 }
