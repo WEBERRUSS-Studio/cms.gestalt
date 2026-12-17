@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace gestalt;
 
 /**
- * gestalt - application Container
+ * gestalt - application bootstrap and configuration locator.
  *
- * Central bootstrap and dependency container.
- * Provides singleton access to application-wide services,
- * configuration, and utility methods.
+ * Owns the loaded site configuration (dot-path reads through config()), the
+ * environment answers, and the i18n pair (locale/translate). The app() and
+ * config() helpers land here. It carries no service container: a set/get/has
+ * trio with zero callers was retired along with the DI promise it advertised
+ * (QUALITY-103) — if DI becomes a real need, it is decided then, with callers
+ * in the same change.
  */
 class Application
 {
@@ -19,14 +22,6 @@ class Application
      * @var self|null
      */
     protected static ?self $instance = null;
-
-    /**
-     * Dependency container storage.
-     * Each entry is either ['instance' => $value] or ['factory' => $closure].
-     *
-     * @var array<string, array{instance?: mixed, factory?: callable}>
-     */
-    protected array $container = [];
 
     /**
      * application configuration.
@@ -91,61 +86,6 @@ class Application
             self::$instance = new self();
         }
         return self::$instance;
-    }
-
-    /**
-     * Bind a value into the container.
-     * If the value is a callable (closure), it will be stored as a factory
-     * and resolved lazily on first access (PSR-11 style).
-     *
-     * @param string $key The container key.
-     * @param mixed $value The value or factory closure to store.
-     */
-    public function set(string $key, mixed $value): void
-    {
-        // If it's a callable (closure), store as factory
-        if ($value instanceof \Closure || is_callable($value)) {
-            $this->container[$key] = ['factory' => $value];
-        } else {
-            $this->container[$key] = ['instance' => $value];
-        }
-    }
-
-    /**
-     * Resolve a value from the container.
-     * Resolves factory closures lazily and caches the resolved instance.
-     *
-     * @param string $key The container key.
-     * @param mixed $default Default value if key is missing.
-     * @return mixed The stored value or the default.
-     */
-    public function get(string $key, mixed $default = null): mixed
-    {
-        if (!$this->has($key)) {
-            return $default;
-        }
-
-        $service = $this->container[$key];
-        // Resolve factory if needed
-        if (isset($service['factory'])) {
-            $result = ($service['factory'])();
-            // cache the resolved instance
-            $this->container[$key] = ['instance' => $result];
-            return $result;
-        }
-
-        return $service['instance'];
-    }
-
-    /**
-     * Check if a key exists in the container.
-     *
-     * @param string $key The container key.
-     * @return bool True if the key exists.
-     */
-    public function has(string $key): bool
-    {
-        return array_key_exists($key, $this->container);
     }
 
     /**
