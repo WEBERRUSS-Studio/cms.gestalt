@@ -190,6 +190,7 @@ function apiSpecRefusalExample(string $window): array
             }
             $example[$key] = match ($key) {
                 'redirect' => '<the installation base URL>/panel/',
+                'errors' => [],
                 'rate_limit' => [
                     'endpoint' => '<the rate-limited path>',
                     'retry_after' => '<unix timestamp>',
@@ -421,6 +422,8 @@ function apiSpecBuild(): array
                         'errors' => ['type' => 'array', 'items' => ['type' => 'string']],
                         'fieldErrors' => ['type' => 'object', 'additionalProperties' => ['type' => 'array', 'items' => ['type' => 'string']]],
                         'redirect' => ['type' => 'string', 'description' => 'The auth gate\'s 401 only: the installation base URL plus /panel/ — where the human authenticates. The panel\'s own 401 navigation carries a richer return URL; the member is the integrator\'s door.'],
+                        'rate_limit' => ['type' => 'object', 'description' => 'The global limiter\'s 429 only (core/security/ratelimiter.php): the limited path and the unix second its bucket empties. It rides BESIDE errors, never instead of it (PRD-06, issue #578).', 'properties' => ['endpoint' => ['type' => 'string'], 'retry_after' => ['type' => 'integer']]],
+                        'retryAfter' => ['type' => 'integer', 'description' => 'The login gate\'s 429 only: the unix second its per-address bucket empties — the named door for a client to schedule the retry.'],
                     ],
                     'additionalProperties' => true,
                 ],

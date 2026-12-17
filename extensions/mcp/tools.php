@@ -51,7 +51,7 @@ const MCP_LIST_MAX_LIMIT = 100;
  */
 function mcp_refuse(string $message): never
 {
-    jsonApiResponse(['success' => false, 'message' => $message], 403);
+    jsonApiResponse(['success' => false, 'message' => $message, 'errors' => []], 403);
 }
 
 /**

@@ -40,7 +40,7 @@ Csrf::require();
 
 // Rate limit: 30 attempts per 60 seconds
 if (!RateLimiter::attempt('file-delete', 30, 60)) {
-    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
+    jsonApiError('Too many requests.', 429);
 }
 
 $filename = validateFilename($request->post('_filename', '') ?? '');

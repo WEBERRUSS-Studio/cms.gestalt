@@ -151,7 +151,7 @@ final class McpEndpointTest extends TestCase
             . $tokenLine
             . $serverLines
             . "\$_POST = json_decode(\$argv[3], true) ?: [];\n"
-            . "register_shutdown_function(function () { echo \"\\nSTATUS:\" . (http_response_code() ?: 200); });\n"
+            . "register_shutdown_function(function () { echo \"\\nSTATUS:\" . (http_response_code() ?: 200) . \"\\nHEADERS:\" . json_encode(headers_list()); });\n"
             . "require \$argv[1] . '/extensions/mcp/api.php';\n"
         );
 
@@ -169,14 +169,19 @@ final class McpEndpointTest extends TestCase
         fclose($pipes[2]);
         proc_close($process);
 
-        if (!preg_match('/\nSTATUS:(\d+)\s*$/', $out, $m)) {
+        if (!preg_match('/\nSTATUS:(\d+)/', $out, $m, PREG_OFFSET_CAPTURE)) {
             $this->fail("the child produced no STATUS line: {$out}");
         }
-        $rawBody = substr($out, 0, -strlen($m[0]));
+        $rawBody = substr($out, 0, $m[0][1]);
+        $headers = [];
+        if (preg_match('/\nHEADERS:(.*)$/', $out, $hm) === 1) {
+            $headers = json_decode($hm[1], true) ?: [];
+        }
         return [
-            'status' => (int) $m[1],
+            'status' => (int) $m[1][0],
             'body' => json_decode($rawBody, true) ?: [],
             'raw' => $rawBody,
+            'headers' => $headers,
         ];
     }
 
@@ -483,6 +488,14 @@ final class McpEndpointTest extends TestCase
 
         $this->assertSame(429, $response['status']);
         $this->assertSame(false, $response['body']['success'] ?? null);
+
+        // PRD-06 (issue #578): the catalogue §7 sentence "the house shape"
+        // now holds on the wire — the ONE envelope body. (The header leg of
+        // the same sentence is pinned at source level in
+        // LimiterEnvelopeGateTest: this harness is the CLI SAPI, where
+        // header()/headers_list() carry nothing to measure.)
+        $this->assertArrayHasKey('errors', $response['body'], 'the 429 answers the ONE envelope');
+        $this->assertSame([], $response['body']['errors']);
     }
 
     public function testAnIndefiniteMcpTokenIsRefusedAtTheEndpoint(): void

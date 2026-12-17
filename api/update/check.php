@@ -29,7 +29,7 @@ Csrf::require();
 $userId = session_id();
 $rateKey = 'update_check_' . $userId;
 if (!RateLimiter::attempt($rateKey, UPDATE_CHECK_MAX_ATTEMPTS, UPDATE_CHECK_WINDOW)) {
-    jsonApiResponse(['success' => false, 'message' => 'Too many requests. Please wait before checking for updates again.'], 429);
+    jsonApiError('Too many requests. Please wait before checking for updates again.', 429);
 }
 
 $request = Request::create();

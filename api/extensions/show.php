@@ -27,7 +27,7 @@ Auth::requirePermission('admin');
 $userId = session_id();
 $rateKey = 'extension_show_' . $userId;
 if (!RateLimiter::attempt($rateKey, EXTENSION_SHOW_MAX_ATTEMPTS, EXTENSION_SHOW_WINDOW)) {
-    jsonApiResponse(['success' => false, 'message' => 'Too many requests. Please wait before checking extension details again.'], 429);
+    jsonApiError('Too many requests. Please wait before checking extension details again.', 429);
 }
 
 try {

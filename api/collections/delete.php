@@ -34,7 +34,7 @@ Csrf::require();
 
 // Rate limit: 10 attempts per 60 seconds (strict — deletion is destructive)
 if (!RateLimiter::attempt('collection-delete', 10, 60)) {
-    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
+    jsonApiError('Too many requests.', 429);
 }
 
 $name = Sanitizer::slug($request->post('_name', $request->post('name', '')));

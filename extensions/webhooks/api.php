@@ -59,7 +59,9 @@ Auth::requirePermission('admin');
 Csrf::require();
 
 if (!RateLimiter::attempt('webhooks:write', 20, 60)) {
-    webhooks_api_send(['success' => false, 'message' => 'Rate limited, slow down.'], 429);
+    // PRD-06 (issue #578): the limiter refusal leaves through the house
+    // door — the ONE envelope, not the helper's bare success/message.
+    jsonApiError('Rate limited, slow down.', 429);
 }
 
 $action = (string) ($_POST['action'] ?? '');

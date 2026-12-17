@@ -28,7 +28,7 @@ Csrf::require();
 
 // Rate limit: 10 attempts per 15 minutes (strict — user deletion is sensitive)
 if (!RateLimiter::attempt('user-delete', 10, 900)) {
-    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
+    jsonApiError('Too many requests.', 429);
 }
 
 // The panel's api.delete() helper prefixes every field with "_", so only

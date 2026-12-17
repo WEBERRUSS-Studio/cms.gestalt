@@ -33,7 +33,7 @@ ManagedMode::requireOff();
 $userId = session_id();
 $rateKey = 'update_rollback_' . $userId;
 if (!RateLimiter::attempt($rateKey, UPDATE_ROLLBACK_MAX_ATTEMPTS, UPDATE_ROLLBACK_WINDOW)) {
-    jsonApiResponse(['success' => false, 'message' => 'Too many requests. Please wait before rolling back updates again.'], 429);
+    jsonApiError('Too many requests. Please wait before rolling back updates again.', 429);
 }
 
 $request = Request::create();

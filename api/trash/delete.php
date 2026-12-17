@@ -44,7 +44,7 @@ if ($slug === '') {
 
 // Rate limit: 30 permanent deletes per 60 seconds
 if (!RateLimiter::attempt('trash-delete', 30, 60)) {
-    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
+    jsonApiError('Too many requests.', 429);
 }
 
 Auth::requireResourcePermission('collection', $collectionName);

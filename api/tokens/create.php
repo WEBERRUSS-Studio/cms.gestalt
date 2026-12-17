@@ -36,7 +36,7 @@ Csrf::require();
 
 // Rate limit: 10 creations per 60 seconds
 if (!RateLimiter::attempt('token-create', 10, 60)) {
-    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
+    jsonApiError('Too many requests.', 429);
 }
 
 $name = $request->post('name', '');

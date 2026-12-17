@@ -54,9 +54,13 @@ if ($validator->fails()) {
 // one bucket, so the first five failed attempts anywhere lock out everyone.
 $rateKey = 'login:' . RateLimiter::clientIp();
 if (!RateLimiter::attempt($rateKey, 5, 300)) {
+    // PRD-06 (issue #578): the ONE envelope — errors rides, retryAfter
+    // stays the login gate's NAMED optional member (the OpenAPI schema
+    // names it next to rate_limit and redirect).
     jsonApiResponse([
         'success' => false,
         'message' => 'Too many login attempts. Please try again later.',
+        'errors' => [],
         'retryAfter' => RateLimiter::resetTime($rateKey)
     ], 429);
 }

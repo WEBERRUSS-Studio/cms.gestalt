@@ -70,7 +70,7 @@ if (empty($slug)) {
 
 // Rate limit: 60 attempts per 60 seconds
 if (!RateLimiter::attempt('page-update', 60, 60)) {
-    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
+    jsonApiError('Too many requests.', 429);
 }
 
 $site = new Site();

@@ -48,7 +48,7 @@ Csrf::require();
 // limit. The tripwire reads this file for the first call-shaped mention of the
 // delegation, so prose here names it without the call parentheses.
 if (!RateLimiter::attempt('file-upload', 20, 60)) {
-    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
+    jsonApiError('Too many requests.', 429);
 }
 
 if (!isset($_FILES['file']) || $_FILES['file']['error'] !== UPLOAD_ERR_OK) {
