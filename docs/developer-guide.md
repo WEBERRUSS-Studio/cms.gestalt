@@ -609,6 +609,26 @@ applier uses — behind the named `migrate:run` door. **The panel door stays clo
 on the filesystem and the terminal; the panel's update endpoints keep
 returning 403 on a managed install, and nothing here reopens them.
 
+**Reversing the git-deploy** — the sequence has a written way back
+(UPDATE-04), the same legs as the deploy in reverse:
+
+```
+git log --oneline -5        # or git reflog — name the pre-pull commit
+git reset --hard <pre-pull-commit>
+# restart the PHP process pool — a reversal is a file swap like the deploy;
+# with validate_timestamps=0 the old code stays served until the pool turns
+php cli/gestalt update:status   # smoke reversed: the OLD version, no pending migrations
+```
+
+The content half is a named fork, not a silent default: `git reset`
+moves code only — `content/.migrations.json` and any content a migration in
+the window changed stay forward; the record speaks forward only and no door
+lowers it. No content mutation in the window: nothing further (the record
+entries are inert against the older tree). Migrated content: restore the
+backup's content half or accept the forward-migrated state — the operator's
+call. The smoke leg re-walks as it opened: site renders, panel loads,
+`doctor` green, `update:status` names the old version.
+
 ### The operator's runtime rules
 
 Measured rules for the terminal channel — recorded here because the
