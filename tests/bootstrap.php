@@ -94,6 +94,28 @@ if (!defined('TESTS_DIR')) {
     define('CACHE_DIR', $cacheScratch);
     $remove($cacheScratch);
 
+    // QUALITY-105 (issue #557, ONB-FS-7): tests/tmp/ is suite scratch — the
+    // run starts clean. Measured on the campaign checkout: 173 entries, 160
+    // of them fixture residue (bp-*.json, cli-structure-*, release-artifact-
+    // *) that no teardown ever removed; re-measured while pinning, ONE green
+    // StructureCommandTest run added 28 more — growth is not crash-only.
+    // Per-test tearDown was not chosen: a killed run never reaches one, and
+    // the loose-scratch writers keep arriving — the rule lands once here.
+    // Unconditional, TESTS_KEEP_TMP aside: the flag keeps THIS run's content
+    // scratch for inspection, not the previous runs' garbage. The three
+    // homes below are the infrastructure this bootstrap itself manages —
+    // content/.cache were just rebuilt, tmp/site holds the site-config
+    // isolation (SITE_CONFIG_FILE, managed/trust flags) rebuilt per run.
+    $tmpRoot = TESTS_DIR . '/tmp';
+    foreach (scandir($tmpRoot) ?: [] as $entry) {
+        if ($entry === '.' || $entry === '..'
+            || in_array($entry, ['content', '.cache', 'site'], true)) {
+            continue;
+        }
+        $path = $tmpRoot . '/' . $entry;
+        is_dir($path) ? $remove($path) : @unlink($path);
+    }
+
     // Forked children inherit this shutdown handler (CacheTest forks eight of
     // them). A child must not tear down the tree its parent is still reading —
     // and eight siblings deleting the same directories raced each other into an
