@@ -19,6 +19,32 @@ use gestalt\utils\YamlParser;
 class CollectionConfig
 {
     /**
+     * The config keys a write door carries as length-capped strings — ONE rule
+     * for every door (QUALITY-100, issue #566): the trio used to be restated
+     * at api/collections/update.php and at the CLI's collection:config, the
+     * sharing kept only as a comment. A cap changed at one door then silently
+     * weakens the other; here the (key, cap) pair has one home, next to the
+     * merge() and save() this class already owns. Sanitizer::string is the
+     * single sink (trim, tag-strip, mb_substr).
+     *
+     * Presence semantics belong to each door's transport — a key the door did
+     * not send stays unsent, it is never invented here (C44's lesson).
+     *
+     * @param array<string,mixed> $input raw door input
+     * @return array<string,mixed> the same input with the trio sanitized
+     */
+    public static function sanitizeStrings(array $input): array
+    {
+        foreach (['name', 'template', 'entryTemplate'] as $key) {
+            if (array_key_exists($key, $input)) {
+                $input[$key] = Sanitizer::string((string) $input[$key], 255);
+            }
+        }
+
+        return $input;
+    }
+
+    /**
      * Merge a save onto the config the file already holds.
      *
      * The config the file holds is the base of this write (C44). What sat here

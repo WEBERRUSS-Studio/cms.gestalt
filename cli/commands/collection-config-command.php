@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace gestalt\CLI;
 
 use gestalt\Collection;
+use gestalt\CollectionConfig;
 use gestalt\Log;
-use gestalt\Sanitizer;
 
 /**
  * collection:config — the collection-config door on the terminal (Decision
@@ -88,14 +88,14 @@ class CollectionConfigCommand extends Command
             return 1;
         }
 
-        // The endpoint's validation rules (api/collections/update.php): the
-        // display title and the two template pointers are length-capped
-        // strings. The CLI shares them so it is never the weakest write path.
-        $sanitized = [
-            'name' => Sanitizer::string((string) ($input['name'] ?? ''), 255),
-            'template' => Sanitizer::string((string) ($input['template'] ?? ''), 255),
-            'entryTemplate' => Sanitizer::string((string) ($input['entryTemplate'] ?? ''), 255),
-        ];
+        // The capped-string trio is the shared module rule both write doors
+        // route through — the CLI is never the weakest write path because it
+        // runs the same code, not because it copies the caps (QUALITY-100).
+        $sanitized = CollectionConfig::sanitizeStrings([
+            'name' => (string) ($input['name'] ?? ''),
+            'template' => (string) ($input['template'] ?? ''),
+            'entryTemplate' => (string) ($input['entryTemplate'] ?? ''),
+        ]);
         // The structured and flag values carry through with presence semantics
         // (a missing softDeletes must not read as false — C44).
         foreach (['fields', 'blueprint'] as $key) {
