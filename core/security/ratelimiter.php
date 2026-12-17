@@ -26,9 +26,7 @@ class RateLimiter
      */
     private const CLEANUP_MIN_INTERVAL = 300;
 
-    /**
-     * Rate limiter statistics.
-     */
+    /** Rate limiter statistics. */
     private static array $stats = [
         'total_requests' => 0,
         'allowed' => 0,
@@ -37,16 +35,12 @@ class RateLimiter
     ];
 
     /**
-     * Check if an endpoint should be rate limited and return rate limit info.
-     *
-     * @param string $endpoint The endpoint identifier (e.g., 'pages.show', 'entries.create').
-     * @param bool $isWrite Whether this is a write operation.
-     * @return array{allowed: bool, limit: int, remaining: int, reset: int, retryAfter?: int}
+     * The per-address front of the limiter: keys the endpoint to the client
+     * address (C37) and counts it. @return array{allowed: bool, limit: int, remaining: int, reset: int, retryAfter?: int}
      */
     public static function check(string $endpoint, bool $isWrite = false): array
     {
         self::$stats['total_requests']++;
-
         $ip = self::clientIp();
         $key = $ip . ':' . $endpoint;
 
@@ -59,6 +53,17 @@ class RateLimiter
             $window = self::DEFAULT_READ_WINDOW;
         }
 
+        return self::checkBucket($key, $limit, $window);
+    }
+
+    /**
+     * check()'s counting half, on the caller's own key: named buckets (the MCP
+     * call leg, issue #578) answer with the SAME info, so applyHeaders and the
+     * 429 body answer identically everywhere.
+     * @return array{allowed: bool, limit: int, remaining: int, reset: int, retryAfter?: int}
+     */
+    public static function checkBucket(string $key, int $limit, int $window): array
+    {
         // Check if rate limited
         $allowed = self::attempt($key, $limit, $window);
         $remaining = max(0, $limit - count(self::getCurrentTimestamps($key, $window)));
@@ -71,9 +76,7 @@ class RateLimiter
             self::$stats['blocked']++;
         }
 
-        // The rate_limits directory must not grow monotonically: cleanup() is
-        // correct but had no production caller, so every key ever rate-limited
-        // left a file behind forever (C18).
+        // The rate_limits directory must not grow monotonically (C18).
         self::maybeCleanup();
 
         $result = [
@@ -122,6 +125,7 @@ class RateLimiter
         echo json_encode([
             'success' => false,
             'message' => 'Too many requests. Please try again later.',
+            'errors' => [], // ONE envelope (issue #578); rate_limit rides beside it
             'rate_limit' => [
                 'endpoint' => $endpoint,
                 'retry_after' => self::resetTime(self::clientIp() . ':' . $endpoint, $window),

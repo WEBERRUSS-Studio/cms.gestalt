@@ -35,7 +35,7 @@ Auth::requirePermission('page.create');
 
 // Rate limiting: 10 bulk operations per minute (stricter due to multi-processing)
 if (!RateLimiter::attempt('page-bulk-translate', 10, 60)) {
-    jsonApiResponse(['success' => false, 'message' => 'Too many requests. Please try again later.'], 429);
+    jsonApiError('Too many requests. Please try again later.', 429);
 }
 
 // Parse and validate input

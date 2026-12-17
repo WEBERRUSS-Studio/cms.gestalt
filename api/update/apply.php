@@ -33,7 +33,7 @@ ManagedMode::requireOff();
 $userId = session_id();
 $rateKey = 'update_apply_' . $userId;
 if (!RateLimiter::attempt($rateKey, UPDATE_APPLY_MAX_ATTEMPTS, UPDATE_APPLY_WINDOW)) {
-    jsonApiResponse(['success' => false, 'message' => 'Too many requests. Please wait before applying updates again.'], 429);
+    jsonApiError('Too many requests. Please wait before applying updates again.', 429);
 }
 
 $request = Request::create();

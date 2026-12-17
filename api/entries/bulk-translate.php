@@ -27,7 +27,7 @@ Csrf::require();
 
 // Rate limit: 10 bulk operations per 60 seconds
 if (!RateLimiter::attempt('entry-bulk-translate', 10, 60)) {
-    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
+    jsonApiError('Too many requests.', 429);
 }
 
 $collectionName = Sanitizer::slug($request->post('collection', $request->get('collection', '')));

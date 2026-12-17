@@ -220,6 +220,9 @@ final class McpPermissionSlipTest extends TestCase
         );
         $this->assertSame(403, $refused['status'], $refused['raw']);
         $this->assertSame(false, $refused['body']['success'] ?? null);
+        // PRD-06 (issue #578): the ONE envelope — the mcp_refuse 403 carries
+        // the errors member like every other refusal.
+        $this->assertArrayHasKey('errors', $refused['body'], 'the refusal answers the ONE envelope');
     }
 
     public function testRoleWithoutScopeHidesAndRefusesTheWriteTools(): void

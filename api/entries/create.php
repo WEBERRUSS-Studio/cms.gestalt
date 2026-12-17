@@ -111,7 +111,7 @@ Auth::requireResourcePermission('collection', $collectionName);
 
 // Rate limit: 60 attempts per 60 seconds
 if (!RateLimiter::attempt('entry-create', Config::RATE_LIMIT_API, Config::RATE_LIMIT_API_WINDOW)) {
-    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
+    jsonApiError('Too many requests.', 429);
 }
 
 $collection = Collection::findByName($collectionName);

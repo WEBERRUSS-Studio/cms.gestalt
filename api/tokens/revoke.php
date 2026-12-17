@@ -32,7 +32,7 @@ if ($request->method() !== 'POST') {
 Csrf::require();
 
 if (!RateLimiter::attempt('token-revoke', 30, 60)) {
-    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
+    jsonApiError('Too many requests.', 429);
 }
 
 $tokenId = $request->post('token_id', '');

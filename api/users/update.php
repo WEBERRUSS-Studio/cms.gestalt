@@ -28,7 +28,7 @@ Csrf::require();
 
 // Rate limit: 10 attempts per 15 minutes (strict — user modification is sensitive)
 if (!RateLimiter::attempt('user-update', 10, 900)) {
-    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
+    jsonApiError('Too many requests.', 429);
 }
 
 $username = Sanitizer::string($request->post('username', ''), 64);

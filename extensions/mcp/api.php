@@ -189,8 +189,13 @@ if (Auth::isApiTokenAuth()) {
 
 // 7. The endpoint's own bucket (the bootstrap's global per-path limit stays
 // on top of it — defense in depth, measured in the endpoint's pins).
-if (!RateLimiter::attempt(MCP_RATE_BUCKET, 30, 60)) {
-    jsonApiResponse(['success' => false, 'message' => 'Rate limited, slow down.'], 429);
+// PRD-06 (issue #578): the house shape for real — the same headers every
+// limiter answer carries and the ONE envelope body. checkBucket is the
+// named-bucket twin of check(): the bucket (key, 30/60) is unchanged.
+$mcpRate = RateLimiter::checkBucket(MCP_RATE_BUCKET, 30, 60);
+RateLimiter::applyHeaders($mcpRate);
+if (!$mcpRate['allowed']) {
+    jsonApiError('Rate limited, slow down.', 429);
 }
 
 // 8. The body and the method headers (catalog §3): Mcp-Method must match
