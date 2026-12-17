@@ -294,6 +294,15 @@ class Revision
     /**
      * Get all revisions for an entry, sorted by version descending.
      *
+     * QUALITY-95 (issue #554, DATA-FS-7): the walk degrades per snapshot
+     * and alarms — the QUALITY-75 posture moved to the revision boundary.
+     * Shipped, the FIRST unreadable or unparseable snapshot threw and the
+     * API catch answered a generic 500 with no log line: one corrupt byte
+     * erased the whole history in silence. Now a snapshot this reader
+     * cannot read is skipped, the readable ones render, and each skip is
+     * LOUD exactly once, naming the file — the repair target (an internal
+     * path, not entry content).
+     *
      * @param Collection $collection The collection the entry belongs to.
      * @param string $entrySlug The slug of the entry.
      * @return array<int, self> Array of revision instances sorted by version descending.
@@ -312,11 +321,13 @@ class Revision
                 $filePath = $revisionDir . '/' . $file;
                 $raw = @file_get_contents($filePath);
                 if ($raw === false) {
-                    throw new \RuntimeException('Cannot read revision file: ' . $filePath);
+                    self::alarmUnreadableSnapshot($collection->slug(), $entrySlug, $filePath, 'cannot read');
+                    continue;
                 }
                 $data = json_decode($raw, true);
-                if ($data === null) {
-                    throw new \RuntimeException('Invalid revision data in file: ' . $filePath);
+                if (!is_array($data)) {
+                    self::alarmUnreadableSnapshot($collection->slug(), $entrySlug, $filePath, 'is not valid JSON');
+                    continue;
                 }
                 if (isset($data['version'])) {
                     $revisions[] = self::fromArray($data);
@@ -330,6 +341,18 @@ class Revision
         });
 
         return $revisions;
+    }
+
+    /**
+     * The one alarm line for the degrade arms (QUALITY-95): named once per
+     * bad snapshot, naming collection, entry and file — the repair target.
+     */
+    private static function alarmUnreadableSnapshot(string $collectionSlug, string $entrySlug, string $filePath, string $why): void
+    {
+        Log::error(
+            "Revision snapshot {$why}: {$filePath} (collection {$collectionSlug}, entry {$entrySlug}) — "
+            . 'the history walk skipped it; the readable snapshots still render'
+        );
     }
 
     /**
