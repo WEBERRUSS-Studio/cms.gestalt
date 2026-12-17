@@ -47,6 +47,7 @@ if ($collectionName === '') {
     jsonApiError('collection name is required.', 400, ['collection' => 'A collection name is required.']);
 }
 
+// The resource scope: outside the caller’s permission block this answers 403.
 Auth::requireResourcePermission('collection', $collectionName);
 
 $collection = Collection::findByName($collectionName);

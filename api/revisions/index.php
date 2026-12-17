@@ -36,6 +36,7 @@ if ($type === 'page') {
     }
 
     try {
+        // The resource scope: outside the caller’s permission block this answers 403.
         Auth::requireResourcePermission('page', $slug);
 
         $site = new Site();

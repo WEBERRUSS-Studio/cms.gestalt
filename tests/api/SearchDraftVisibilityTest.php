@@ -16,8 +16,10 @@ use PHPUnit\Framework\TestCase;
  * authenticated search path flips publishedOnly(false), scoped to the
  * caller's permissions — the resource model's own boundary (the gate the
  * entries API enforces): a caller sees the unpublished entries of the
- * collections they may edit; collections outside their permissions stay
- * published-only.
+ * collections they may edit. SEC-17 (#570) closed the scoping half's wrong
+ * reading: a collection outside the caller's permissions does not stay
+ * "published-only" in the list — it is filtered out before the scan, the
+ * same boundary the sibling listings apply.
  *
  * This test pins both halves of the boundary through the real endpoint in
  * a child process (ContentBundleEndpointsTest's mechanics): the flip works
@@ -132,7 +134,10 @@ final class SearchDraftVisibilityTest extends TestCase
     public function testTheRestrictedCallerSeesTheirOwnDraftsAndNoOneElses(): void
     {
         // eddie: `news` open, `legal` closed. The boundary: the unpublished
-        // entries of `news` ride the flip; `legal` stays published-only.
+        // entries of `news` ride the flip; `legal` contributes nothing at
+        // all — the resource layer filters before the scan (SEC-17 #570;
+        // this pin carried `legal-published` until that row closed the
+        // cross-collection read like the sibling listings do).
         $response = $this->spawn('eddie', 'redakteur');
 
         $this->assertSame(200, $response['status']);
@@ -142,28 +147,31 @@ final class SearchDraftVisibilityTest extends TestCase
         sort($slugs);
         $this->assertSame(
             [
-                'legal-published',
                 'news-draft',
                 'news-published',
                 'news-scheduled',
             ],
             $slugs,
-            'the restricted caller sees their own drafts — and no one else\'s'
+            'the restricted caller sees their own drafts — and no one else\'s, in any status'
         );
-        $this->assertSame(4, $response['body']['data']['total_hits']);
+        $this->assertSame(3, $response['body']['data']['total_hits']);
     }
 
-    public function testThePublishedFloorIsUnchangedForTheLockedCollection(): void
+    public function testTheLockedCollectionContributesNothing(): void
     {
-        // The boundary's other half, named as its own pin: for a collection
-        // outside the caller's permissions, the standing published-only
-        // behaviour is the behaviour — the flip never leaks across it.
+        // The other half of the boundary, restated by SEC-17 (issue #570):
+        // this pin used to assert `legal-published` WAS in the list — the
+        // published floor for locked collections. That half of EDT-11 read
+        // its own boundary wrong: the gate it cites (the entries API) 403s
+        // the whole collection, it does not degrade it to published-only.
+        // Naming the shape at a sibling answers 403; the search list now
+        // agrees: no row, no excerpt, no title.
         $response = $this->spawn('eddie', 'redakteur');
 
         $slugs = array_column($response['body']['data']['results'], 'slug');
         $this->assertNotContains('legal-draft', $slugs);
         $this->assertNotContains('legal-scheduled', $slugs);
-        $this->assertContains('legal-published', $slugs);
+        $this->assertNotContains('legal-published', $slugs, 'a blocked collection is absent from search, not published-only');
     }
 
     /**

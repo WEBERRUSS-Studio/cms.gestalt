@@ -38,6 +38,7 @@ if ($name === '') {
 }
 
 // Check resource-based permission (non-admin users can only access allowed collections)
+// The resource scope: outside the caller’s permission block this answers 403.
 Auth::requireResourcePermission('collection', $name);
 
 $collection = Collection::findByName($name);
