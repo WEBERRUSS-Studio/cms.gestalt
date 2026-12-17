@@ -758,7 +758,12 @@ final class StructureCommandTest extends TestCase
         return $name;
     }
 
-    /** A blueprint JSON file in the scratch tree, removed with the run's tmp. */
+    /**
+     * A blueprint JSON file in the scratch tree. It is NOT removed with the
+     * (the shutdown handler knows only tmp/content and tmp/.cache — an older
+     * comment claimed otherwise); it stands until the next run's bootstrap
+     * sweep (QUALITY-105, issue #557).
+     */
     private function blueprintFile(array $contents): string
     {
         $file = TESTS_DIR . '/tmp/bp-' . $this->suffix . '-' . substr(md5(serialize($contents)), 0, 6) . '.json';
