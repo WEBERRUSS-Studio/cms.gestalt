@@ -37,6 +37,7 @@ if ($locale !== null) {
 }
 
 $site = new Site();
+// The resource scope: outside the caller’s permission block this answers 403.
 Auth::requireResourcePermission('page', $slug);
 
 $page = $site->find($slug);

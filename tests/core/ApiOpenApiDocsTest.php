@@ -202,9 +202,12 @@ final class ApiOpenApiDocsTest extends TestCase
                 "{$path}: the global limiter answers 429 (api/bootstrap.php wires it over every path)"
             );
 
-            // The permission gate: only files calling requirePermission can
-            // reach a 403 — and when they do, the contract names the
-            // permission it refuses on.
+            // The permission gates: only files calling requirePermission or
+            // requireResourcePermission can reach a 403 — and when they do,
+            // the contract names what it refuses on. (requireResourcePermission
+            // joined with SEC-17 #570: the resource scope refuses at
+            // api/search.php's GET — the builder already emits that 403 with
+            // the scope wording.)
             $body = (string) file_get_contents(self::ROOT . '/' . $file);
             if (preg_match("/Auth::requirePermission\('([^']+)'\)/", $body, $m) === 1) {
                 $this->assertArrayHasKey('403', $responses, "{$path}: the permission gate answers 403");
@@ -212,6 +215,12 @@ final class ApiOpenApiDocsTest extends TestCase
                     $m[1],
                     (string) ($responses['403']['description'] ?? ''),
                     "{$path}: the 403 names the permission it refuses on ({$m[1]})"
+                );
+            } elseif (preg_match('/Auth::requireResourcePermission\(/', $body) === 1) {
+                $this->assertArrayHasKey(
+                    '403',
+                    $responses,
+                    "{$path}: the resource-scope gate answers 403 for a named resource outside the caller's block"
                 );
             } else {
                 $this->assertArrayNotHasKey(

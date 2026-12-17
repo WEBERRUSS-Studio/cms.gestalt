@@ -64,6 +64,11 @@ final class ResourcePermissionGateTest extends TestCase
             }
         }
 
+        // SEC-17: api/search.php sits at the top level and resolves a named
+        // collection (?collection=) plus the cross-collection read — the scan
+        // family is the resource-naming shape, not the directory layout.
+        $files[] = 'api/search.php';
+
         sort($files);
 
         return $files;

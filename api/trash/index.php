@@ -29,6 +29,7 @@ $page = max(1, (int) $request->get('page', 1));
 $limit = min(100, max(1, (int) $request->get('limit', 20)));
 
 if ($collectionName !== '') {
+    // The resource scope: outside the caller’s permission block this answers 403.
     Auth::requireResourcePermission('collection', $collectionName);
 
     $collection = Collection::findByName($collectionName);

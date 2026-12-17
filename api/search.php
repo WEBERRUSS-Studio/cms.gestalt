@@ -51,7 +51,18 @@ $dateFrom = $request->get('from', '');
 $dateTo = $request->get('to', '');
 
 // Get collections to search
+// The resource boundary first, at both shapes (SEC-17, issue #570). A named
+// collection answers the same 403 the entries siblings answer for the same
+// shape — before the 404, after the measured empty-term 400. The
+// cross-collection search filters: a collection the caller may not touch
+// contributes NOTHING to the list. EDT-11 (#530) had consulted the resource
+// layer as a draft-visibility dial and kept blocked collections visible
+// published-only — that half is superseded here: the gate its own record
+// cites (the entries API) refuses the whole collection, it does not degrade
+// it. The headline half stands: every surviving collection is searched with
+// publishedOnly(false), so authors find their own drafts.
 if ($collectionName !== '') {
+    Auth::requireResourcePermission('collection', $collectionName);
     $collection = Collection::findByName($collectionName);
     if (!$collection) {
         jsonApiResponse([
@@ -61,7 +72,10 @@ if ($collectionName !== '') {
     }
     $collections = [$collection];
 } else {
-    $collections = Collection::all();
+    $collections = array_values(array_filter(
+        Collection::all(),
+        static fn ($collection): bool => Auth::hasResourcePermission('collection', $collection->slug())
+    ));
 }
 
 // Run the search through the site surface — the module applies the parsed
@@ -74,35 +88,14 @@ if ($collectionName !== '') {
 // own scheduled/draft content got a neutral empty state. The recorded
 // decision: the authenticated search path flips publishedOnly(false), scoped
 // to the caller's permissions — the resource model's own boundary (the gate
-// the entries API enforces): a caller sees the unpublished entries of the
-// collections they may edit; collections outside their permissions stay
-// published-only. Two disjoint scans (each entry scanned exactly once),
-// merged by relevance — each set's total_hits honest in the caller's visible
-// world. The empty-term 400 and the collection 404 keep their measured order
-// above; this decision runs after them.
-$editable = [];
-$locked = [];
-foreach ($collections as $collection) {
-    if (Auth::hasResourcePermission('collection', $collection->slug())) {
-        $editable[] = $collection;
-    } else {
-        $locked[] = $collection;
-    }
-}
-
+// the entries API enforces). With SEC-17's filter above, the scoping and the
+// flip agree at last: every collection that reaches the scan is one the
+// caller may edit, so one publishedOnly(false) pass covers both decisions —
+// the second (locked, published-only) scan had nothing left to cover.
 $fetchLimit = $limit * 3;
-$allResults = [];
-$totalHits = 0;
-foreach ([[$editable, false], [$locked, true]] as [$set, $onlyPublished]) {
-    if ($set === []) {
-        continue;
-    }
-    $found = Site::search($set, $rawQuery, $field, $dateFrom, $dateTo, $fetchLimit, $onlyPublished);
-    $allResults = array_merge($allResults, $found->toArray());
-    $totalHits += $found->getTotalHits();
-}
-// The merged window keeps Search's own relevance order across the two sets.
-usort($allResults, fn (array $a, array $b) => $b['score'] <=> $a['score']);
+$found = Site::search($collections, $rawQuery, $field, $dateFrom, $dateTo, $fetchLimit, false);
+$allResults = $found->toArray();
+$totalHits = $found->getTotalHits();
 
 // Apply pagination offset and limit
 $paginatedResults = array_slice($allResults, ($page - 1) * $limit, $limit);

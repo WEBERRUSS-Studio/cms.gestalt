@@ -363,6 +363,21 @@
                             }
                         }
                     },
+                    "403": {
+                        "description": "Authenticated, but the permission \"collection.view\" refuses (the permission gate: core/security/auth-permissions.php).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Insufficient privileges.",
+                                    "errors": "<value>"
+                                }
+                            }
+                        }
+                    },
                     "404": {
                         "description": "The named resource does not exist (or is not visible).",
                         "content": {
@@ -385,21 +400,6 @@
                                     "message": "Authentication required.",
                                     "errors": "<value>",
                                     "redirect": "<the installation base URL>/panel/"
-                                }
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "Authenticated, but the permission \"collection.view\" refuses (the permission gate: core/security/auth-permissions.php).",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorEnvelope"
-                                },
-                                "example": {
-                                    "success": false,
-                                    "message": "Insufficient privileges.",
-                                    "errors": "<value>"
                                 }
                             }
                         }
@@ -608,6 +608,21 @@
                             }
                         }
                     },
+                    "403": {
+                        "description": "Authenticated, but the permission \"entry.view\" refuses (the permission gate: core/security/auth-permissions.php).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Insufficient privileges.",
+                                    "errors": "<value>"
+                                }
+                            }
+                        }
+                    },
                     "404": {
                         "description": "The named resource does not exist (or is not visible).",
                         "content": {
@@ -630,21 +645,6 @@
                                     "message": "Authentication required.",
                                     "errors": "<value>",
                                     "redirect": "<the installation base URL>/panel/"
-                                }
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "Authenticated, but the permission \"entry.view\" refuses (the permission gate: core/security/auth-permissions.php).",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorEnvelope"
-                                },
-                                "example": {
-                                    "success": false,
-                                    "message": "Insufficient privileges.",
-                                    "errors": "<value>"
                                 }
                             }
                         }
@@ -791,6 +791,21 @@
                             }
                         }
                     },
+                    "403": {
+                        "description": "Authenticated, but the permission \"entry.view\" refuses (the permission gate: core/security/auth-permissions.php).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Insufficient privileges.",
+                                    "errors": "<value>"
+                                }
+                            }
+                        }
+                    },
                     "404": {
                         "description": "The named resource does not exist (or is not visible).",
                         "content": {
@@ -813,21 +828,6 @@
                                     "message": "Authentication required.",
                                     "errors": "<value>",
                                     "redirect": "<the installation base URL>/panel/"
-                                }
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "Authenticated, but the permission \"entry.view\" refuses (the permission gate: core/security/auth-permissions.php).",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorEnvelope"
-                                },
-                                "example": {
-                                    "success": false,
-                                    "message": "Insufficient privileges.",
-                                    "errors": "<value>"
                                 }
                             }
                         }
@@ -1119,6 +1119,21 @@
                             }
                         }
                     },
+                    "403": {
+                        "description": "Authenticated, but the permission \"page.view\" refuses (the permission gate: core/security/auth-permissions.php).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Insufficient privileges.",
+                                    "errors": "<value>"
+                                }
+                            }
+                        }
+                    },
                     "404": {
                         "description": "The named resource does not exist (or is not visible).",
                         "content": {
@@ -1141,21 +1156,6 @@
                                     "message": "Authentication required.",
                                     "errors": "<value>",
                                     "redirect": "<the installation base URL>/panel/"
-                                }
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "Authenticated, but the permission \"page.view\" refuses (the permission gate: core/security/auth-permissions.php).",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorEnvelope"
-                                },
-                                "example": {
-                                    "success": false,
-                                    "message": "Insufficient privileges.",
-                                    "errors": "<value>"
                                 }
                             }
                         }
@@ -1347,6 +1347,16 @@
                     },
                     "400": {
                         "description": "The request is malformed (a named required value is missing).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Authenticated, but the permission or resource scope refuses.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2532,6 +2542,16 @@
                             }
                         }
                     },
+                    "403": {
+                        "description": "Authenticated, but the permission or resource scope refuses.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        }
+                    },
                     "404": {
                         "description": "The named resource does not exist (or is not visible).",
                         "content": {
@@ -2711,6 +2731,16 @@
                     },
                     "400": {
                         "description": "The request is malformed (a named required value is missing).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Authenticated, but the permission or resource scope refuses.",
                         "content": {
                             "application/json": {
                                 "schema": {
