@@ -63,6 +63,14 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
      */
     protected string $rawHash = '';
 
+    /**
+     * The opener-without-closer fence shape (FORMAT-08, issue #572 —
+     * the read skipped it (with the reader's alarm) and the entry must not
+     * publish as a plausible empty skeleton. Set on parse, carried through
+     * the entry cache; isPublished() is the door.
+     */
+    protected bool $fenceBroken = false;
+
     public function __construct(string $directory, string $filename, ?Collection $collection = null, ?string $locale = null)
     {
         $this->directory = rtrim($directory, '/\\');
@@ -91,9 +99,15 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
         // validator (the legacy mtime shape) is rejected and replaced.
         if (cache_enabled()) {
             $cached = cache()->get($cacheKey);
-            if (is_array($cached) && isset($cached['fields'], $cached['v'])) {
+            // FORMAT-08 (issue #572) grew the payload one key: 'fb' is the
+            // opener-without-closer flag, and a cache entry without it is
+            // the legacy shape this method has always rejected and replaced
+            // (QUALITY-58's precedent) — so the deploy re-parses once and
+            // the broken-fence gate cannot be starved by a pre-deploy cache.
+            if (is_array($cached) && isset($cached['fields'], $cached['v'], $cached['fb'])) {
                 if ($cached['v'] === contentFileValidator($this->getFilePath())) {
                     $this->fields = $cached['fields'];
+                    $this->fenceBroken = (bool) $cached['fb'];
                     $this->exists = true;
                     return;
                 }
@@ -117,6 +131,7 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
                 cache()->set($cacheKey, [
                     'fields' => $this->fields,
                     'v' => $this->rawHash,
+                    'fb' => $this->fenceBroken,
                 ]);
             }
         }
@@ -206,6 +221,12 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
         // last-resort branch this replaces (a field named after the file's
         // first line for content carrying no blocks) is gone with the copies
         // it shared with: content without the fence reads as no fields.
+        //
+        // FORMAT-08 (issue #572), the ambiguous-shape rule: the opener-without-
+        // shape is remembered here because the visibility half of the rule
+        // lives at this door — isPublished() refuses it. The reader owns the
+        // alarm; neither door keeps its own copy of the shape test.
+        $this->fenceBroken = ContentReader::openerWithoutCloser($raw);
         $this->fields = ContentReader::read($raw, $filePath);
     }
 
@@ -414,6 +435,16 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
 
     public function isPublished(): bool
     {
+        // FORMAT-08 (issue #572): the ambiguous fence shape
+        // carries no readable status — the default would publish an empty
+        // skeleton through the manifest, the freeze and the route. The
+        // third answer: not published, loudly (the reader alarmed at the
+        // read). status() still reports the field default on purpose: the
+        // visibility gate is THIS method, not the field.
+        if ($this->fenceBroken) {
+            return false;
+        }
+
         return strtolower($this->get('status', 'published')) === 'published';
     }
 
