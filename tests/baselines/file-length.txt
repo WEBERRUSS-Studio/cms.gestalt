@@ -507,7 +507,11 @@ panel/js/components/entryActions.js 664
 # (opcacheExtensionLoaded()) joined the gate that consumes it: the
 # registration-name fix (OPS-FS-3) needs the resolution nameable to be
 # pinned; the same split-the-checks-file debt carries it.
-core/cli/doctor-checks.php 666
+# 2026-12-16: OPR-17 — 666 → 712. The size arm and its human-bytes door
+# joined the retention leg that answers them (OPS-FS-7); the age arm grew
+# the lines-array shape so both arms speak in one sentence set. Same
+# split-the-checks debt.
+core/cli/doctor-checks.php 712
 # 2026-12-15: QUALITY-76 — router.php 570 → 686. The page-cache seam
 # landed in the router's page branch: the freshness
 # constants, the content-identity validator (pageCacheEtag) and the
