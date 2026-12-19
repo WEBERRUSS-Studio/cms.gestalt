@@ -27,11 +27,9 @@ use PHPUnit\Framework\TestCase;
  * tightening it means counting raw output per entry, a follow-up if the
  * debt ever demands it.
  *
- * Skip shape (QUALITY-09's): the ci-php image bakes vendor/ at build time,
- * so on a runner whose image predates composer.lock there is no phpstan —
- * the test says so and skips instead of pretending. The CI job carries the
- * same posture; the image rebuild is the operator act the lock change
- * needs anyway.
+ * Fail-closed shape (REL-V-03): a required runner without its vendored
+ * analyzer fails instead of skipping. CI installs from composer.lock before
+ * this test runs; a missing tool is a broken gate, not a successful result.
  */
 final class StaticAnalysisGateTest extends TestCase
 {
@@ -70,10 +68,7 @@ final class StaticAnalysisGateTest extends TestCase
     public function testTheGateRunsCleanOnTheTree(): void
     {
         if (!file_exists(self::PHPSTAN)) {
-            $this->markTestSkipped(
-                'PHPStan not vendored — the runner image predates composer.lock; '
-                . 'rebuild ci/php-ci.Dockerfile (ARCH-01). The gate runs wherever phpstan is present.'
-            );
+            $this->fail('PHPStan is required after composer install; refusing a vacuous green gate.');
         }
 
         $result = $this->runPhpstan([]);
@@ -118,10 +113,7 @@ final class StaticAnalysisGateTest extends TestCase
     public function testTheGateIsNotVacuousABrokenProviderContractFailsIt(): void
     {
         if (!file_exists(self::PHPSTAN)) {
-            $this->markTestSkipped(
-                'PHPStan not vendored — the runner image predates composer.lock; '
-                . 'rebuild ci/php-ci.Dockerfile (ARCH-01).'
-            );
+            $this->fail('PHPStan is required for the non-vacuity probe; refusing to skip.');
         }
 
         // The row's own example, as a scratch fixture: a class that answers
