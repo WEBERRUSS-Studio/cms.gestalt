@@ -20,6 +20,9 @@
 (() => {
 	// ── Confirmation Dialog ─────────────────────────────────────
 
+	// Each opening invalidates enrichment belonging to the previous opening.
+	let confirmGeneration = 0;
+
 	/**
 	 * Focus trap for a modal dialog (QUALITY-46 F2/F3): while `dialog` is
 	 * open, Tab cycles inside its focusables and Escape calls `onEscape`.
@@ -71,6 +74,7 @@
 	 */
 	window.showConfirm = (message, title = i18n.t("confirm-title"), enrichment = null) =>
 		new Promise((resolve) => {
+			const generation = ++confirmGeneration;
 			const dialog = document.getElementById("confirm-dialog");
 			const titleEl = document.getElementById("confirm-title");
 			const msgEl = document.getElementById("confirm-message");
@@ -93,13 +97,17 @@
 			// dialog does not wait for it (the audit measured the silent
 			// fetches before the restore confirm). A failed fetch keeps the
 			// standing sentence (EDT-06's rule); a late arrival after the
-			// dialog closed is dropped. The default (null) keeps every
-			// existing caller byte-identical.
+			// dialog closed or a newer opening superseded it is dropped. The
+			// default (null) keeps every existing caller byte-identical.
 			if (typeof enrichment === "function") {
 				Promise.resolve()
 					.then(enrichment)
 					.then((suffix) => {
-						if (suffix && !dialog.classList.contains("is-hidden")) {
+						if (
+							generation === confirmGeneration &&
+							suffix &&
+							!dialog.classList.contains("is-hidden")
+						) {
 							msgEl.textContent = `${message} ${suffix}`;
 						}
 					})
