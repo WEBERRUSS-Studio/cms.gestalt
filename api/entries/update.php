@@ -272,6 +272,9 @@ if ($slug !== null && trim($slug) !== '' && trim($slug) !== $currentSlug) {
     // path — checking the new path's (empty) state would conflict every
     // rename against its own precondition. Rename stays 0036 semantics.
     $success = $entry->saveAs($newFilename, $data);
+    if (is_array($success) && isset($success['conflict']['slug'])) {
+        jsonApiError('Entry slug is already in use.', 409, ['slug' => 'This slug belongs to another entry.']);
+    }
     if (is_array($success) && isset($success['conflict'])) {
         // Decision 0063: field-aware collision — no write, no revision. The
         // answer carries what changed, the current state, and a fresh claim

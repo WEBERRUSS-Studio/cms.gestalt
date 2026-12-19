@@ -27,18 +27,38 @@ trait CollectionCreate
         $date = $data['date'] ?? date('Y-m-d');
         $slug = preg_replace('/[^a-z0-9_-]/', '-', strtolower($data['slug'] ?? $data['title']));
         $slug = trim($slug, '-');
+        $locale = $data['locale'] ?? null;
 
-        // QUALITY-92 (issue #574): the identity claim becomes a gate HERE.
-        // Revisions key on (collection, slug), so a slug may name ONE entry
-        // in a collection — the de-collision that used to look only at the
-        // same-day FILENAME now asks the SLUG across the whole collection
-        // (every date, every locale variant), and a slug whose revision
-        // family outlived its entry (the recorded delete posture) is taken
-        // too: a new entry must never inherit a dead entry's history. The
-        // counter mechanism is the one this method already had — the scope
-        // of what it asks is what the identity decision changes.
-        // Translation shares its slug by design (Entry::cloneToLocale), and
-        // does not pass through this door.
+        // The check, the de-collision and the first write are one critical
+        // section. A per-file lock cannot help here: concurrent creators use
+        // different dates and therefore different files.
+        $result = $this->withEntryWriteLock(
+            fn(): Entry => $this->createReserved($data, $date, $slug, $locale)
+        );
+        if (!$result instanceof Entry) {
+            throw new \RuntimeException('Entry could not be created: collection write lock unavailable');
+        }
+        return $result;
+    }
+
+    /**
+     * Run an identity-changing operation under the collection's write lock.
+     * The lock is fail-closed; callers must not treat a missing lock as a
+     * successful reservation.
+     */
+    public function withEntryWriteLock(callable $mutator): mixed
+    {
+        return withCollectionWriteLock($this->directory, $mutator);
+    }
+
+    private function createReserved(array $data, string $date, string $slug, mixed $locale): Entry
+    {
+        // QUALITY-92 (issue #574): revisions key on (collection, slug), so a
+        // slug may name ONE entry in a collection. Translation shares its slug
+        // by design through Entry::cloneToLocale(), which does not pass this
+        // door. The scan is deliberately not the cached base-entry listing:
+        // locale-only files are absent from that listing but still occupy the
+        // revision key.
         $candidate = $slug;
         $counter = 1;
         while ($this->entrySlugTaken($candidate)) {
@@ -47,7 +67,6 @@ trait CollectionCreate
         }
         $slug = $candidate;
 
-        $locale = $data['locale'] ?? null;
         $defaultLocale = config('locale.default_locale', 'en');
         $availableLocales = config('locale.available_locales', ['en']);
         $localeSuffix = '';
@@ -64,12 +83,7 @@ trait CollectionCreate
 
         $entry = new Entry($this->directory, $filename, $this);
         $result = $entry->save($data);
-
         if ($result !== true) {
-            // Entry::save() returns a validation array on failure — truthy, but no
-            // file was written. Returning the entry anyway made every caller
-            // (api/entries/duplicate.php among them) report a successful create
-            // for an entry that does not exist.
             $errors = is_array($result) ? ($result['errors'] ?? []) : [];
             throw new \Exception(
                 'Entry could not be created: ' . ($errors ? implode('; ', (array) $errors) : 'write failed')
@@ -79,25 +93,28 @@ trait CollectionCreate
     }
 
     /**
-     * Is this entry slug claimed in this collection? Two answers, one rule
-     * (QUALITY-92, issue #574): an entry carries it — any date, any locale
-     * variant (findBySlug matches the parsed slug, which is what revisions
-     * key on); or its revision FAMILY outlives it — the delete posture keeps
-     * snapshots, and a new entry created onto that slug would be served the
-     * dead entry's history as its own.
+     * Is this slug claimed by an entry file or a surviving revision family?
+     * The file scan includes locale variants and bypasses the entry-list
+     * cache. $exceptFilename excludes the source of a rename; revision
+     * families are ignored only when the rename keeps its own slug.
      */
-    private function entrySlugTaken(string $slug): bool
+    public function entrySlugTaken(string $slug, ?string $exceptFilename = null, bool $includeRevisions = true): bool
     {
-        if ($this->entries()->findBySlug($slug) !== null) {
-            return true;
+        if (is_dir($this->directory)) {
+            foreach (new \DirectoryIterator($this->directory) as $file) {
+                if ($file->isDot() || $file->isDir() || $file->getExtension() !== 'md') {
+                    continue;
+                }
+                if ($exceptFilename !== null && $file->getFilename() === $exceptFilename) {
+                    continue;
+                }
+                if (EntryFilename::parse($file->getFilename())['slug'] === $slug) {
+                    return true;
+                }
+            }
         }
 
-        // The family question goes through the Revision surface, not a raw
-        // path: the StorageBoundaryTest rule (this file names no storage
-        // constant) and Revision::count IS the question — a family with
-        // snapshots can be inherited, an empty stale directory carries
-        // nothing to inherit.
-        return Revision::count($this, $slug) > 0;
+        return $includeRevisions && Revision::count($this, $slug) > 0;
     }
 
     /**

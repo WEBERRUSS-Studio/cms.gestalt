@@ -183,6 +183,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **Core mechanics no longer name the content domain — the boundary-test allow-list is empty** (PILLAR-08, Groups B+C).
 
 ### Fixed
+- **Entry identity is reserved atomically — concurrent creates cannot share a slug, locale-only files reserve their family, and renaming onto an occupied slug returns 409 without touching either file** (QUALITY-92; issue #590).
 - **Revision restore confirmations no longer accept stale enrichment after cancel or rapid reopen** (UX-V-02; issue #588).
 - **Trash load failures no longer look like an empty trash or a successful zero-item deletion** (UX-V-01; issue #586).
 - **Required CI analysis fails closed when PHPStan or PHPUnit is missing — green logs name the candidate and the analyzer invocation** (REL-V-03; issue #584).

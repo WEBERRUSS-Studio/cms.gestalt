@@ -238,23 +238,60 @@ trait EntryWrite
             }
         }
 
-        // Capture the old path before the filename changes. The old file is only
-        // removed AFTER the new file has been written successfully, so a failed
-        // save (disk full, permissions) can never lose the entry.
         $oldPath = $this->exists ? $this->getFilePath() : null;
-        $nameChanges = $oldPath !== null && $oldPath !== ($this->directory . '/' . basename($newFilename));
+        $newFilename = basename($newFilename);
+        $nameChanges = $oldPath !== null && $oldPath !== ($this->directory . '/' . $newFilename);
 
-        $this->filename = basename($newFilename);
-        $this->slug = $this->parseFilename($this->filename)['slug'];
+        if ($nameChanges && $this->collection !== null) {
+            // Occupancy, the target write and removal of the source are one
+            // collection-level critical section. Otherwise a create can take
+            // the target between the check and the rename.
+            $result = $this->collection->withEntryWriteLock(
+                fn() => $this->saveAsAt($newFilename, $data, $oldPath, true)
+            );
+            return $result === false ? false : $result;
+        }
 
+        return $this->saveAsAt($newFilename, $data, $oldPath, false);
+    }
+
+    private function saveAsAt(string $newFilename, array $data, ?string $oldPath, bool $checkIdentity): bool|array
+    {
+        $newSlug = EntryFilename::parse($newFilename)['slug'];
+        if ($checkIdentity && $this->collection !== null) {
+            $taken = $this->collection->entrySlugTaken(
+                $newSlug,
+                $oldPath !== null ? basename($oldPath) : null,
+                $newSlug !== $this->slug
+            );
+            if ($taken) {
+                return ['conflict' => ['slug' => $newSlug]];
+            }
+        }
+
+        $oldFilename = $this->filename;
+        $oldSlug = $this->slug;
+        $this->filename = $newFilename;
+        $this->slug = $newSlug;
         $result = $this->save($data, true); // already validated above
 
-        if ($nameChanges && $result === true && file_exists($oldPath)) {
+        if ($result !== true) {
+            // A refused write must not leave the in-memory entry pointing at
+            // the target while its source is still on disk.
+            $this->filename = $oldFilename;
+            $this->slug = $oldSlug;
+            return $result;
+        }
+
+        // The old file is removed only after the new file was written. A
+        // failed save (disk full, permissions, identity conflict) loses no
+        // entry and leaves the occupant untouched.
+        if ($oldPath !== null && $oldPath !== ($this->directory . '/' . $this->filename) && file_exists($oldPath)) {
             if (!@unlink($oldPath)) {
                 Log::warning('saveAs: failed to remove old entry file', ['old' => $oldPath]);
             }
         }
 
-        return $result;
+        return true;
     }
 }
