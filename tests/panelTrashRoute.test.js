@@ -24,25 +24,9 @@ const path = require("path");
 const MODULE_PATH = path.join(__dirname, "..", "panel", "js", "routes", "trash.js");
 const source = fs.readFileSync(MODULE_PATH, "utf8");
 
-function extractFunction(name) {
-	const at = source.indexOf(`function ${name}(`);
-	if (at === -1) throw new Error(`${name}() is missing from routes/trash.js`);
-	let depth = 0;
-	let started = false;
-	for (let i = at; i < source.length; i++) {
-		const ch = source[i];
-		if (ch === "{") {
-			depth++;
-			started = true;
-		} else if (ch === "}") {
-			depth--;
-			if (started && depth === 0) return source.slice(at, i + 1);
-		}
-	}
-	throw new Error(`${name}() braces never balanced`);
-}
-
-const register = new Function("return " + extractFunction("register"))();
+const register = new Function(
+	`${source.replace("export function register", "function register")}\nreturn register;`,
+)();
 
 const TRASH_ITEMS = [
 	{
@@ -181,6 +165,26 @@ describe("/trash route module", () => {
 		expect(ctx.store.set).toHaveBeenLastCalledWith("loading", false);
 	});
 
+	test("a store-recorded load failure is not rendered as an empty trash", async () => {
+		const ctx = buildCtx({
+			store: {
+				can: jest.fn(() => true),
+				get: jest.fn((key) => (key === "error" ? "boom" : null)),
+				set: jest.fn(),
+				loadTrash: jest.fn(async () => []),
+			},
+		});
+		const [reg] = captureHandler(ctx);
+		await reg.handler();
+		const [el, html] = ctx.safeRender.mock.calls[0];
+		expect(el).toBe(ctx.contentArea);
+		expect(html).toContain("alert-error");
+		expect(html).not.toContain('data-i18n="heading.trash_empty"');
+		expect(ctx.i18n.t).toHaveBeenCalledWith("error.failed_load_trash", {
+			error: "boom",
+		});
+	});
+
 	test("error path: safeRender with the catalog error, loading flag still cleared", async () => {
 		const ctx = buildCtx({
 			store: {
@@ -197,6 +201,7 @@ describe("/trash route module", () => {
 		const [el, html] = ctx.safeRender.mock.calls[0];
 		expect(el).toBe(ctx.contentArea);
 		expect(html).toContain("alert-error");
+		expect(html).not.toContain('data-i18n="heading.trash_empty"');
 		expect(ctx.i18n.t).toHaveBeenCalledWith("error.failed_load_trash", { error: "boom" });
 		expect(ctx.store.set).toHaveBeenLastCalledWith("loading", false);
 	});

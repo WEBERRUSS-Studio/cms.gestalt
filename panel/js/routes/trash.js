@@ -13,6 +13,15 @@
  * same-origin module fetch.
  */
 
+// loadTrash keeps its legacy empty-array error result; do not mistake that
+// result for a confirmed empty trash in this view.
+const loadTrashOrThrow = async (store) => {
+	const items = await store.loadTrash("");
+	const error = store.get("error");
+	if (error) throw new Error(error);
+	return items;
+};
+
 export function register(router, ctx) {
 	const {
 		store,
@@ -45,7 +54,7 @@ export function register(router, ctx) {
 		store.set("loading", true);
 
 		try {
-			const trashItems = await store.loadTrash("");
+			const trashItems = await loadTrashOrThrow(store);
 			let html = "";
 
 			if (trashItems.length === 0) {

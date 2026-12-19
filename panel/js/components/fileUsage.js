@@ -211,6 +211,9 @@
 		try {
 			// reload trash to show current items, then delete each
 			const trashItems = await store.loadTrash("");
+			// Do not turn a failed load into a confirmed zero-item sweep.
+			const loadError = store.get("error");
+			if (loadError) throw new Error(loadError);
 			let deleted = 0;
 			let failed = 0;
 			for (const item of trashItems) {
