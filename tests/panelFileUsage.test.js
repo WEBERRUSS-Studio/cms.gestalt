@@ -127,6 +127,7 @@ beforeEach(() => {
 		{ collectionName: "", slug: "page-x" },
 	]);
 	global.store.set = jest.fn();
+	global.store.get = jest.fn(() => null);
 });
 
 /** A grid fixture: file items with usage badges + the filter controls. */
@@ -362,6 +363,24 @@ describe("the trash actions — confirm, act, navigate", () => {
 			"success",
 		);
 		expect(global.router.navigate).toHaveBeenCalledWith("/trash");
+	});
+
+	test("emptyTrashAll does not report success after a failed load", async () => {
+		global.store.loadTrash = jest.fn(async () => []);
+		global.store.get = jest.fn((key) => (key === "error" ? "boom" : null));
+
+		await registered.emptyTrashAll();
+
+		expect(global.store.deleteTrash).not.toHaveBeenCalled();
+		expect(window.showToast).toHaveBeenCalledWith(
+			"toast.failed_empty_trash",
+			"error",
+		);
+		expect(window.showToast).not.toHaveBeenCalledWith(
+			"Deleted 0 item(s) permanently.",
+			"success",
+		);
+		expect(global.router.navigate).not.toHaveBeenCalledWith("/trash");
 	});
 
 	// QUALITY-106: the UI lied about a destructive act — every delete 400ed on

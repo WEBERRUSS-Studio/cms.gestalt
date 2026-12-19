@@ -96,4 +96,18 @@ describe("store loadTrash — paging through the API cap (QUALITY-107)", () => {
 		expect(store.get("error")).toBe("boom");
 		expect(global.api.getTrash).toHaveBeenCalledTimes(1);
 	});
+
+	test("a rejected request retains the error instead of confirming an empty trash", async () => {
+		global.api = {
+			getTrash: jest.fn(async () => {
+				throw new Error("network down");
+			}),
+		};
+
+		const entries = await store.loadTrash("news");
+
+		expect(entries).toEqual([]);
+		expect(store.get("error")).toBe("network down");
+		expect(store.get("loading")).toBe(false);
+	});
 });

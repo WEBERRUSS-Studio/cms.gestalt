@@ -183,6 +183,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **Core mechanics no longer name the content domain — the boundary-test allow-list is empty** (PILLAR-08, Groups B+C).
 
 ### Fixed
+- **Trash load failures no longer look like an empty trash or a successful zero-item deletion** (UX-V-01; issue #586).
 - **Required CI analysis fails closed when PHPStan or PHPUnit is missing — green logs name the candidate and the analyzer invocation** (REL-V-03; issue #584).
 - **Release ZIPs contain only the tracked release payload — builder bookkeeping no longer appears as extra package members** (REL-V-02; issue #582).
 - **Release builds refuse a dirty source tree — modified, deleted, or untracked files can no longer produce an artifact whose provenance names a different `HEAD`** (REL-V-01; issue #580).
