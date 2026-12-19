@@ -104,6 +104,74 @@ final class UpdaterApplySideBehaviourTest extends TestCase
         $this->assertTrue($report['zipExists'], 'the refused package stays for inspection');
     }
 
+    // SEC-13 (issue #492): the sidecar is not optional — a package the download
+    // path never certified must refuse, not silently skip the integrity layer.
+    public function testAMissingSidecarRefusesBeforeAnyBackup(): void
+    {
+        $this->buildFixture();
+        $this->buildZipRaw('99.0.0', ['core/update-target.php' => " UPDATED"], sidecar: 'none');
+        $report = $this->runScenario("\$result = \$updater->applyUpdate('99.0.0');", requireZip: false);
+
+        $this->assertFalse($report['result']['success']);
+        $this->assertSame(
+            'Update package integrity check failed. The file may have been tampered with.',
+            $report['result']['message'],
+            'a package with no provable hash is refused like a tampered one'
+        );
+        $this->assertSame([], $report['backups'], 'the missing-sidecar refusal comes before any backup');
+        $this->assertTrue($report['zipExists'], 'the refused package stays for inspection');
+    }
+
+    // SEC-13: the staging name must not be guessable from the clock, and an
+    // existing path must never be reused as the staging directory.
+    public function testTheStagingNameComesFromACsprngNotFromTheClock(): void
+    {
+        $this->buildFixture();
+        $body = '$s = new \gestalt\UpdateStaging();'
+            . '$d = BASE_PATH . "/.stagtest";'
+            . '$a = $s->createStagingDir($d, "99.0.0");'
+            . '$b = $s->createStagingDir($d, "99.0.0");'
+            . '$result = ["a" => $a, "b" => $b];';
+        $report = $this->runScenario($body, requireZip: false);
+
+        $this->assertNotNull($report['result']['a']);
+        $this->assertNotNull($report['result']['b']);
+        $this->assertNotSame($report['result']['a'], $report['result']['b'], 'per-run names differ');
+        foreach (['a', 'b'] as $k) {
+            $this->assertMatchesRegularExpression(
+                '/^staging-99\.0\.0-[0-9a-f]{16}$/',
+                basename((string) $report['result'][$k]),
+                'the entropy half is 16 hex from random_bytes — the uniqid time shape ('
+                . '13 hex, clock-derived, guessable by a local writer) must not return'
+            );
+        }
+    }
+
+    // SEC-13: a release also swaps root files; the rollback must be able to
+    // restore them, so they join the backup scope.
+    public function testARootFileSwapIsBackedUpAndRollbackRestoresIt(): void
+    {
+        $this->buildFixture();
+        file_put_contents($this->fixture . '/index.php', "<?php // ROOT ORIGINAL\n");
+        $this->buildZip('99.0.0', [
+            'core/update-target.php' => "<?php // ADDED by the update\n",
+            'index.php' => "<?php // ROOT UPDATED\n",
+        ], sidecar: 'correct');
+
+        $body = "\$updater->applyUpdate('99.0.0');\n"
+            . "\$result = \$updater->rollback('0.1.0');";
+        $report = $this->runScenario($body);
+
+        $this->assertTrue($report['result']['success'], json_encode($report['result']));
+        $this->assertSame(
+            "<?php // ROOT ORIGINAL\n",
+            $report['rootIndex'],
+            'the swapped root file is restored from the backup — a rollback may not '
+            . 'leave a directory-tree from the old version under a root file from the new one'
+        );
+        $this->assertNotNull($report['backupRootIndex'], 'the root file is inside the backup scope');
+    }
+
     public function testTheZipExtensionRefusalComesBeforeAnyBackup(): void
     {
         // The mirror image: this refusal exists exactly when the extension is
@@ -386,7 +454,7 @@ final class UpdaterApplySideBehaviourTest extends TestCase
     }
 
     /** @param array<string,string> $entries filename => content */
-    private function buildZip(string $version, array $entries, ?string $sidecar = null): void
+    private function buildZip(string $version, array $entries, ?string $sidecar = 'correct'): void
     {
         if (!class_exists('ZipArchive')) {
             $this->markTestSkipped('ZipArchive not available in this PHP build (CI has it)');
@@ -430,9 +498,10 @@ final class UpdaterApplySideBehaviourTest extends TestCase
      * before it ever opens the archive — the bytes only need to be there.
      *
      * @param array<string,string> $entries
-     * @param string|null $sidecar 'correct' | 'tampered' | null (no sidecar)
+     * @param string|null $sidecar 'correct' (default — the flow's download step
+     *                             always writes one) | 'tampered' | 'none'
      */
-    private function buildZipRaw(string $version, array $entries, ?string $sidecar = null): void
+    private function buildZipRaw(string $version, array $entries, ?string $sidecar = 'correct'): void
     {
         $zipPath = $this->fixture . '/.updates/update-' . $version . '.zip';
         $local = '';
@@ -514,6 +583,8 @@ final class UpdaterApplySideBehaviourTest extends TestCase
                     && is_file(\$backups[0] . '/core/pre-update-marker.php'),
                 'preMarker' => \$read(BASE_PATH . '/core/pre-update-marker.php'),
                 'updateTarget' => \$read(BASE_PATH . '/core/update-target.php'),
+                'rootIndex' => \$read(BASE_PATH . '/index.php'),
+                'backupRootIndex' => \$backups !== [] ? \$read(\$backups[0] . '/index.php') : null,
                 'zipExists' => is_file(BASE_PATH . '/.updates/update-99.0.0.zip'),
                 'sidecarExists' => is_file(BASE_PATH . '/.updates/update-99.0.0.zip.sha256'),
                 'tokensMode' => is_file(BASE_PATH . '/content/api_tokens.json')

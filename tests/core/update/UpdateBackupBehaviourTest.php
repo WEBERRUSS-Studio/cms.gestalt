@@ -42,6 +42,11 @@ use gestalt\tests\TestCase;
  * write target (core/version.php) is saved and restored per test as well —
  * a failed or interrupted run must not leave its marker in the tree
  * (measured once: it did, and the next run then pinned the dirtied world).
+ * Since SEC-13 the round-trip's restore also re-writes the backup's root
+ * files (index.php, .htaccess, nginx.conf, composer.json) into the live
+ * checkout — measured inert: the checkout carries exactly those files, and
+ * the restore copies the tree's own bytes back byte-identical (git status
+ * clean after the suite, verified at the SEC-13 branch).
  */
 class UpdateBackupBehaviourTest extends TestCase
 {
@@ -142,6 +147,15 @@ class UpdateBackupBehaviourTest extends TestCase
 
         // The backup tree must never carry the backups themselves.
         self::assertDirectoryDoesNotExist($path . DIRECTORY_SEPARATOR . '.backups');
+
+        // The root files a release also swaps: in the scope, or a rollback
+        // after the swap restores a version mix (SEC-13).
+        foreach (['index.php', '.htaccess', 'nginx.conf', 'composer.json'] as $rootFile) {
+            self::assertFileExists(
+                $path . DIRECTORY_SEPARATOR . $rootFile,
+                "the backup must carry {$rootFile} — the rollback restores the whole swap, not half of it"
+            );
+        }
     }
 
     public function testTheRoundTripRestoresWhatTheBackupTook(): void

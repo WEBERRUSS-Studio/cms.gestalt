@@ -76,7 +76,6 @@ core/update/artifact-verifier.php::verify 63
 # 2026-12-09: QUALITY-08 apply-side cut — the three entries follow the bodies
 # to their new home (the stale-entry direction of the ratchet forces the swap;
 # an unnoticed duplicate or a lost entry both go red — split 7's precedent):
-core/update/update-backup.php::createBackup 52
 core/update/update-applier.php::downloadUpdate 81
 core/update/update-applier.php::isUserOwnedFile 58
 core/utils/path-validator.php::validate 91

@@ -23,12 +23,15 @@ path the next seams need.
 
 **`UpdateStaging::verifyPackage`** — the apply-side package checks up to
 extraction: SemVer shape, the downloaded file's presence, the TOCTOU sidecar
-(`.sha256` beside the zip, compared with `hash_equals`), and the ZIP-extension
-gate. A refusal is an answer, never an exception.
+(`.sha256` beside the zip, compared with `hash_equals` — REQUIRED since
+SEC-13: the download step writes it deliberately, so its absence means the
+bytes were never certified, and that refuses like a mismatch), and the
+ZIP-extension gate. A refusal is an answer, never an exception.
 
 **`UpdateStaging::createStagingDir`** — one directory per run
-(`staging-<version>-<uniqid>` under the updates dir), the only place Phase 1
-writes.
+(`staging-<version>-<16 hex from a CSPRNG>` under the updates dir — SEC-13:
+the clock-shaped name was guessable and the old creation reused a pre-existing
+path; `mkdir` checked, not silenced), the only place Phase 1 writes.
 
 **`UpdateStaging::stagePackage`** — Phase 1 proper: extract non-destructively.
 Per entry, the original's order decides: traversal/null-byte refusal, absolute
