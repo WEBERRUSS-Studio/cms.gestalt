@@ -74,6 +74,16 @@ command -v git >/dev/null 2>&1 \
 git -C "$APP_DIR" rev-parse --git-dir >/dev/null 2>&1 \
     || { echo "ERROR: $APP_DIR is not a git repository — refusing to guess what belongs in a release." >&2; exit 1; }
 
+# Provenance names HEAD, so the bytes archived below must come from that same
+# clean source state. Ignored installation state is deliberately not shown by
+# this status and remains outside the release boundary (Decision 0025).
+DIRTY="$(git -C "$APP_DIR" status --porcelain=v1 --untracked-files=all)"
+if [ -n "$DIRTY" ]; then
+    echo "ERROR: release build requires a clean source tree; commit or stash the changes first:" >&2
+    printf '%s\n' "$DIRTY" >&2
+    exit 1
+fi
+
 PRESENT="$STAGE/.release-files"
 MISSING="$STAGE/.release-files.missing"
 : > "$PRESENT"
