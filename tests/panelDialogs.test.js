@@ -225,6 +225,74 @@ describe("showConfirm — the enrichment slot (EDT-10)", () => {
 		);
 	});
 
+	test("a late enrichment cannot overwrite a reopened confirmation", async () => {
+		CONFIRM("confirm-dialog");
+		let resolveFirst;
+		let resolveSecond;
+		const first = window.showConfirm("First.", undefined, () => {
+			return new Promise((resolve) => {
+				resolveFirst = resolve;
+			});
+		});
+		await flush();
+		document.getElementById("confirm-cancel").click();
+		await expect(first).resolves.toBe(false);
+
+		const second = window.showConfirm("Second.", undefined, () => {
+			return new Promise((resolve) => {
+				resolveSecond = resolve;
+			});
+		});
+		await flush();
+		resolveFirst(" first late");
+		await flush();
+		expect(document.getElementById("confirm-message").textContent).toBe(
+			"Second.",
+		);
+
+		resolveSecond("second detail");
+		await flush();
+		expect(document.getElementById("confirm-message").textContent).toBe(
+			"Second. second detail",
+		);
+		document.getElementById("confirm-cancel").click();
+		await expect(second).resolves.toBe(false);
+	});
+
+	test("rapid cancel and reopen also invalidates the previous enrichment", async () => {
+		CONFIRM("confirm-dialog");
+		let resolveFirst;
+		let resolveSecond;
+		const first = window.showConfirm("First.", undefined, () => {
+			return new Promise((resolve) => {
+				resolveFirst = resolve;
+			});
+		});
+		await flush();
+		document.getElementById("confirm-cancel").click();
+
+		const second = window.showConfirm("Second.", undefined, () => {
+			return new Promise((resolve) => {
+				resolveSecond = resolve;
+			});
+		});
+		await flush();
+		resolveFirst(" first late");
+		await flush();
+		expect(document.getElementById("confirm-message").textContent).toBe(
+			"Second.",
+		);
+
+		resolveSecond("second detail");
+		await flush();
+		expect(document.getElementById("confirm-message").textContent).toBe(
+			"Second. second detail",
+		);
+		document.getElementById("confirm-cancel").click();
+		await expect(first).resolves.toBe(false);
+		await expect(second).resolves.toBe(false);
+	});
+
 	test("a failing enrichment keeps the standing sentence (EDT-06's rule)", async () => {
 		CONFIRM("confirm-dialog");
 		const p = window.showConfirm("Standing.", undefined, () =>
