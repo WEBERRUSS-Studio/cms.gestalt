@@ -183,6 +183,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **Core mechanics no longer name the content domain — the boundary-test allow-list is empty** (PILLAR-08, Groups B+C).
 
 ### Fixed
+- **Release ZIPs contain only the tracked release payload — builder bookkeeping no longer appears as extra package members** (REL-V-02; issue #582).
 - **Release builds refuse a dirty source tree — modified, deleted, or untracked files can no longer produce an artifact whose provenance names a different `HEAD`** (REL-V-01; issue #580).
 - **Six false claims in the standing docs corrected, and `project.md` joins the MCP claim gate — shipped status, `create:admin`, the README update link, the CLI install door, real handover secrets, the pre-`0.1.0` wire posture** (QUALITY-85, API-05; issue #482).
 - **The shipped video block renders embeds again — the CSP learns `frame-src`, admitting exactly the origins the activated design packages declare (`embed_hosts` in the manifest: youtube-nocookie + vimeo in the starter design); every other frame origin stays refused** (SEC-12; issue #466).

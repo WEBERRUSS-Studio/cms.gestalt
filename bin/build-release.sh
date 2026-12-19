@@ -39,7 +39,9 @@ APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT_DIR="${1:-$APP_DIR/dist}"
 VERSION="$(php -r "require '$APP_DIR/core/version.php'; echo defined('GESTALT_VERSION') ? GESTALT_VERSION : 'dev';" 2>/dev/null || echo dev)"
 STAGE="$(mktemp -d)"
-trap 'rm -rf "$STAGE"' EXIT
+CONTROL="$(mktemp -d)"
+# The ZIP archives every file in STAGE; bookkeeping stays outside the payload.
+trap 'rm -rf "$STAGE" "$CONTROL"' EXIT
 
 # --- Areas that ship --------------------------------------------------------
 # The areas are not listed here: they live in bin/publish-paths.txt, the one list
@@ -84,8 +86,8 @@ if [ -n "$DIRTY" ]; then
     exit 1
 fi
 
-PRESENT="$STAGE/.release-files"
-MISSING="$STAGE/.release-files.missing"
+PRESENT="$CONTROL/.release-files"
+MISSING="$CONTROL/.release-files.missing"
 : > "$PRESENT"
 : > "$MISSING"
 
@@ -143,10 +145,10 @@ fi
 
 # The invariant itself, stated once: every file in the stage is a file git tracks.
 # Anything else in here came from the filesystem, which is exactly the mistake.
-STAGE_FILES="$STAGE/.stage-files"
-TRACKED_SORTED="$STAGE/.release-files.sorted"
+STAGE_FILES="$CONTROL/.stage-files"
+TRACKED_SORTED="$CONTROL/.release-files.sorted"
 
-( cd "$STAGE" && find . -type f ! -name '.release-files*' ! -name '.stage-files' -printf '%P\n' ) | sort > "$STAGE_FILES"
+( cd "$STAGE" && find . -type f -printf '%P\n' ) | sort > "$STAGE_FILES"
 tr '\0' '\n' < "$PRESENT" | sort -u > "$TRACKED_SORTED"
 
 UNTRACKED="$(comm -13 "$TRACKED_SORTED" "$STAGE_FILES")"

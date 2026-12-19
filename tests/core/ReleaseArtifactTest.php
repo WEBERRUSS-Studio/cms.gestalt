@@ -302,6 +302,21 @@ class ReleaseArtifactTest extends TestCase
     }
 
     /**
+     * The ZIP is the payload, not the builder's temporary bookkeeping.
+     */
+    public function testTheArtifactContainsExactlyTheTrackedReleaseFiles(): void
+    {
+        $shipped = self::extractedFiles();
+        sort($shipped);
+
+        $this->assertSame(
+            self::expectedReleaseFiles(),
+            $shipped,
+            'the complete ZIP member list must equal the tracked release set; build metadata is not payload'
+        );
+    }
+
+    /**
      * Every component a shipped template calls is a shipped file.
      *
      * site/components/ was absent from the build's areas until the artifact was
@@ -419,6 +434,32 @@ class ReleaseArtifactTest extends TestCase
         $cached = $files;
 
         return $cached;
+    }
+
+    /** @return list<string> */
+    private static function expectedReleaseFiles(): array
+    {
+        $pathspecs = [];
+        $lines = file(self::$repoRoot . '/bin/publish-paths.txt', FILE_IGNORE_NEW_LINES) ?: [];
+        foreach ($lines as $line) {
+            if (preg_match('/^\s*(release|-)\s+(\S+)\s*$/', $line, $matches) === 1) {
+                $pathspecs[] = $matches[1] === '-' ? ':(exclude)' . $matches[2] : $matches[2];
+            }
+        }
+
+        $args = array_map('escapeshellarg', $pathspecs);
+        $files = [];
+        exec(
+            'git -C ' . escapeshellarg(self::$repoRoot) . ' ls-files -- ' . implode(' ', $args) . ' 2>/dev/null',
+            $files,
+            $exitCode
+        );
+        if ($exitCode !== 0 || $pathspecs === []) {
+            self::fail('cannot determine the tracked release set from bin/publish-paths.txt');
+        }
+        sort($files);
+
+        return $files;
     }
 
     private static function commandExists(string $command): bool
