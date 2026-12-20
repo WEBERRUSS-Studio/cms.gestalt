@@ -126,4 +126,4 @@ cli/commands/export-static-command.php::export 78
 cli/commands/ext-install-command.php::installDirectory 72
 cli/commands/ext-list-command.php::execute 54
 cli/commands/mcp-audit-prune-command.php::execute 52
-cli/commands/publish-scheduled-command.php::execute 70
+cli/commands/publish-scheduled-command.php::execute 61
