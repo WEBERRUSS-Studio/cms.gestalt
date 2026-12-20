@@ -313,61 +313,67 @@ class TrashedEntry
     }
 
     /**
-     * Permanently delete the trashed entry from disk.
+     * Whether a collection-side file makes ownership ambiguous during a purge.
      *
-     * QUALITY-108 (issue #544) owns the collection-side arm: the copy
-     * under the name is this entry's own leftover exactly when it is
-     * byte-identical to the trashed content — the only ownership signal
-     * before the identity seam (QUALITY-92) rules. A different file is
-     * the reused-name impostor (the QUALITY-93 shape): unlinked here,
-     * purging the trashed entry silently destroyed the live entry.
-     * Ambiguous means untouched. The arm may remove a LISTED file, so
-     * it invalidates the listing at the library layer (QUALITY-94,
-     * issue #552 — the family rule, DATA-FS-5).
+     * QUALITY-108 rank 14: byte identity does not prove ownership. The normal
+     * library create door can recreate the same filename and bytes when a
+     * caller supplies the same stable identity; a legacy pair can exist for
+     * the same reason. If both files exist and are readable, identical bytes
+     * are therefore ambiguous rather than proof that the live copy is this
+     * entry's leftover. An unreadable pair is ambiguous too: never reinterpret
+     * a failed read as permission to delete. A missing side is not a collision.
+     */
+    public function collectionCopyOwnershipIsAmbiguous(): bool
+    {
+        $trashedMdPath = CONTENT_TRASH_DIR . '/' . $this->collectionName . '/' . $this->filename;
+        $collectionFilePath = Collection::directoryFor($this->collectionName) . '/' . $this->filename;
+
+        if (!file_exists($trashedMdPath) || !file_exists($collectionFilePath)) {
+            return false;
+        }
+        if (!is_readable($trashedMdPath) || !is_readable($collectionFilePath)) {
+            return true;
+        }
+
+        $trashedBody = file_get_contents($trashedMdPath);
+        $collectionBody = file_get_contents($collectionFilePath);
+
+        return $trashedBody === false
+            || $collectionBody === false
+            || $trashedBody === $collectionBody;
+    }
+
+    /**
+     * Permanently delete the trashed entry's own trash artifacts from disk.
      *
-     * @return bool True if deletion was successful.
+     * The collection-side file is never unlinked here. A byte-identical pair
+     * is ownership-ambiguous (QUALITY-108 rank 14), so the preflight refuses
+     * before any unlink and the endpoint answers 409 naming the file. A
+     * different collection-side file is the reused-name impostor: the trash
+     * artifacts purge while that live file stays untouched.
+     *
+     * @return bool True if the trash artifacts were deleted without an
+     *              ownership-ambiguous collection-side copy.
      */
     public function permanentlyDelete(): bool
     {
+        if ($this->collectionCopyOwnershipIsAmbiguous()) {
+            return false;
+        }
+
         $trashDir = CONTENT_TRASH_DIR . '/' . $this->collectionName;
         $trashFilePath = $this->getTrashFilePath();
         $allDeleted = true;
 
         // Delete the actual entry file if it exists in trash directory
         $trashedMdPath = $trashDir . '/' . $this->filename;
-        $trashedBody = file_exists($trashedMdPath) ? file_get_contents($trashedMdPath) : null;
-        if ($trashedBody !== null) {
-            if (!unlink($trashedMdPath)) {
-                $allDeleted = false;
-            }
-        }
-
-        // Also check the collection directory — the ownership arm
-        // (QUALITY-108, see the docblock).
-        $collectionDir = Collection::directoryFor($this->collectionName);
-        $collectionFilePath = $collectionDir . '/' . $this->filename;
-        $collectionCopyRemoved = false;
-        if (
-            file_exists($collectionFilePath)
-            && $trashedBody !== null
-            && file_get_contents($collectionFilePath) === $trashedBody
-        ) {
-            if (!unlink($collectionFilePath)) {
-                $allDeleted = false;
-            }
-            $collectionCopyRemoved = true;
+        if (file_exists($trashedMdPath) && !unlink($trashedMdPath)) {
+            $allDeleted = false;
         }
 
         // Delete trash metadata
-        if (file_exists($trashFilePath)) {
-            if (!unlink($trashFilePath)) {
-                $allDeleted = false;
-            }
-        }
-
-        // QUALITY-94: a purged collection-side file was a listed one.
-        if ($collectionCopyRemoved) {
-            Collection::clearCache($this->collectionName);
+        if (file_exists($trashFilePath) && !unlink($trashFilePath)) {
+            $allDeleted = false;
         }
 
         return $allDeleted;

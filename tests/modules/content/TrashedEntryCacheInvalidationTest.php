@@ -24,9 +24,9 @@ use gestalt\tests\TestCase;
  * the hard-delete path is NOT part of the hole — deleteAllVariants() already
  * invalidates through Entry::invalidateCache(), which forgets the
  * collection:entries/published keys for every locale. The hole is exactly the
- * TrashedEntry class: trash, restore, and the permanentlyDelete arm that
- * unlinks a collection-side leftover (the QUALITY-108 ownership arm — that
- * file is a listed file).
+ * TrashedEntry class: trash and restore. Rank 14 removed the old
+ * permanentlyDelete collection-side arm: an ambiguous pair is left untouched,
+ * so there is no listing change to invalidate on that refused path.
  *
  * The probe is same-process and honest about the mechanism: each pin warms
  * the listing AFTER the prior state settled (an explicit clearCache names
@@ -127,12 +127,11 @@ final class TrashedEntryCacheInvalidationTest extends TestCase
         );
     }
 
-    public function testPermanentlyDeletingTheOwnLeftoverInvalidatesTheListing(): void
+    public function testPermanentlyDeletingAnAmbiguousPairLeavesTheListingAndArtifactsUntouched(): void
     {
-        // The QUALITY-108 ownership arm: the byte-identical collection-side
-        // copy is a LISTED file — when permanentlyDelete purges it, the
-        // listing must stop naming it (the same rule, the trash family's
-        // third state change).
+        // Rank 14 withdraws the old ownership arm: a byte-identical pair is
+        // not proof that the listed collection-side file is this entry's
+        // leftover. The refused purge changes neither disk nor the warm list.
         $dir = CONTENT_DIR . '/collections/' . $this->name;
         $trashDir = CONTENT_TRASH_DIR . '/' . $this->name;
         mkdir($trashDir, 0777, true);
@@ -153,12 +152,15 @@ final class TrashedEntryCacheInvalidationTest extends TestCase
         $this->warm(['first', 'leftover', 'second']);
 
         $trashed = new TrashedEntry($this->name, 'leftover.md', 'tester');
-        $this->assertTrue($trashed->permanentlyDelete());
+        $this->assertFalse($trashed->permanentlyDelete());
 
         $this->assertSame(
-            ['first', 'second'],
+            ['first', 'leftover', 'second'],
             $this->slugsNow(),
-            'the purged leftover leaves the listing at the library layer — shipped, the warm blob still named it'
+            'the refused purge leaves the listed live file in place'
         );
+        $this->assertFileExists($dir . '/leftover.md');
+        $this->assertFileExists($trashDir . '/leftover.md');
+        $this->assertFileExists($trashDir . '/leftover.md.trash.json');
     }
 }

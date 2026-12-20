@@ -470,6 +470,54 @@ test.describe("Trash", () => {
 		expect(gone.body.success, JSON.stringify(gone.body)).toBe(true);
 	});
 
+	// QUALITY-108 rank 14: byte identity is not an ownership signal. Seed the
+	// legacy pair directly (the HTTP create door mints a fresh ___id), then
+	// require the purge to leave all three artifacts and name the conflict.
+	test("purging a byte-identical trash/live pair refuses with 409 and preserves every artifact", async ({
+		api,
+		sweep,
+	}) => {
+		const created = await api.post("/api/entries/create.php", {
+			collection: "news",
+			title: panel.unique("E2E identical pair"),
+			date: "2026-12-10",
+			status: "draft",
+		});
+		expect(created.body.success, JSON.stringify(created.body)).toBe(true);
+		const entryId = created.body.data?.data?.id;
+		const trashSlug = entryId.replace(/^\d{4}-\d{2}-\d{2}\./, "");
+		const trashed = await api.del("/api/entries/delete.php", {
+			collection: "news",
+			entryId,
+		});
+		expect(trashed.body.success, JSON.stringify(trashed.body)).toBe(true);
+
+		const filename = `${entryId}.md`;
+		const trashPath = instancePath("content", "trash", "news", filename);
+		const livePath = instancePath("content", "collections", "news", filename);
+		expect(fs.existsSync(trashPath), "the normal trash door moved the content").toBe(true);
+		fs.copyFileSync(trashPath, livePath);
+		sweep.push(async () => {
+			if (fs.existsSync(livePath)) fs.unlinkSync(livePath);
+			await api.post("/api/trash/delete.php", {
+				collection: "news",
+				slug: trashSlug,
+			}).catch(() => {});
+		});
+
+		const purged = await api.post("/api/trash/delete.php", {
+			collection: "news",
+			slug: trashSlug,
+		});
+		expect(purged.status, JSON.stringify(purged.body)).toBe(409);
+		expect(purged.body.success).toBe(false);
+		expect(purged.body.message).toContain("ambiguous");
+		expect(purged.body.data?.occupied_by).toBe(filename);
+		expect(fs.existsSync(livePath), "the live copy survives").toBe(true);
+		expect(fs.existsSync(trashPath), "the trashed content survives").toBe(true);
+		expect(fs.existsSync(`${trashPath}.trash.json`), "the metadata survives").toBe(true);
+	});
+
 	// QUALITY-106: the panel's permanent-delete path was dead end-to-end —
 	// ApiClient.delete() prefixes every key with "_", the endpoint read only
 	// the bare "collection", and every delete 400ed. This is the wire pin:
