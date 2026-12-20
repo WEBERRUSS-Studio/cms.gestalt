@@ -136,7 +136,9 @@ modules/content/src/entries/revision.php scandir 5
 # QUALITY-108 grew it again (issue #544): trashedNameOccupied() reads the trash
 # target through the same constant — the module naming its own store door for
 # the trash-side refusal (the delete family's other half).
-modules/content/src/entries/trashed-entry.php content-const 10
+# Rank 14 adds the ownership-ambiguity inspector beside that store-own read;
+# it is the same module coupling class, carried with this reason.
+modules/content/src/entries/trashed-entry.php content-const 11
 modules/content/src/entries/trashed-entry.php path-accessor 2
 modules/content/src/entries/trashed-entry.php scandir 4
 # EXIT-02 (Decision 0061): the manifest builder is the inventory reader —
