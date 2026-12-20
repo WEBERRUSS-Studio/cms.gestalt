@@ -197,22 +197,10 @@ final class LinkHygieneTest extends TestCase
     public function testEveryDecisionNumberCitationResolvesInThisTree(): void
     {
         $root = dirname(__DIR__, 2);
-        $words = 'Decision';        // split so this file's own source is not a citation
-        $path = 'decisions';
-        $citation = '/\b' . $words . 's?\b\s*((?:00\d{2})(?:\s*(?:,|\/|\band\b)\s*00\d{2})*)\b/i';
-        $pointer = '#\.' . 'agents/' . $path . '/(00\d{2})#';
-
         $unresolved = [];
         foreach ($this->trackedTextFiles() as $file) {
             $text = (string) file_get_contents($root . '/' . $file);
-            foreach (array_merge($this->uniqueMatches($citation, $text), $this->uniqueMatches($pointer, $text)) as $match) {
-                foreach ($this->numbersIn($match) as $number) {
-                    $glob = glob($root . '/.agents/' . $path . '/' . $number . '-*.md');
-                    if (($glob === [] || $glob === false) && !isset(self::CITATION_EXCEPTIONS[$file][$number])) {
-                        $unresolved[] = "{$file} cites {$number}";
-                    }
-                }
-            }
+            $unresolved = array_merge($unresolved, $this->unresolvedDecisionCitations($file, $text));
         }
 
         $this->assertSame(
@@ -220,7 +208,7 @@ final class LinkHygieneTest extends TestCase
             array_values(array_unique($unresolved)),
             'A tracked file cites a decision number this tree does not carry. State the substance '
             . 'inline without the number (the published rule for the public tree), or curate the '
-            . 'record into .agents/' . $path . '/. Records are immutable: name the site in '
+            . 'record into .agents/decisions/. Records are immutable: name the site in '
             . 'CITATION_EXCEPTIONS with a reason.'
         );
     }
@@ -235,24 +223,14 @@ final class LinkHygieneTest extends TestCase
     public function testEveryCitationExceptionStillFires(): void
     {
         $root = dirname(__DIR__, 2);
-        $words = 'Decision';
-        $path = 'decisions';
-        $citation = '/\b' . $words . 's?\b\s*((?:00\d{2})(?:\s*(?:,|\/|\band\b)\s*00\d{2})*)\b/i';
-        $pointer = '#\.' . 'agents/' . $path . '/(00\d{2})#';
-
         $stale = [];
         foreach (self::CITATION_EXCEPTIONS as $file => $numbers) {
             $full = $root . '/' . $file;
             $text = is_file($full) ? (string) file_get_contents($full) : '';
-            $cited = [];
-            foreach (array_merge($this->uniqueMatches($citation, $text), $this->uniqueMatches($pointer, $text)) as $match) {
-                foreach ($this->numbersIn($match) as $number) {
-                    $cited[$number] = true;
-                }
-            }
+            $cited = $this->citedDecisionNumbers($text);
             foreach (array_keys($numbers) as $number) {
-                $carried = glob($root . '/.agents/' . $path . '/' . $number . '-*.md') !== [];
-                if (!isset($cited[$number]) || $carried) {
+                $carried = glob($root . '/.agents/decisions/' . $number . '-*.md') !== [];
+                if (!in_array($number, $cited, true) || $carried) {
                     $stale[] = "{$file} -> {$number}";
                 }
             }
@@ -266,6 +244,39 @@ final class LinkHygieneTest extends TestCase
         );
     }
 
+    public function testTrackedTextScanIncludesExtensionlessFilesAndItsOwnSource(): void
+    {
+        $files = $this->trackedTextFiles();
+
+        $this->assertContains('.htaccess', $files);
+        $this->assertContains('tests/core/LinkHygieneTest.php', $files);
+    }
+
+    public function testDecisionCitationScanReadsWrappedCommentForms(): void
+    {
+        $number = '00' . '00';
+        $findings = $this->unresolvedDecisionCitations(
+            'fixture.php',
+            "/**\n * Decision\n * " . $number . " §2\n */"
+        );
+
+        $this->assertSame(['fixture.php cites ' . $number], $findings);
+    }
+
+    public function testPointerScanCoversExtensionlessFilesAndItsOwnSource(): void
+    {
+        $citation = '.' . 'agents/not-carried';
+
+        $this->assertSame(
+            ['.htaccess cites ' . $citation . ' (no such directory here)'],
+            $this->unresolvedPointerCitations('.htaccess', $citation)
+        );
+        $this->assertSame(
+            ['tests/core/LinkHygieneTest.php cites ' . $citation . ' (no such directory here)'],
+            $this->unresolvedPointerCitations('tests/core/LinkHygieneTest.php', $citation)
+        );
+    }
+
     /** @var array<string, array<string, string>> reviewed pointer exceptions: file => {citation => reason} */
     private const POINTER_EXCEPTIONS = [
         'cli/commands/docs-command.php' => [
@@ -275,6 +286,10 @@ final class LinkHygieneTest extends TestCase
         'tests/core/cli/DocsCommandTest.php' => [
             '.agents/docs' => 'the pin DISCUSSES the default output path the command names — '
                 . 'a mention of the subject, not an in-tree pointer',
+        ],
+        'tests/core/LinkHygieneTest.php' => [
+            '.agents/docs' => 'the gate\'s own exception table names the reviewed path; the '
+                . 'liveness pin keeps this entry honest while the source itself is scanned',
         ],
     ];
 
@@ -294,51 +309,17 @@ final class LinkHygieneTest extends TestCase
     public function testEveryAgentsPointerCitationResolvesInThisTree(): void
     {
         $root = dirname(__DIR__, 2);
-        $dir = 'agents'; // split so this file's own source is not a pointer
-        $pattern = '#\.' . $dir . '/([a-z][a-z-]*)(?:/([\w.\-]+))?#';
-
         $unresolved = [];
         foreach ($this->trackedTextFiles() as $file) {
-            if ($file === 'tests/core/LinkHygieneTest.php') {
-                continue; // the gate's own source names the citations it excuses; the
-                // split-identity trick cannot cover an exception table's key literals
-            }
             $text = (string) file_get_contents($root . '/' . $file);
-            if (preg_match_all($pattern, $text, $m, PREG_SET_ORDER) === false) {
-                continue;
-            }
-            foreach ($m as $set) {
-                [$citation, $dirName] = [$set[0], $set[1]];
-                $sub = $set[2] ?? '';
-                if (isset(self::POINTER_EXCEPTIONS[$file][$citation])) {
-                    continue;
-                }
-                if (!is_dir($root . '/.' . $dir . '/' . $dirName)) {
-                    $unresolved[] = "{$file} cites {$citation} (no such directory here)";
-                    continue;
-                }
-                if ($sub === '') {
-                    continue;
-                }
-                if (preg_match('/^\d{4}$/', $sub)) {
-                    // short citation of a record: the number, not the slug
-                    if (glob($root . '/.' . $dir . '/' . $dirName . '/' . $sub . '-*.md') === []) {
-                        $unresolved[] = "{$file} cites {$citation} (no such record here)";
-                    }
-                    continue;
-                }
-                if (!is_file($root . '/.' . $dir . '/' . $dirName . '/' . $sub)
-                    && !is_dir($root . '/.' . $dir . '/' . $dirName . '/' . $sub)) {
-                    $unresolved[] = "{$file} cites {$citation} (no such file here)";
-                }
-            }
+            $unresolved = array_merge($unresolved, $this->unresolvedPointerCitations($file, $text));
         }
 
         $this->assertSame(
             [],
             array_values(array_unique($unresolved)),
-            "A tracked file points at a .{$dir}/ path this tree does not carry. Paraphrase the "
-            . "substance where the pointer stands; name a reviewing exception in POINTER_EXCEPTIONS "
+            'A tracked file points at a .agents/ path this tree does not carry. Paraphrase the '
+            . 'substance where the pointer stands; name a reviewing exception in POINTER_EXCEPTIONS '
             . "only where the line DISCUSSES the path as its subject.\n"
             . implode("\n", array_values(array_unique($unresolved)))
         );
@@ -392,21 +373,117 @@ final class LinkHygieneTest extends TestCase
         return array_values(array_unique($m[1]));
     }
 
+    /** @return list<string> citation match bodies, including every number in a list run */
+    private function citationMatches(string $text): array
+    {
+        $words = 'Decision'; // split so this file's own source is not a citation
+        $path = 'decisions';
+        $citation = '/\b' . $words . 's?\b\s*((?:00\d{2})(?:\s*(?:,|\/|\band\b)\s*00\d{2})*)\b/i';
+        $pointer = '#\.' . 'agents/' . $path . '/(00\d{2})#';
+        $text = $this->normalizeCitationText($text);
+
+        return array_merge($this->uniqueMatches($citation, $text), $this->uniqueMatches($pointer, $text));
+    }
+
+    /** Remove line-leading comment markers so a wrapped citation remains one citation. */
+    private function normalizeCitationText(string $text): string
+    {
+        return (string) preg_replace('~^[ \t]*(?://|#|\*|\/\*+)[ \t]?~m', '', $text);
+    }
+
+    /** @return list<string> unresolved citation descriptions for one tracked file */
+    private function unresolvedDecisionCitations(string $file, string $text): array
+    {
+        $root = dirname(__DIR__, 2);
+        $unresolved = [];
+        foreach ($this->citationMatches($text) as $match) {
+            foreach ($this->numbersIn($match) as $number) {
+                $glob = glob($root . '/.agents/decisions/' . $number . '-*.md');
+                if (($glob === [] || $glob === false) && !isset(self::CITATION_EXCEPTIONS[$file][$number])) {
+                    $unresolved[] = "{$file} cites {$number}";
+                }
+            }
+        }
+
+        return array_values(array_unique($unresolved));
+    }
+
+    /** @return list<string> decision numbers cited by one text body */
+    private function citedDecisionNumbers(string $text): array
+    {
+        $numbers = [];
+        foreach ($this->citationMatches($text) as $match) {
+            $numbers = array_merge($numbers, $this->numbersIn($match));
+        }
+
+        return array_values(array_unique($numbers));
+    }
+
+    /** @return list<string> unresolved pointer descriptions for one tracked file */
+    private function unresolvedPointerCitations(string $file, string $text): array
+    {
+        $root = dirname(__DIR__, 2);
+        $dir = 'agents';
+        $pattern = '#\.' . $dir . '/([a-z][a-z-]*)(?:/([\w.\-]+))?#';
+        $unresolved = [];
+        if (preg_match_all($pattern, $text, $matches, PREG_SET_ORDER) === false) {
+            return [];
+        }
+
+        foreach ($matches as $set) {
+            [$citation, $dirName] = [$set[0], $set[1]];
+            $sub = $set[2] ?? '';
+            if (isset(self::POINTER_EXCEPTIONS[$file][$citation])) {
+                continue;
+            }
+            if (!is_dir($root . '/.' . $dir . '/' . $dirName)) {
+                $unresolved[] = "{$file} cites {$citation} (no such directory here)";
+                continue;
+            }
+            if ($sub === '') {
+                continue;
+            }
+            if (preg_match('/^\d{4}$/', $sub) === 1) {
+                $glob = glob($root . '/.' . $dir . '/' . $dirName . '/' . $sub . '-*.md');
+                if ($glob === [] || $glob === false) {
+                    $unresolved[] = "{$file} cites {$citation} (no such record here)";
+                }
+                continue;
+            }
+            if (!is_file($root . '/.' . $dir . '/' . $dirName . '/' . $sub)
+                && !is_dir($root . '/.' . $dir . '/' . $dirName . '/' . $sub)) {
+                $unresolved[] = "{$file} cites {$citation} (no such file here)";
+            }
+        }
+
+        return array_values(array_unique($unresolved));
+    }
+
     /**
-     * Tracked text files (the shapes that carry prose and comments).
+     * Every tracked UTF-8 text file, including extensionless files and this gate's
+     * own source. Binary and non-UTF-8 files are not prose carriers.
      *
      * @return list<string>
      */
     private function trackedTextFiles(): array
     {
         $root = dirname(__DIR__, 2);
+        $listing = shell_exec('git -C ' . escapeshellarg($root) . ' ls-files -z 2>/dev/null');
+        $paths = array_values(array_filter(explode("\0", (string) $listing), static fn (string $file): bool => $file !== ''));
         $out = [];
-        exec('git -C ' . escapeshellarg($root)
-            . " ls-files -- '*.md' '*.php' '*.sh' '*.js' '*.txt' '*.html' '*.json' '*.css' '*.yml' '*.xml' '*.lock' 2>/dev/null", $out);
+        foreach ($paths as $file) {
+            $path = $root . '/' . $file;
+            if (!is_file($path)) {
+                continue;
+            }
+            $text = file_get_contents($path);
+            if ($text === false || str_contains($text, "\0") || preg_match('//u', $text) !== 1) {
+                continue;
+            }
+            $out[] = $file;
+        }
 
-        return array_values(array_filter(array_map('trim', $out), static function (string $f) use ($root): bool {
-            return $f !== '' && is_file($root . '/' . $f);
-        }));
+        return $out;
     }
 
     /** @var array<string, string> reviewed path exceptions: path => reason */

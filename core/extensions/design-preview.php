@@ -60,7 +60,7 @@ class DesignPreview
             return; // a signature over a slug this install does not have
         }
         if ($extension->templatesDir() === '' && $extension->componentsDir() === '') {
-            return; // 0066's category, at the resolution level: design surfaces only
+            return; // design surfaces only, at the resolution level
         }
 
         self::$slug = $slug;

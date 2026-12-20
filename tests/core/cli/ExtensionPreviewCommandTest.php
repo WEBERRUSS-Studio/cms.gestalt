@@ -75,7 +75,7 @@ final class ExtensionPreviewCommandTest extends ExtensionCommandTestBase
 
     public function testANonDesignPackageIsRefused(): void
     {
-        // 0066's category: a package without a design surface has nothing to preview.
+        // The design-category rule: a package without a design surface has nothing to preview.
         $this->writeExtension('plainmod');
 
         [$exit, , $err] = $this->runCli(new ExtensionPreviewCommand($this->manager()), 'ext:preview', 'plainmod');
