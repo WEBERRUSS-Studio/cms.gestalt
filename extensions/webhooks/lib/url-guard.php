@@ -200,8 +200,7 @@ final class UrlGuard
 
     /**
      * The range check itself, for a validated IP literal — the same check
-     * the create-time literals and every resolved address run (Decision
-     * 0090 §2).
+     * the create-time literals and every resolved address run the same range check.
      *
      * SEC-11 (measured while pinning the battery): the filter flags alone
      * do not cover carrier-grade NAT (100.64/10, RFC 6598) or IPv6 unique

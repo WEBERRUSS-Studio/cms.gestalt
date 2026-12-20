@@ -805,7 +805,7 @@ final class DoctorCommandTest extends TestCase
                 'a host with neither name keeps the NOTE branch — the truth cuts both ways'
             );
         }
-        $this->assertTrue($result['ok'], 'WARN class stands regardless (0087)');
+        $this->assertTrue($result['ok'], 'WARN class stands regardless of the host posture');
     }
 
     public function testOpcacheDisabledWarns(): void
@@ -850,7 +850,7 @@ final class DoctorCommandTest extends TestCase
     public function testTheDoctorNamesTheOpcachePostureOnEveryInstall(): void
     {
         // The integration pin: whatever the host's posture, the line exists
-        // and the gate never fails an install for it (WARN class, 0087).
+        // and the gate never fails an install for it (WARN class).
         [$exit, $out] = $this->runCli('--root=' . $this->root);
 
         $this->assertSame(0, $exit, $out);
