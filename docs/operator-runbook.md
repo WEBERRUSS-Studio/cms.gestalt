@@ -194,7 +194,9 @@ php cli/gestalt backup /path/to/backup-target  # back up first — the mode flag
 git pull                                       # your git remote; the public repo is the vendor-free source
 php cli/gestalt migrate:run                    # the migration door: converges content/.migrations.json to the pulled tree
 # 4. restart the PHP process pool (an FPM reload or a service restart — your service manager)
-# 5. smoke: the site renders, the panel loads, update:status reports the new version and no pending migrations
+# 5. flush discovery after the file swap and migration, before smoke
+php cli/gestalt clear:cache
+# 6. smoke: the site renders, the panel loads, update:status reports the new version and no pending migrations
 ```
 
 **Migrations are the load-bearing detail.** A core migration is a file in
@@ -222,13 +224,18 @@ a cache-storm door, and a CLI reset would clear a cache the serving pool
 does not share.
 
 **Reversing a git-deploy** — the way back is written, not improvised
-(UPDATE-04). The previous tree is one commit away; the legs, in order:
+(UPDATE-04). The previous tree is one commit away; the legs, in order. Do not reset unless the
+checkout is clean and the fresh archive verification succeeds:
 
 ```
+git status --short    # must be empty — commit or stash local changes first
+php cli/gestalt backup /path/to/pre-reversal-backup
+php cli/gestalt restore --archive=/path/to/pre-reversal-backup/daily/gestalt-YYYY-MM-DD.tar.gz  # verify only
 git log --oneline -5        # or git reflog — name the pre-pull commit
 git reset --hard <pre-pull-commit>
 # restart the PHP process pool — the reversal is a file swap like the deploy:
 # with validate_timestamps=0 the old code stays served until the pool turns
+php cli/gestalt clear:cache # flush discovery after the reversed file swap
 php cli/gestalt update:status   # smoke reversed: the OLD version, no pending migrations
 ```
 
@@ -238,7 +245,7 @@ window changed in content stay forward; the record speaks forward only and
 no door lowers it. A window that carried no content mutation needs nothing
 further (the extra record entries are inert against the older tree). A
 window that migrated content, the fork is the operator's: restore the
-step-1 backup's content half, or accept the forward-migrated state on the
+pre-reversal backup's content half, or accept the forward-migrated state on the
 older code — never a silent default. The smoke line re-walks as it opened:
 site renders, panel loads, `doctor` green, `update:status` names the old
 version.

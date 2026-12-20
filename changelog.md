@@ -185,6 +185,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 ### Fixed
 - **Scheduled publishing no longer hides malformed dates:** `publish:scheduled` names affected entries, separates them from undated entries, exits non-zero and records a truthful heartbeat (OPR-18; issue #594).
 - **Doctor console output cannot be forged by stored publish dates:** control characters are escaped at the presentation boundary, one entry stays on one physical line, and the stored value is not rewritten (OPR-19; issue #596).
+- **Git-deploy reversal and smoke sequences now require safe preconditions:** a clean checkout, a fresh verified backup, a targeted backup command, and a discovery flush before smoke (UPDATE-04; issue #598).
 - **Entry identity is reserved atomically — concurrent creates cannot share a slug, locale-only files reserve their family, and renaming onto an occupied slug returns 409 without touching either file** (QUALITY-92; issue #590).
 - **Revision restore confirmations no longer accept stale enrichment after cancel or rapid reopen** (UX-V-02; issue #588).
 - **Trash load failures no longer look like an empty trash or a successful zero-item deletion** (UX-V-01; issue #586).
