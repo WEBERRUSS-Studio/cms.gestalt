@@ -417,7 +417,9 @@ class TrashedEntry
                 $entry->filename(),
                 $by
             );
-            $trashedEntry->saveMetadata();
+            if (!$trashedEntry->saveMetadata()) {
+                return self::failMetadataWrite($collection, $trashedEntry, $trashedFilePath, $filePath);
+            }
 
             // QUALITY-94 (issue #552): the listing changed — invalidate at
             // the library layer, not only at the HTTP doors (DATA-FS-5).
@@ -433,6 +435,35 @@ class TrashedEntry
         }
 
         return $result;
+    }
+
+    /**
+     * Fail a trash operation whose metadata could not be persisted. The move
+     * is rolled back when possible; a new occupant at the original path is
+     * never overwritten. No completion event is dispatched by this seam.
+     */
+    private static function failMetadataWrite(
+        Collection $collection,
+        self $trashedEntry,
+        string $trashedFilePath,
+        string $originalFilePath
+    ): bool {
+        $metadataPath = $trashedEntry->getTrashFilePath();
+        Log::error('Trash metadata write failed; operation refused', [
+            'metadata' => $metadataPath,
+            'entry' => $trashedEntry->filename(),
+        ]);
+
+        if (file_exists($originalFilePath) || !@rename($trashedFilePath, $originalFilePath)) {
+            Log::error('Trash rollback failed after metadata write failure', [
+                'metadata' => $metadataPath,
+                'from' => $trashedFilePath,
+                'to' => $originalFilePath,
+            ]);
+        }
+        Collection::clearCache($collection->slug());
+
+        return false;
     }
 
     /**
