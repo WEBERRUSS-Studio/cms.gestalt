@@ -231,6 +231,52 @@ describe("revisionHistory.js — the diff seam (EDT-06)", () => {
 		expect(document.getElementById("revision-diff-2")).toBeNull();
 	});
 
+	test("rapid selection cannot insert duplicate regions while fetches are pending", async () => {
+		await act("openRevisionHistory", "news", "2026-12-14.hello");
+		const resolvers = [];
+		getRevisionDiff.mockImplementation(
+			() =>
+				new Promise((resolve) => {
+					resolvers.push(resolve);
+				}),
+		);
+
+		const first = act("showRevisionDiff", "news", "2026-12-14.hello", 2, 1, null);
+		const second = act("showRevisionDiff", "news", "2026-12-14.hello", 2, 1, null);
+		resolvers.forEach((resolve) =>
+			resolve({ data: { fields: { title: { status: "changed" } } } }),
+		);
+		await Promise.all([first, second]);
+
+		expect(document.querySelectorAll('[id="revision-diff-2"]')).toHaveLength(1);
+	});
+
+	test("a zero-leg selection does not create an empty diff region", async () => {
+		await act("openRevisionHistory", "news", "2026-12-14.hello");
+		await act("showRevisionDiff", "news", "2026-12-14.hello", 2, null, null);
+
+		expect(getRevisionDiff).not.toHaveBeenCalled();
+		expect(document.getElementById("revision-diff-2")).toBeNull();
+	});
+
+	test("a one-revision entry history omits only the diff action", async () => {
+		loadRevisions.mockResolvedValue([revisions[0]]);
+		await act("openRevisionHistory", "news", "2026-12-14.hello");
+
+		expect(document.querySelectorAll('[data-action="showRevisionDiff"]')).toHaveLength(0);
+		expect(document.querySelectorAll('[data-action="restoreRevision"]')).toHaveLength(1);
+	});
+
+	test("a one-revision page history omits only the diff action", async () => {
+		getRevisionsWithType.mockResolvedValue({
+			data: { revisions: [pageRevisions[0]] },
+		});
+		await act("openPageRevisionHistory", "about");
+
+		expect(document.querySelectorAll('[data-action="showPageRevisionDiff"]')).toHaveLength(0);
+		expect(document.querySelectorAll('[data-action="restorePageRevision"]')).toHaveLength(1);
+	});
+
 	test("the page restore confirm carries the same enrichment", async () => {
 		getRevisionsWithType.mockResolvedValue({
 			data: { revisions: pageRevisions },

@@ -48,19 +48,8 @@
 		return html + "</ul></div>";
 	};
 
-	// The selection answer, one machinery for both halves: the anchor is the
-	// timeline item the button sits in; a second click collapses the region.
-	const toggleDiffRegion = async (version, legs, fetchLeg) => {
-		const anchor = document.getElementById(`revision-item-${version}`);
-		if (!anchor) {
-			return;
-		}
-		const existing = document.getElementById(`revision-diff-${version}`);
-		if (existing) {
-			existing.remove();
-			return;
-		}
-		let html = `<div class="revision-diff" id="revision-diff-${version}">`;
+	const renderDiffLegs = async (legs, fetchLeg) => {
+		let html = "";
 		for (const leg of legs) {
 			try {
 				const res = await fetchLeg(leg);
@@ -69,8 +58,42 @@
 				html += `<p class="revision-diff-error">${escapeHtml(i18n.t("toast.failed_load_revisions"))}</p>`;
 			}
 		}
-		html += "</div>";
-		anchor.insertAdjacentHTML("afterend", html);
+		return html;
+	};
+
+	// Each timeline anchor has one pending selection. A repeated click while
+	// that selection is pending is ignored; a removed anchor invalidates its
+	// late response. The generation also invalidates a collapsed selection.
+	const pendingDiffs = new Map();
+	let diffGeneration = 0;
+
+	// The selection answer, one machinery for both halves: the anchor is the
+	// timeline item the button sits in; a second click collapses the region.
+	const toggleDiffRegion = async (version, legs, fetchLeg) => {
+		if (legs.length === 0) return;
+		const anchor = document.getElementById(`revision-item-${version}`);
+		if (!anchor) return;
+		const existing = document.getElementById(`revision-diff-${version}`);
+		if (existing) {
+			existing.remove();
+			pendingDiffs.delete(anchor);
+			return;
+		}
+		if (pendingDiffs.has(anchor)) return;
+		const generation = ++diffGeneration;
+		pendingDiffs.set(anchor, generation);
+		try {
+			const html = `<div class="revision-diff" id="revision-diff-${version}">${await renderDiffLegs(legs, fetchLeg)}</div>`;
+			if (
+				pendingDiffs.get(anchor) === generation &&
+				anchor.isConnected &&
+				!document.getElementById(`revision-diff-${version}`)
+			) {
+				anchor.insertAdjacentHTML("afterend", html);
+			}
+		} finally {
+			if (pendingDiffs.get(anchor) === generation) pendingDiffs.delete(anchor);
+		}
 	};
 
 	// EDT-06: the two legs a selection answers — older → this and this →
