@@ -291,7 +291,11 @@ if this line never runs, scheduled entries simply stay scheduled (Decision 0075)
 The flip rides the normal save path — one revision, cache invalidation,
 the `entry.updated` hook (so webhooks hear it), and one log line per entry.
 The wall time is stored as written; `site.timezone` in the site config pins
-the timezone "passed" is decided in, otherwise the PHP default stands.
+the timezone "passed" is decided in, otherwise the PHP default stands. Use an
+ISO datetime such as `YYYY-MM-DDTHH:MM`. An empty value leaves the entry
+waiting; an unparseable publish_at value cannot fire. The cron command logs
+the unreadable value, and `php cli/gestalt doctor` fails the scheduled leg
+with the entry name and raw value instead of leaving it green silently.
 
 ```
 php cli/gestalt publish:scheduled --dry-run   # name what WOULD publish, write nothing
@@ -336,6 +340,12 @@ days — the house refuses silent growth; removal stays a review act):
 ```
 find .logs -name '*.log' -mtime +30     # candidates older than 30 days — review, then remove
 ```
+
+Volume is a separate WARN arm: when the total size of the monthly `.log`
+files exceeds `doctor.log_warn_mb` (default **100 MiB**), `php cli/gestalt
+doctor` names the total and the largest file with its size. This is an ops
+warning, not a failed deployment; review the files and remove them as above.
+The threshold is configured in MiB in the [`doctor` example](../site/config.example.php).
 
 The MCP audit file (`content/mcp_audit.jsonl`, when the MCP extension is
 active) carries its own retention door: the configured posture
