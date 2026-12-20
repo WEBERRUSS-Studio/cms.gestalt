@@ -183,6 +183,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **Core mechanics no longer name the content domain — the boundary-test allow-list is empty** (PILLAR-08, Groups B+C).
 
 ### Fixed
+- **A trash operation no longer reports success when its metadata cannot be written:** the failure is alarmed, the content move is rolled back when possible, and no completion event is emitted (QUALITY-109; issue #602).
 - **Broken-fence entries can no longer be rewritten or projected as published:** the write and rename seams alarm and skip the ambiguous file, while collection, feed, sitemap, and published-only search use the entry visibility gate (FORMAT-08; issue #600).
 - **Scheduled publishing no longer hides malformed dates:** `publish:scheduled` names affected entries, separates them from undated entries, exits non-zero and records a truthful heartbeat (OPR-18; issue #594).
 - **Doctor console output cannot be forged by stored publish dates:** control characters are escaped at the presentation boundary, one entry stays on one physical line, and the stored value is not rewritten (OPR-19; issue #596).

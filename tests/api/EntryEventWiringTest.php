@@ -120,6 +120,51 @@ final class EntryEventWiringTest extends TestCase
         );
     }
 
+    public function testMetadataFailureDoesNotReturnSuccessOrDispatchTrashEvents(): void
+    {
+        $this->enableSoftDeletes();
+        $this->installTrashEventHooks();
+        $trashDir = $this->dir . '/content/trash/' . $this->collectionName;
+        mkdir($trashDir, 0777, true);
+        mkdir($trashDir . '/story.md.trash.json');
+
+        $out = $this->spawn('api/entries/delete.php', [
+            'collection' => $this->collectionName,
+            'entryId' => 'story',
+        ], true);
+        $body = $this->jsonBody($out);
+
+        $this->assertNotNull($body, 'the endpoint must answer JSON: ' . $out);
+        $this->assertSame(500, $this->responseStatus($out), 'a metadata failure is a failed delete, not a success response: ' . $out);
+        $this->assertFalse($body['success'] ?? true);
+        $this->assertStringContainsString('Failed to delete entry', $body['message'] ?? '');
+        $marker = (string) @file_get_contents($this->marker);
+        $this->assertStringNotContainsString('entry.trashed', $marker, 'no trash completion event');
+        $this->assertStringNotContainsString('entry.deleted', $marker, 'no delete completion event');
+        $this->assertFileExists($this->entryFile, 'the failed operation restores the live entry');
+        $this->assertFileDoesNotExist($trashDir . '/story.md');
+        $log = (string) @file_get_contents($this->dir . '/.logs/' . date('Y-m') . '.log');
+        $this->assertStringContainsString('story.md.trash.json', $log, 'the wire failure carries the file-named alarm');
+    }
+
+    public function testSuccessfulTrashStillDispatchesCompletionEvents(): void
+    {
+        $this->enableSoftDeletes();
+        $this->installTrashEventHooks();
+
+        $out = $this->spawn('api/entries/delete.php', [
+            'collection' => $this->collectionName,
+            'entryId' => 'story',
+        ], true);
+        $body = $this->jsonBody($out);
+
+        $this->assertSame(200, $this->responseStatus($out), $out);
+        $this->assertTrue($body['success'] ?? false);
+        $marker = (string) @file_get_contents($this->marker);
+        $this->assertStringContainsString('entry.trashed', $marker, 'the positive control proves the trash hook is wired');
+        $this->assertStringContainsString('entry.deleted', $marker, 'the positive control proves the delete hook is wired');
+    }
+
     // --- the harness (the ContentVersionConflictTest pattern) -------------
 
     /** @return array{token:string, fields:array<string,string>} */
@@ -137,7 +182,7 @@ final class EntryEventWiringTest extends TestCase
     /**
      * @param array<string,mixed> $post
      */
-    private function spawn(string $endpoint, array $post): string
+    private function spawn(string $endpoint, array $post, bool $withStatus = false): string
     {
         $post = array_merge(['_csrf_token' => 'testtoken'], $post);
 
@@ -156,7 +201,8 @@ final class EntryEventWiringTest extends TestCase
             . "\$_SERVER['REMOTE_ADDR'] = '127.0.0.1';\n"
             . "\$_POST = json_decode(\$argv[3], true) ?: [];\n"
             . "register_shutdown_function(function () { echo \"DONE\\n\"; });\n"
-            . "echo \"STARTED\\n\"; flush();\n"
+            . ($withStatus ? "register_shutdown_function(function () { echo \"\\nSTATUS:\" . (http_response_code() ?: 200); });\n" : '')
+            . ($withStatus ? '' : "echo \"STARTED\\n\"; flush();\n")
             . "require \$argv[4] . \$argv[5];\n"
         );
 
@@ -201,6 +247,41 @@ final class EntryEventWiringTest extends TestCase
         $decoded = json_decode(substr($out, $start, $end - $start + 1), true);
 
         return is_array($decoded) ? $decoded : null;
+    }
+
+    private function enableSoftDeletes(): void
+    {
+        file_put_contents(
+            $this->dir . '/content/collections/' . $this->collectionName . '/_config.yml',
+            "name: {$this->collectionName}\nsoftDeletes: true\nblueprint:\n  fields:\n    title:\n      type: text\n    body:\n      type: markdown\n"
+        );
+    }
+
+    private function installTrashEventHooks(): void
+    {
+        $manifestFile = $this->dir . '/extensions/wiring-stub/extension.json';
+        $manifest = json_decode((string) file_get_contents($manifestFile), true);
+        $manifest['hooks']['entry.trashed'] = 'hooks/entry-trashed.php';
+        $manifest['hooks']['entry.deleted'] = 'hooks/entry-deleted.php';
+        file_put_contents($manifestFile, json_encode($manifest, JSON_PRETTY_PRINT));
+
+        foreach (['entry.trashed' => 'entry-trashed.php', 'entry.deleted' => 'entry-deleted.php'] as $event => $file) {
+            file_put_contents(
+                $this->dir . '/extensions/wiring-stub/hooks/' . $file,
+                "<?php\n\ndeclare(strict_types=1);\n\n"
+                . "return static function (mixed \$payload = null): void {\n"
+                . "    @file_put_contents(" . var_export($this->marker, true) . ", " . var_export($event . "\n", true) . ", FILE_APPEND | LOCK_EX);\n"
+                . "};\n"
+            );
+        }
+    }
+
+    private function responseStatus(string $out): int
+    {
+        if (!preg_match('/\\nSTATUS:(\\d+)/', $out, $matches)) {
+            $this->fail('the child produced no STATUS line: ' . $out);
+        }
+        return (int) $matches[1];
     }
 
     private function writeConfig(): void
