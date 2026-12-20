@@ -153,8 +153,45 @@ final class DoctorCommandTest extends TestCase
             $this->assertSame(1, $exit, 'a scheduled entry that can never fire reddens the preflight: ' . $out);
             $this->assertStringContainsString('q16bad', $out, 'the alarm names the entry (collection/slug)');
             $this->assertStringContainsString('stuck', $out);
-            $this->assertStringContainsString('tomorow', $out, 'the value is the diagnosis — it is named raw');
+            $this->assertStringContainsString('tomorow', $out, 'the value is the diagnosis — it is named visibly');
+            $this->assertStringContainsString('publish_at: "tomorow"', $out,
+                'normal values keep their visible, quoted rendering');
             $this->assertStringContainsString('never', strtolower($out), 'the alarm states the consequence: the entry can never fire');
+        } finally {
+            $this->unseedScheduled($name);
+        }
+    }
+
+    public function testAHostilePublishAtCannotForgeDoctorConsoleLines(): void
+    {
+        // A literal block scalar preserves CR/LF and control characters in the
+        // stored value. Doctor may escape them for display, but must never
+        // rewrite the evidence or emit a forged physical line.
+        $name = $this->seedScheduled('q19hostile', 'stuck', "|-\n  tomorow\r\n  FORGED \x1B[31m\x7F\u{0085}");
+        $path = CONTENT_DIR . '/collections/' . $name . '/stuck.md';
+        $before = (string) file_get_contents($path);
+        try {
+            [$exit, $out] = $this->runCli('--root=' . $this->root);
+
+            $this->assertSame(1, $exit);
+            $alarm = array_values(array_filter(
+                explode("\n", $out),
+                static fn (string $line): bool => str_contains($line, 'unparseable publish_at')
+            ));
+            $this->assertCount(1, $alarm);
+            $this->assertStringContainsString('publish_at: "tomorow\\r\\nFORGED', $alarm[0],
+                'CR/LF ride as visible escapes on the alarm line');
+            $this->assertStringContainsString('\\u001b', $alarm[0]);
+            $this->assertStringContainsString('\\u007F', $alarm[0], 'DEL needs an explicit JSON escape');
+            $this->assertStringContainsString('\\u0085', $alarm[0], 'C1 controls are escaped too');
+            $this->assertStringNotContainsString("\r", $out);
+            $this->assertStringNotContainsString("\x1B", $out);
+            $this->assertStringNotContainsString("\x7F", $out);
+            $this->assertStringNotContainsString("\u{0085}", $out);
+            $this->assertDoesNotMatchRegularExpression('/^FORGED/m', $out,
+                'the payload cannot forge a new physical console line');
+            $this->assertSame($before, (string) file_get_contents($path),
+                'console escaping never rewrites the stored value');
         } finally {
             $this->unseedScheduled($name);
         }
