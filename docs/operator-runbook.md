@@ -315,7 +315,9 @@ The leg watches itself (OPR-08):
 - **`doctor` knows the leg.** Any entry still `scheduled` more than one hour
   past its `publish_at` reddens the preflight, naming the entries and reading
   the heartbeat: never-written says the cron line has never run, stale says
-  it stopped. Tune the hour only as a decision.
+  it stopped. Stored values are quoted with control characters escaped so one
+  entry cannot forge another console line; the stored value is not rewritten.
+  Tune the hour only as a decision.
 - **One leg at a time:** the run holds an exclusive lock on the heartbeat
   file; an overlapping cron reports the no-op and leaves green.
 

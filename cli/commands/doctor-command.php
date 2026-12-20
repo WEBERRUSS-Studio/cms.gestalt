@@ -178,11 +178,11 @@ class DoctorCommand extends Command
                     // A PRESENT value that never parses marks an entry
                     // scheduled that can NEVER fire — the shipped gate
                     // skipped it in green silence (OPS-FS-5). It fails here,
-                    // naming the entry and the raw value: the value is the
+                    // naming the entry and the value: the value is the
                     // diagnosis (0068's discipline caps the list, not the
-                    // name).
+                    // name). quoteConsoleValue keeps it on one physical line.
                     if (trim($raw) !== '') {
-                        $unparseable[] = sprintf('%s/%s (publish_at: "%s")', $collection->name(), $entry->slug(), $raw);
+                        $unparseable[] = sprintf('%s/%s (publish_at: %s)', $collection->name(), $entry->slug(), self::quoteConsoleValue($raw));
                     }
                     continue;
                 }
@@ -233,6 +233,18 @@ class DoctorCommand extends Command
         }
 
         return ['ok' => false, 'lines' => $lines];
+    }
+
+    /**
+     * Quote one stored value for a physical console line. JSON escapes CR/LF
+     * and C0/C1 controls; PHP leaves DEL raw, so escape that code point too.
+     * Invalid UTF-8 is substituted rather than allowed to break the encoder.
+     */
+    private static function quoteConsoleValue(string $value): string
+    {
+        $quoted = json_encode($value, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+
+        return str_replace("\x7F", '\\u007F', $quoted === false ? '""' : $quoted);
     }
 
     /**
