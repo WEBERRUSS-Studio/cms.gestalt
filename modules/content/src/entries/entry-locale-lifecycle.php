@@ -33,6 +33,25 @@ class EntryLocaleLifecycle
      */
     public static function cloneTo(Entry $entry, string $locale, array $fields): Entry
     {
+        $collection = $entry->collection();
+        if ($collection === null) {
+            return self::cloneToLocked($entry, $locale, $fields);
+        }
+
+        // The existence check and the first locale write must be serialized
+        // with creates and renames in the same collection. cloneToLocale()
+        // remains the intentional shared-slug path; it does not de-collide.
+        $result = $collection->withEntryWriteLock(
+            fn(): Entry => self::cloneToLocked($entry, $locale, $fields)
+        );
+        if (!$result instanceof Entry) {
+            throw new \RuntimeException("Failed to create translation file for locale: {$locale}");
+        }
+        return $result;
+    }
+
+    private static function cloneToLocked(Entry $entry, string $locale, array $fields): Entry
+    {
         if ($entry->hasTranslation($locale)) {
             throw new \RuntimeException("Translation already exists for locale: {$locale}");
         }
@@ -40,11 +59,8 @@ class EntryLocaleLifecycle
         $parsed = EntryFilename::parse($entry->filename());
         $date = $parsed['date'];
         $slug = $parsed['slug'];
-
-        // Build new filename with locale suffix (grammar: EntryFilename)
         $newFilename = EntryFilename::withLocale($date, $slug, $locale);
 
-        // Get clone excludes from blueprint
         $excludes = ['date', 'slug'];
         $collection = $entry->collection();
         if ($collection !== null) {
@@ -55,10 +71,7 @@ class EntryLocaleLifecycle
             }
         }
 
-        // Create new entry with same fields (minus excluded ones)
         $newEntry = new Entry($entry->directory(), $newFilename, $collection, $locale);
-
-        // Propagate stable ID for i18n stability
         if ($entry->has('___id')) {
             $newEntry->set('source_id', $entry->get('___id'));
         }
@@ -69,7 +82,6 @@ class EntryLocaleLifecycle
             }
         }
 
-        // Save to disk to actually create the translation
         if ($newEntry->save() === false) {
             throw new \RuntimeException("Failed to create translation file for locale: {$locale}");
         }

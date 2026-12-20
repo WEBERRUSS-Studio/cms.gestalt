@@ -216,6 +216,45 @@ if (!function_exists('withContentWriteLock')) {
     }
 }
 
+if (!function_exists('withCollectionWriteLock')) {
+    /**
+     * Serialize every identity-changing write in one collection.
+     *
+     * Unlike withContentWriteLock(), this lock fails closed: an unavailable
+     * sidecar must not turn a uniqueness check into a race. The sidecar lives
+     * beside the entries because entry files are replaced by rename().
+     *
+     * @param string $directory The collection directory.
+     * @param callable $mutator The complete check-and-write operation.
+     * @return mixed The mutator result, or false when the lock is unavailable.
+     */
+    function withCollectionWriteLock(string $directory, callable $mutator): mixed
+    {
+        if (!is_dir($directory) && !@mkdir($directory, 0755, true) && !is_dir($directory)) {
+            error_log('[gestalt] collection write lock directory unavailable: ' . $directory);
+            return false;
+        }
+
+        $handle = @fopen($directory . '/_entries.lock', 'c');
+        if ($handle === false) {
+            error_log('[gestalt] collection write lock unavailable: ' . $directory . '/_entries.lock');
+            return false;
+        }
+        if (!flock($handle, LOCK_EX)) {
+            fclose($handle);
+            error_log('[gestalt] collection write lock could not be acquired: ' . $directory . '/_entries.lock');
+            return false;
+        }
+
+        try {
+            return $mutator();
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
+    }
+}
+
 if (!function_exists('site_config_file')) {
     /**
      * The one address of the local site configuration.

@@ -164,4 +164,127 @@ final class SlugUniquenessGateTest extends TestCase
 
         $this->assertSame($a->slug(), $clone->slug(), 'locale is the identity component, not a collision — the gate lives at create() only');
     }
+
+    public function testRenameToOccupiedSlugIsRefusedAndLeavesBothFilesIntact(): void
+    {
+        $collection = $this->collection();
+        $source = $collection->create(['title' => 'Source', 'slug' => 'source', 'date' => '2026-01-01']);
+        $target = $collection->create(['title' => 'Target', 'slug' => 'occupied', 'date' => '2026-02-02']);
+        $sourceFilename = $source->filename();
+        $targetFilename = $target->filename();
+        $sourceId = $source->get('___id');
+        $targetId = $target->get('___id');
+
+        $result = $source->saveAs($targetFilename, ['title' => 'Renamed']);
+
+        $this->assertFileExists($this->collectionDir . '/' . $sourceFilename, 'a refused rename keeps its source');
+        $this->assertFileExists($this->collectionDir . '/' . $targetFilename, 'a refused rename keeps its occupant');
+        $this->assertSame($sourceId, (new \gestalt\Entry($this->collectionDir, $sourceFilename, $collection))->get('___id'));
+        $this->assertSame($targetId, (new \gestalt\Entry($this->collectionDir, $targetFilename, $collection))->get('___id'));
+        $this->assertIsArray($result);
+        $this->assertSame('occupied', $result['conflict']['slug'] ?? null, 'the caller gets an identity conflict, not a successful overwrite');
+    }
+
+    public function testALocaleOnlyEntryReservesItsSlugBeforeABaseCreate(): void
+    {
+        $collection = $this->collection();
+        $localeOnly = $collection->create([
+            'title' => 'Shared',
+            'slug' => 'shared',
+            'date' => '2026-01-01',
+            'locale' => 'de',
+        ]);
+
+        $base = $collection->create(['title' => 'Shared', 'slug' => 'shared', 'date' => '2026-02-02']);
+
+        $this->assertSame('shared', $localeOnly->slug());
+        $this->assertSame('shared-1', $base->slug(), 'the locale-only file is part of the slug family even though the base listing omits it');
+        $this->assertFileExists($this->collectionDir . '/' . $localeOnly->filename());
+        $this->assertFileExists($this->collectionDir . '/' . $base->filename());
+    }
+
+    public function testConcurrentCreatesCannotReserveTheSameSlug(): void
+    {
+        if (!function_exists('pcntl_fork')) {
+            $this->markTestSkipped('pcntl is required for the multi-process identity probe');
+        }
+
+        $workers = 8;
+        $barrier = sys_get_temp_dir() . '/gestalt-q92-race-' . uniqid();
+        mkdir($barrier, 0777, true);
+        $pids = [];
+
+        try {
+            for ($worker = 0; $worker < $workers; $worker++) {
+                $pid = pcntl_fork();
+                if ($pid === -1) {
+                    $this->fail('pcntl_fork failed');
+                }
+                if ($pid === 0) {
+                    file_put_contents($barrier . '/ready-' . $worker, '1');
+                    $deadline = microtime(true) + 15;
+                    while (!file_exists($barrier . '/go') && microtime(true) < $deadline) {
+                        usleep(10000);
+                    }
+                    try {
+                        $collection = Collection::findByName($this->collectionName);
+                        $entry = $collection->create([
+                            'title' => 'Race',
+                            'slug' => 'race',
+                            'date' => sprintf('2026-01-%02d', $worker + 1),
+                            'content' => 'worker ' . $worker,
+                        ]);
+                        $result = $entry->slug();
+                    } catch (\Throwable $error) {
+                        $result = 'ERROR: ' . $error->getMessage();
+                    }
+                    file_put_contents($barrier . '/result-' . $worker, $result);
+                    exit(0);
+                }
+                $pids[] = $pid;
+            }
+
+            $deadline = microtime(true) + 15;
+            while (count(glob($barrier . '/ready-*') ?: []) < $workers && microtime(true) < $deadline) {
+                usleep(10000);
+            }
+            $this->assertCount($workers, glob($barrier . '/ready-*') ?: [], 'every worker reached the race barrier');
+            touch($barrier . '/go');
+            $statuses = [];
+            foreach ($pids as $pid) {
+                pcntl_waitpid($pid, $status);
+                $statuses[$pid] = $status;
+            }
+            $pids = [];
+            foreach ($statuses as $pid => $status) {
+                $this->assertSame(0, pcntl_wexitstatus($status), "worker {$pid} failed");
+            }
+            $errors = [];
+            for ($worker = 0; $worker < $workers; $worker++) {
+                $result = (string) file_get_contents($barrier . '/result-' . $worker);
+                if (str_starts_with($result, 'ERROR:')) {
+                    $errors[] = $result;
+                }
+            }
+            $this->assertSame([], $errors, 'no racer may fail silently');
+
+            $slugs = [];
+            foreach (scandir($this->collectionDir) ?: [] as $file) {
+                if (str_ends_with($file, '.md')) {
+                    $slugs[] = \gestalt\EntryFilename::parse($file)['slug'];
+                }
+            }
+            $this->assertCount($workers, $slugs, 'every racer either creates its own entry or refuses loudly');
+            $this->assertCount($workers, array_unique($slugs), 'concurrent creators must not share a revision key');
+        } finally {
+            touch($barrier . '/go');
+            foreach ($pids as $pid) {
+                pcntl_waitpid($pid, $status);
+            }
+            foreach (glob($barrier . '/*') ?: [] as $file) {
+                @unlink($file);
+            }
+            @rmdir($barrier);
+        }
+    }
 }

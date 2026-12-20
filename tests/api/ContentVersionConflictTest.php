@@ -205,6 +205,33 @@ YAML);
         $this->assertStringContainsString('title: Second save', (string) file_get_contents($this->entryFile));
     }
 
+    public function testEntryRenameOntoAnOccupiedSlugIsA409AndWritesNothing(): void
+    {
+        $occupantFile = dirname($this->entryFile) . '/occupied.md';
+        file_put_contents($occupantFile, "---\ntitle: Occupant\nbody: Keep me\n___id: occupant-id\n---\n");
+        $sourceBefore = (string) file_get_contents($this->entryFile);
+        $occupantBefore = (string) file_get_contents($occupantFile);
+        $claim = $this->entryClaim();
+
+        $out = $this->spawn('api/entries/update.php', [
+            'collection' => $this->collectionName,
+            'entryId' => 'story',
+            'slug' => 'occupied',
+            'title' => 'Renamed',
+            'version' => $claim['token'],
+            'field_versions' => $claim['fields'],
+        ]);
+
+        $body = $this->jsonBody($out);
+        $this->assertNotNull($body, $out);
+        $this->assertFalse($body['success']);
+        $this->assertStringContainsString('slug is already in use', $body['message']);
+        $this->assertSame(['slug' => 'This slug belongs to another entry.'], $body['errors']);
+        $this->assertSame($sourceBefore, file_get_contents($this->entryFile));
+        $this->assertSame($occupantBefore, file_get_contents($occupantFile));
+        $this->assertSame(0, $this->revisionCount());
+    }
+
     // --- the page door (parity) --------------------------------------------
 
     public function testPageWriteWithoutATokenIsTheDefined400(): void
