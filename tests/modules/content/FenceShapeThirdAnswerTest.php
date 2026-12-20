@@ -81,6 +81,9 @@ final class FenceShapeThirdAnswerTest extends TestCase
             Collection::clearCache($this->collectionName);
         }
         cache()->forget('collections:list');
+        if (cache_enabled()) {
+            cache()->flush();
+        }
         if ($this->migrateDir !== '') {
             exec('rm -rf ' . escapeshellarg($this->migrateDir));
         }
@@ -155,6 +158,158 @@ final class FenceShapeThirdAnswerTest extends TestCase
         $this->assertNotContains('half', $published, 'the ambiguous shape is never published as an empty skeleton');
         $this->assertContains('whole', $published, 'the complete fence is untouched');
         $this->assertContains('plain', $published, 'the no-fence default (legacy listing) is untouched');
+    }
+
+    // ---------------------------------------------------------------- the write door
+
+    public function testTheWriteSeamAlarmsAndRefusesWithoutRewritingTheBrokenFile(): void
+    {
+        $this->collectionName = 'f08w-' . $this->suffix;
+        $this->collectionDir = CONTENT_DIR . '/collections/' . $this->collectionName;
+        mkdir($this->collectionDir, 0755, true);
+        file_put_contents($this->collectionDir . '/_config.yml', "name: F08W\ntemplate: f08w\n");
+        $raw = "---\ntitle: Half\nstatus: draft\n";
+        $file = $this->collectionDir . '/half.md';
+        file_put_contents($file, $raw);
+        Collection::clearCache($this->collectionName);
+
+        $collection = Collection::findByName($this->collectionName);
+        $this->assertNotNull($collection);
+        $entry = $collection->findByFilename('half.md');
+        $this->assertNotNull($entry);
+        $this->assertFalse($entry->isPublished());
+
+        $result = $entry->save(['title' => 'Rewritten'], true);
+
+        $this->assertFalse($result, 'an ambiguous existing file is skipped, never repaired into a published entry by a save');
+        $this->assertSame($raw, (string) file_get_contents($file), 'the refused write leaves the original bytes untouched');
+        $this->assertStringContainsString('half.md', $this->log(), 'the write alarm names the file');
+
+        Collection::clearCache($this->collectionName);
+        $reloaded = $collection->findByFilename('half.md');
+        $this->assertNotNull($reloaded);
+        $this->assertFalse($reloaded->isPublished(), 'the refused write cannot close the fence and publish on the next read');
+    }
+
+    public function testSaveAsRefusesABrokenSourceWithoutCreatingOrDeletingFiles(): void
+    {
+        $this->collectionName = 'f08r-' . $this->suffix;
+        $this->collectionDir = CONTENT_DIR . '/collections/' . $this->collectionName;
+        mkdir($this->collectionDir, 0755, true);
+        file_put_contents($this->collectionDir . '/_config.yml', "name: F08R\ntemplate: f08r\n");
+        $raw = "---\ntitle: Half\nstatus: draft\n";
+        $source = $this->collectionDir . '/half.md';
+        $target = $this->collectionDir . '/renamed.md';
+        file_put_contents($source, $raw);
+        Collection::clearCache($this->collectionName);
+
+        $collection = Collection::findByName($this->collectionName);
+        $this->assertNotNull($collection);
+        $entry = $collection->findByFilename('half.md');
+        $this->assertNotNull($entry);
+
+        $result = $entry->saveAs('renamed.md', ['title' => 'Renamed']);
+
+        $this->assertFalse($result, 'rename is a write door too: it must not move or rewrite the ambiguous source');
+        $this->assertSame($raw, (string) file_get_contents($source), 'the source survives byte-identical');
+        $this->assertFalse(file_exists($target), 'the refused rename creates no target');
+        $this->assertStringContainsString('half.md', $this->log(), 'the rename refusal names the source');
+    }
+
+    // ---------------------------------------------------------------- published projections
+
+    public function testPublishedEntryListsUseTheFenceGateOnColdAndWarmReads(): void
+    {
+        $this->collectionName = 'f08p-' . $this->suffix;
+        $this->collectionDir = CONTENT_DIR . '/collections/' . $this->collectionName;
+        mkdir($this->collectionDir, 0755, true);
+        file_put_contents($this->collectionDir . '/_config.yml', "name: F08P\ntemplate: f08p\n");
+        file_put_contents($this->collectionDir . '/half.md', "---\ntitle: Half\nstatus: published\n");
+        file_put_contents($this->collectionDir . '/whole.md', "---\ntitle: Whole\nstatus: published\n---\nBody.\n");
+        Collection::clearCache($this->collectionName);
+        if (cache_enabled()) {
+            cache()->flush();
+        }
+
+        // The second pass reconstructs from the collection cache. Neither pass
+        // may turn the raw status default into a published projection.
+        for ($pass = 0; $pass < 2; $pass++) {
+            $collection = Collection::findByName($this->collectionName);
+            $this->assertNotNull($collection);
+            $listed = array_map(
+                static fn($entry) => $entry->slug(),
+                $collection->entries()->published()->toArray()
+            );
+            $this->assertNotContains('half', $listed, 'the list filter must use isPublished(), not the raw status field');
+            $this->assertContains('whole', $listed, 'the complete fence neighbour remains published');
+
+            $cached = $collection->published()->toArray();
+            $this->assertNotContains('half', array_map(static fn($entry) => $entry->slug(), $cached));
+        }
+    }
+
+    public function testFeedAndSitemapUseTheFenceGateOnColdAndWarmBodies(): void
+    {
+        $this->collectionName = 'f08d-' . $this->suffix;
+        $this->collectionDir = CONTENT_DIR . '/collections/' . $this->collectionName;
+        mkdir($this->collectionDir, 0755, true);
+        file_put_contents($this->collectionDir . '/_config.yml', "name: F08D\ntemplate: f08d\n");
+        file_put_contents($this->collectionDir . '/half.md', "---\ntitle: Half\nstatus: published\n");
+        file_put_contents($this->collectionDir . '/whole.md', "---\ntitle: Whole\nstatus: published\n---\nBody.\n");
+        Collection::clearCache($this->collectionName);
+        if (cache_enabled()) {
+            cache()->flush();
+        }
+        $provider = \gestalt\ModuleRegistry::instance()->contentProvider();
+
+        for ($pass = 0; $pass < 2; $pass++) {
+            $feed = \gestalt\Discovery::route('/' . $this->collectionName . '/feed.xml', $provider);
+            $this->assertNotNull($feed);
+            $this->assertStringNotContainsString('/' . $this->collectionName . '/half', $feed->body(), 'the Atom feed must not project the broken entry');
+            $this->assertStringContainsString('/' . $this->collectionName . '/whole', $feed->body());
+
+            $sitemap = \gestalt\Discovery::route('/sitemap.xml', $provider);
+            $this->assertNotNull($sitemap);
+            $this->assertStringNotContainsString('/' . $this->collectionName . '/half', $sitemap->body(), 'the sitemap must not project the broken entry');
+            $this->assertStringContainsString('/' . $this->collectionName . '/whole', $sitemap->body());
+        }
+    }
+
+    public function testPublishedOnlySearchUsesTheFenceGateWithAWarmCachePayload(): void
+    {
+        if (!cache_enabled()) {
+            $this->markTestSkipped('the warm-cache search gate needs the cache store');
+        }
+        $this->collectionName = 'f08s-' . $this->suffix;
+        $this->collectionDir = CONTENT_DIR . '/collections/' . $this->collectionName;
+        mkdir($this->collectionDir, 0755, true);
+        file_put_contents($this->collectionDir . '/_config.yml', "name: F08S\ntemplate: f08s\n");
+        $file = $this->collectionDir . '/half.md';
+        file_put_contents($file, "---\ntitle: Half\nstatus: published\n");
+        Collection::clearCache($this->collectionName);
+        cache()->flush();
+
+        // A warm payload can carry readable fields while explicitly marking
+        // the fence broken. Search must still use the visibility gate, not the
+        // payload's raw status field.
+        cache()->set(
+            'entry:' . $this->collectionName . ':half.md:' . \gestalt\Locale::current(),
+            [
+                'fields' => ['title' => 'Half', 'status' => 'published'],
+                'v' => contentFileValidator($file),
+                'fb' => true,
+            ]
+        );
+        $collection = Collection::findByName($this->collectionName);
+        $this->assertNotNull($collection);
+        $entry = $collection->findByFilename('half.md');
+        $this->assertNotNull($entry);
+        $this->assertSame('Half', $entry->get('title'));
+        $this->assertFalse($entry->isPublished());
+
+        $results = (new \gestalt\Search([$collection]))->query('Half')->results();
+
+        $this->assertSame(0, $results->getTotalHits(), 'published-only search must not project the broken entry');
     }
 
     // ---------------------------------------------------------------- the migrator door

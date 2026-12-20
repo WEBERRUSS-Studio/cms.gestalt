@@ -39,6 +39,13 @@ trait EntryWrite
 
     public function save(array $data = [], bool $skipValidation = false, ?array $precondition = null): bool|array
     {
+        $filePath = $this->getFilePath();
+        // FORMAT-08's third door: an existing ambiguous file is not a valid
+        // read-modify-write base. Refuse before identity, revision, or bytes move.
+        if ($this->refuseBrokenFenceWrite($filePath)) {
+            return false;
+        }
+
         // Ensure a stable identity exists for i18n stability
         if (!$this->has('___id')) {
             $this->set('___id', bin2hex(random_bytes(16)));
@@ -60,7 +67,6 @@ trait EntryWrite
             $data = $blueprint->filterConditionalFields($data);
         }
 
-        $filePath = $this->getFilePath();
         $dir = dirname($filePath);
         if (!is_dir($dir)) {
             try {
@@ -88,6 +94,11 @@ trait EntryWrite
         // The revision moved inside the lock for every writer: same snapshot,
         // same order relative to the merge, now serialized with the write.
         $bytes = withContentWriteLock($filePath, function () use ($filePath, $data, $precondition) {
+            // The file may have changed between the first check and this lock.
+            // Recheck the fresh bytes before a revision or a write can occur.
+            if ($this->refuseBrokenFenceWrite($filePath)) {
+                return false;
+            }
             $onDisk = $this->fieldsOnDisk($filePath);
 
             if ($precondition !== null) {
@@ -210,7 +221,30 @@ trait EntryWrite
         clearstatcache(true, $filePath);
         $raw = @file_get_contents($filePath);
 
-        return $raw === false ? [] : ContentReader::read($raw);
+        return $raw === false ? [] : ContentReader::read($raw, $filePath);
+    }
+
+    /**
+     * Refuse a write whose existing file is the FORMAT-08 ambiguous shape.
+     * The shape test stays in ContentReader; this seam owns only the refusal
+     * and its file-named alarm. A missing file is a normal first save.
+     */
+    private function refuseBrokenFenceWrite(?string $filePath): bool
+    {
+        if ($filePath === null || !is_file($filePath)) {
+            return false;
+        }
+        clearstatcache(true, $filePath);
+        $raw = @file_get_contents($filePath);
+        if ($raw === false || !ContentReader::openerWithoutCloser($raw)) {
+            return false;
+        }
+
+        Log::warning(sprintf(
+            'Entry write refused %s — the frontmatter fence opens but never closes; alarm + skip, never reinterpret',
+            $filePath
+        ));
+        return true;
     }
 
     /**
@@ -257,6 +291,13 @@ trait EntryWrite
 
     private function saveAsAt(string $newFilename, array $data, ?string $oldPath, bool $checkIdentity): bool|array
     {
+        // save() checks its target after the filename has changed. Check a
+        // different source now too, before that rename can expose a new file.
+        $newPath = $this->directory . '/' . $newFilename;
+        if ($oldPath !== null && $oldPath !== $newPath && $this->refuseBrokenFenceWrite($oldPath)) {
+            return false;
+        }
+
         $newSlug = EntryFilename::parse($newFilename)['slug'];
         if ($checkIdentity && $this->collection !== null) {
             $taken = $this->collection->entrySlugTaken(

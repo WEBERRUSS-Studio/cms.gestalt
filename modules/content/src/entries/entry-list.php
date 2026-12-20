@@ -252,6 +252,12 @@ class EntryList implements \IteratorAggregate, \Countable, ProviderEntryList
     {
         return $this->filter(function ($entry) use ($status) {
             if ($entry instanceof Entry) {
+                // FORMAT-08: the raw status field is not a publication gate.
+                // A broken fence has no readable status and must never become
+                // a published projection through this status-based filter.
+                if (strtolower($status) === 'published') {
+                    return $entry->isPublished();
+                }
                 return strtolower($entry->status()) === strtolower($status);
             }
             return false;
