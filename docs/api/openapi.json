@@ -94,7 +94,7 @@
                     },
                     "rate_limit": {
                         "type": "object",
-                        "description": "The global limiter's 429 only (core/security/ratelimiter.php): the limited path and the unix second its bucket empties. It rides BESIDE errors, never instead of it (PRD-06, issue #578).",
+                        "description": "The global limiter's 429 only (core/security/ratelimiter.php): the limited path and the seconds remaining until its bucket resets. It rides BESIDE errors, never instead of it (PRD-06, issue #578).",
                         "properties": {
                             "endpoint": {
                                 "type": "string"
@@ -106,7 +106,7 @@
                     },
                     "retryAfter": {
                         "type": "integer",
-                        "description": "The login gate's 429 only: the unix second its per-address bucket empties — the named door for a client to schedule the retry."
+                        "description": "The login gate's 429 only: the seconds remaining until its per-address bucket resets — the named door for a client to schedule the retry."
                     }
                 },
                 "additionalProperties": true
@@ -277,7 +277,7 @@
                                     "errors": [],
                                     "rate_limit": {
                                         "endpoint": "<the rate-limited path>",
-                                        "retry_after": "<unix timestamp>"
+                                        "retry_after": "<seconds remaining>"
                                     }
                                 }
                             }
@@ -460,7 +460,7 @@
                                     "errors": [],
                                     "rate_limit": {
                                         "endpoint": "<the rate-limited path>",
-                                        "retry_after": "<unix timestamp>"
+                                        "retry_after": "<seconds remaining>"
                                     }
                                 }
                             }
@@ -706,7 +706,7 @@
                                     "errors": [],
                                     "rate_limit": {
                                         "endpoint": "<the rate-limited path>",
-                                        "retry_after": "<unix timestamp>"
+                                        "retry_after": "<seconds remaining>"
                                     }
                                 }
                             }
@@ -890,7 +890,7 @@
                                     "errors": [],
                                     "rate_limit": {
                                         "endpoint": "<the rate-limited path>",
-                                        "retry_after": "<unix timestamp>"
+                                        "retry_after": "<seconds remaining>"
                                     }
                                 }
                             }
@@ -1054,7 +1054,7 @@
                                     "errors": [],
                                     "rate_limit": {
                                         "endpoint": "<the rate-limited path>",
-                                        "retry_after": "<unix timestamp>"
+                                        "retry_after": "<seconds remaining>"
                                     }
                                 }
                             }
@@ -1220,7 +1220,7 @@
                                     "errors": [],
                                     "rate_limit": {
                                         "endpoint": "<the rate-limited path>",
-                                        "retry_after": "<unix timestamp>"
+                                        "retry_after": "<seconds remaining>"
                                     }
                                 }
                             }
@@ -1462,7 +1462,7 @@
                                     "errors": [],
                                     "rate_limit": {
                                         "endpoint": "<the rate-limited path>",
-                                        "retry_after": "<unix timestamp>"
+                                        "retry_after": "<seconds remaining>"
                                     }
                                 }
                             }
@@ -1589,7 +1589,7 @@
                                     "errors": [],
                                     "rate_limit": {
                                         "endpoint": "<the rate-limited path>",
-                                        "retry_after": "<unix timestamp>"
+                                        "retry_after": "<seconds remaining>"
                                     }
                                 }
                             }
@@ -1746,7 +1746,7 @@
                                     "errors": [],
                                     "rate_limit": {
                                         "endpoint": "<the rate-limited path>",
-                                        "retry_after": "<unix timestamp>"
+                                        "retry_after": "<seconds remaining>"
                                     }
                                 }
                             }
@@ -1883,7 +1883,7 @@
                                     "errors": [],
                                     "rate_limit": {
                                         "endpoint": "<the rate-limited path>",
-                                        "retry_after": "<unix timestamp>"
+                                        "retry_after": "<seconds remaining>"
                                     }
                                 }
                             }
@@ -2029,7 +2029,7 @@
                                     "errors": [],
                                     "rate_limit": {
                                         "endpoint": "<the rate-limited path>",
-                                        "retry_after": "<unix timestamp>"
+                                        "retry_after": "<seconds remaining>"
                                     }
                                 }
                             }
@@ -2166,7 +2166,7 @@
                                     "errors": [],
                                     "rate_limit": {
                                         "endpoint": "<the rate-limited path>",
-                                        "retry_after": "<unix timestamp>"
+                                        "retry_after": "<seconds remaining>"
                                     }
                                 }
                             }
@@ -2313,7 +2313,7 @@
                                     "errors": [],
                                     "rate_limit": {
                                         "endpoint": "<the rate-limited path>",
-                                        "retry_after": "<unix timestamp>"
+                                        "retry_after": "<seconds remaining>"
                                     }
                                 }
                             }
@@ -2468,7 +2468,7 @@
                                     "errors": [],
                                     "rate_limit": {
                                         "endpoint": "<the rate-limited path>",
-                                        "retry_after": "<unix timestamp>"
+                                        "retry_after": "<seconds remaining>"
                                     }
                                 }
                             }
@@ -2657,7 +2657,7 @@
                                     "errors": [],
                                     "rate_limit": {
                                         "endpoint": "<the rate-limited path>",
-                                        "retry_after": "<unix timestamp>"
+                                        "retry_after": "<seconds remaining>"
                                     }
                                 }
                             }
@@ -2855,7 +2855,7 @@
                                     "errors": [],
                                     "rate_limit": {
                                         "endpoint": "<the rate-limited path>",
-                                        "retry_after": "<unix timestamp>"
+                                        "retry_after": "<seconds remaining>"
                                     }
                                 }
                             }
@@ -2992,7 +2992,7 @@
                                     "errors": [],
                                     "rate_limit": {
                                         "endpoint": "<the rate-limited path>",
-                                        "retry_after": "<unix timestamp>"
+                                        "retry_after": "<seconds remaining>"
                                     }
                                 }
                             }
@@ -3138,7 +3138,7 @@
                                     "errors": [],
                                     "rate_limit": {
                                         "endpoint": "<the rate-limited path>",
-                                        "retry_after": "<unix timestamp>"
+                                        "retry_after": "<seconds remaining>"
                                     }
                                 }
                             }
