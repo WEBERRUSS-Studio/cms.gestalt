@@ -84,6 +84,28 @@ final class RepoHygieneTest extends TestCase
         );
     }
 
+    public function testPackageLockMatchesManifestVersionAndEngine(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $manifest = json_decode((string) file_get_contents($root . '/package.json'), true, 512, JSON_THROW_ON_ERROR);
+        $lock = json_decode((string) file_get_contents($root . '/package-lock.json'), true, 512, JSON_THROW_ON_ERROR);
+        $packageRoot = $lock['packages'][''] ?? [];
+
+        $this->assertSame(
+            [
+                'version' => $manifest['version'],
+                'packageRootVersion' => $manifest['version'],
+                'nodeEngine' => $manifest['engines']['node'],
+            ],
+            [
+                'version' => $lock['version'],
+                'packageRootVersion' => $packageRoot['version'] ?? null,
+                'nodeEngine' => $packageRoot['engines']['node'] ?? null,
+            ],
+            'package-lock.json must carry the manifest version and declared Node engine at both root levels'
+        );
+    }
+
     public function testSyncScratchIsNeverTracked(): void    {
         $offending = [];
 
