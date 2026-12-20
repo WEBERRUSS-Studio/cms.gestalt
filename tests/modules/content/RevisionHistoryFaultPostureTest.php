@@ -30,6 +30,8 @@ final class RevisionHistoryFaultPostureTest extends TestCase
     private string $suffix = '';
     private string $collectionName = '';
     private string $revisionDir = '';
+    private string $pageSlug = '';
+    private string $pageRevisionDir = '';
     private string $logDir = '';
     private ?string $savedLogDir = null;
     private ?int $savedMinLevel = null;
@@ -61,6 +63,9 @@ final class RevisionHistoryFaultPostureTest extends TestCase
                     exec('rm -rf ' . escapeshellarg($dir));
                 }
             }
+        }
+        if ($this->pageRevisionDir !== '' && is_dir($this->pageRevisionDir)) {
+            exec('rm -rf ' . escapeshellarg($this->pageRevisionDir));
         }
         if (is_dir($this->logDir)) {
             exec('rm -rf ' . escapeshellarg($this->logDir));
@@ -105,6 +110,28 @@ final class RevisionHistoryFaultPostureTest extends TestCase
         );
     }
 
+    private function seedPageHistory(): void
+    {
+        $this->pageSlug = 'q95-page-' . $this->suffix;
+        $this->pageRevisionDir = CONTENT_REVISIONS_DIR . '/pages/' . $this->pageSlug;
+        mkdir($this->pageRevisionDir, 0755, true);
+        foreach ([1, 2, 3] as $version) {
+            $payload = [
+                'collectionName' => 'pages',
+                'entrySlug' => $this->pageSlug,
+                'version' => $version,
+                'fields' => ['title' => "Page v{$version}"],
+                'changedBy' => 'tester',
+                'changeSummary' => "page v{$version}",
+                'createdAt' => 1700000000 + $version,
+            ];
+            file_put_contents(
+                $this->pageRevisionDir . '/v' . str_pad((string) $version, 5, '0', STR_PAD_LEFT) . '.json',
+                json_encode($payload, JSON_PRETTY_PRINT)
+            );
+        }
+    }
+
     /** @return list<int> versions the walk returned */
     private function versions(): array
     {
@@ -113,6 +140,15 @@ final class RevisionHistoryFaultPostureTest extends TestCase
         return array_map(
             static fn (Revision $revision): int => $revision->version(),
             Revision::getHistory($collection, 'story')
+        );
+    }
+
+    /** @return list<int> page versions the walk returned */
+    private function pageVersions(): array
+    {
+        return array_map(
+            static fn (Revision $revision): int => $revision->version(),
+            Revision::getPageHistory($this->pageSlug)
         );
     }
 
@@ -163,6 +199,58 @@ final class RevisionHistoryFaultPostureTest extends TestCase
         } finally {
             chmod($broken, 0644);
         }
+    }
+
+    public function testAnInvalidSchemaDegradesItselfAndAlarms(): void
+    {
+        $this->seedHistory();
+        $broken = $this->revisionDir . '/000002.json';
+        file_put_contents($broken, '{"version":2,"fields":"not-an-array"}');
+
+        $this->assertSame([3, 1], $this->versions());
+        $this->assertSame(1, substr_count($this->log(), '000002.json'));
+    }
+
+    public function testAMissingVersionDegradesItselfAndAlarms(): void
+    {
+        $this->seedHistory();
+        $broken = $this->revisionDir . '/000002.json';
+        file_put_contents($broken, '{"fields":[]}');
+
+        $this->assertSame([3, 1], $this->versions());
+        $this->assertSame(1, substr_count($this->log(), '000002.json'));
+    }
+
+    public function testPageHistoryDegradesItselfAndAlarms(): void
+    {
+        $this->seedPageHistory();
+        $broken = $this->pageRevisionDir . '/v00002.json';
+        file_put_contents($broken, '{not-json');
+
+        $this->assertSame([3, 1], $this->pageVersions());
+        $this->assertSame(1, substr_count($this->log(), 'v00002.json'));
+    }
+
+    public function testEntrySingleVersionReaderAlarmsAndSkipsInvalidSchema(): void
+    {
+        $this->seedHistory();
+        $broken = $this->revisionDir . '/v00002.json';
+        file_put_contents($broken, '{"version":2,"fields":"not-an-array"}');
+        $collection = Collection::findByName($this->collectionName);
+        $this->assertNotNull($collection);
+
+        $this->assertNull(Revision::getVersion($collection, 'story', 2));
+        $this->assertSame(1, substr_count($this->log(), 'v00002.json'));
+    }
+
+    public function testPageSingleVersionReaderAlarmsAndSkipsMissingVersion(): void
+    {
+        $this->seedPageHistory();
+        $broken = $this->pageRevisionDir . '/v00002.json';
+        file_put_contents($broken, '{"fields":[]}');
+
+        $this->assertNull(Revision::getPageVersion($this->pageSlug, 2));
+        $this->assertSame(1, substr_count($this->log(), 'v00002.json'));
     }
 
     public function testAHealthyHistoryAlarmsNothing(): void
