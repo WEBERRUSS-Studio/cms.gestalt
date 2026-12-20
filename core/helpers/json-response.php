@@ -145,22 +145,6 @@ class JsonResponse
     }
 
     /**
-     * Send a too-many-requests response.
-     *
-     * @param string $message Error message.
-     * @param int|null $retryAfter Seconds to wait before retrying.
-     */
-    public static function tooManyRequests(string $message = 'Too many requests.', ?int $retryAfter = null): void
-    {
-        http_response_code(429);
-        header('Content-Type: application/json; charset=utf-8');
-        header('Retry-After: ' . ($retryAfter ?? 60));
-        $response = ['success' => false, 'message' => $message, 'errors' => []];
-        if ($retryAfter !== null) $response['retryAfter'] = $retryAfter;
-        echo json_encode($response, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    }
-
-    /**
      * Send a custom JSON response.
      *
      * @param array $data Full response array.

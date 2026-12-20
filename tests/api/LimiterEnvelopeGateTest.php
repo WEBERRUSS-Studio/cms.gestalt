@@ -184,13 +184,13 @@ final class LimiterEnvelopeGateTest extends TestCase
         );
     }
 
-    public function testLegacyTooManyRequestsHelperCarriesTheErrorsMember(): void
+    public function testLegacyTooManyRequestsHelperIsRetired(): void
     {
         $source = (string) file_get_contents(dirname(__DIR__, 2) . '/core/helpers/json-response.php');
-        $this->assertMatchesRegularExpression(
-            '/function tooManyRequests[\s\S]*?\'errors\'\s*=>/',
+        $this->assertStringNotContainsString(
+            'function tooManyRequests',
             $source,
-            'the latent legacy 429 helper must not omit the standard errors member'
+            'Decision 0052 retires the legacy JsonResponse emission idiom; no production caller exists'
         );
     }
 }

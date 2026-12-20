@@ -10,131 +10,267 @@ use PHPUnit\Framework\TestCase;
  * The password extension's visitor endpoints at the HTTP seam.
  *
  * The control API keeps its own {ok, error} family, but login/logout are not
- * that family: their HTTP errors must use the house envelope. These child
- * processes run the real bootstrap and endpoint, with only the gate config
- * overridden in the scratch instance. The login 429 leg seeds the endpoint's
- * own bucket while leaving the global bucket available, so it reaches the
- * endpoint's refusal rather than the global one.
+ * that family: their HTTP errors must use the house envelope. This is a real
+ * php -S wire, not a CLI child: headers_list() is empty under the CLI SAPI and
+ * cannot pin Retry-After. Only tracked files are copied into the scratch
+ * instance; the gate is armed through the scratch site config, never through
+ * repository runtime state.
  */
 final class PasswordEndpointEnvelopeWireTest extends TestCase
 {
     private string $dir = '';
 
-    /** @var array<string,mixed> */
-    private array $armedConfig;
+    /** @var resource|null */
+    private $server = null;
+
+    private int $port = 0;
 
     protected function setUp(): void
     {
         $this->dir = sys_get_temp_dir() . '/gestalt-password-envelope-' . uniqid('', true);
-        mkdir($this->dir . '/content', 0777, true);
-        $repo = dirname(__DIR__, 2);
-        mkdir($this->dir . '/core', 0777, true);
-        foreach (scandir($repo . '/core') ?: [] as $entry) {
-            if ($entry === '.' || $entry === '..' || $entry === 'cache') {
-                continue;
-            }
-            symlink($repo . '/core/' . $entry, $this->dir . '/core/' . $entry);
+        foreach (['content/collections', 'content/trash', 'content/revisions', 'site', 'uploads', '.logs'] as $dir) {
+            mkdir($this->dir . '/' . $dir, 0777, true);
         }
-        $this->armedConfig = [
-            'enabled' => true,
-            'password_hash' => password_hash('gate-secret', PASSWORD_DEFAULT),
-        ];
+        foreach (['api', 'core', 'extensions/password'] as $path) {
+            $this->copyTracked($path);
+        }
 
-        $hash = password_hash('x', PASSWORD_DEFAULT);
-        file_put_contents($this->dir . '/site-config.php', '<?php return ' . var_export([
+        $hash = password_hash('gate-secret', PASSWORD_DEFAULT);
+        file_put_contents($this->dir . '/site/config.php', '<?php return ' . var_export([
             'site' => ['title' => 'Password wire', 'debug' => false],
             'users' => [
                 ['username' => 'admin', 'password' => $hash, 'role' => 'admin', 'password_changed_at' => time()],
             ],
             'cache' => ['enabled' => false],
+            'extensions' => ['password' => [
+                'enabled' => true,
+                'password_hash' => password_hash('gate-secret', PASSWORD_DEFAULT),
+            ]],
         ], true) . ';');
+
+        $listener = @stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+        if ($listener === false) {
+            $this->fail("no free port for php -S: $errstr");
+        }
+        $name = (string) stream_socket_get_name($listener, false);
+        $this->port = (int) substr($name, (int) strrpos($name, ':') + 1);
+        fclose($listener);
+
+        $descriptors = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+        $this->server = proc_open(
+            sprintf('php -S 127.0.0.1:%d -t %s', $this->port, escapeshellarg($this->dir)),
+            $descriptors,
+            $pipes
+        );
+        if (!is_resource($this->server)) {
+            $this->fail('php -S did not start');
+        }
+
+        $ready = false;
+        for ($attempt = 0; $attempt < 50; $attempt++) {
+            $body = @file_get_contents('http://127.0.0.1:' . $this->port . '/api/csrf-token.php');
+            if (is_string($body) && str_contains($body, '"token"')) {
+                $ready = true;
+                break;
+            }
+            usleep(100_000);
+        }
+        if (!$ready) {
+            $this->fail('the scratch instance never answered /api/csrf-token.php');
+        }
     }
 
     protected function tearDown(): void
     {
+        if (is_resource($this->server)) {
+            proc_terminate($this->server);
+            proc_close($this->server);
+        }
         exec('rm -rf ' . escapeshellarg($this->dir));
     }
 
-    /**
-     * @param array<string,mixed> $body
-     * @return array{status:int, body:array<string,mixed>, raw:string}
-     */
-    private function spawn(string $method, string $endpoint, array $body = []): array
+    /** Copy only tracked files, including the current working-tree edits. */
+    private function copyTracked(string $path): void
     {
         $repo = dirname(__DIR__, 2);
-        $child = $this->dir . '/child.php';
-        $config = var_export($this->armedConfig, true);
-        $bootstrap = var_export($repo . '/api/bootstrap.php', true);
-        $passwordBootstrap = var_export($repo . '/extensions/password/lib/bootstrap.php', true);
-        $target = var_export($repo . $endpoint, true);
-
-        file_put_contents(
-            $child,
-            "<?php\n"
-            . "define('BASE_PATH', \$argv[3]);\n"
-            . "define('CONTENT_DIR', \$argv[3] . '/content');\n"
-            . "define('CONTENT_COLLECTIONS_DIR', CONTENT_DIR . '/collections');\n"
-            . "define('CONTENT_TRASH_DIR', CONTENT_DIR . '/trash');\n"
-            . "define('CONTENT_REVISIONS_DIR', CONTENT_DIR . '/revisions');\n"
-            . "define('SITE_CONFIG_FILE', \$argv[3] . '/site-config.php');\n"
-            . "session_start();\n"
-            . "\$_SESSION['_csrf_token_pool'] = ['testtoken'];\n"
-            . "\$_SERVER['REQUEST_METHOD'] = \$argv[1];\n"
-            . "\$_SERVER['SCRIPT_NAME'] = \$argv[2];\n"
-            . "\$_SERVER['REQUEST_URI'] = \$argv[2];\n"
-            . "\$_SERVER['REMOTE_ADDR'] = '127.0.0.1';\n"
-            . "\$_SERVER['HTTP_X_CSRF_TOKEN'] = 'testtoken';\n"
-            . "\$_POST = json_decode(\$argv[4], true) ?: [];\n"
-            . "require {$bootstrap};\n"
-            . "require {$passwordBootstrap};\n"
-            . "\\PasswordGate\\Gate::useConfigForTests({$config});\n"
-            . "register_shutdown_function(function () { echo \"\\nSTATUS:\" . (http_response_code() ?: 200) . \"\\nHEADERS:\" . json_encode(headers_list()); });\n"
-            . "require {$target};\n"
+        $listing = (string) shell_exec(
+            'git -C ' . escapeshellarg($repo) . ' ls-files -z -- ' . escapeshellarg($path)
         );
-
-        $cmd = array_map('escapeshellarg', [
-            'php', $child, $method, $endpoint, $this->dir, json_encode($body),
-        ]);
-        $out = (string) shell_exec(implode(' ', $cmd) . ' 2>&1');
-
-        if (!preg_match('/\nSTATUS:(\d+)\s*\nHEADERS:(.*)$/s', $out, $m)) {
-            $this->fail("the child produced no response marker: {$out}");
+        foreach (explode("\0", rtrim($listing, "\0")) as $relative) {
+            if ($relative === '') {
+                continue;
+            }
+            $target = $this->dir . '/' . $relative;
+            if (!is_dir(dirname($target))) {
+                mkdir(dirname($target), 0777, true);
+            }
+            if (!copy($repo . '/' . $relative, $target)) {
+                $this->fail('could not copy tracked fixture file: ' . $relative);
+            }
         }
-        $raw = substr($out, 0, (int) strpos($out, "\nSTATUS:"));
-        $body = json_decode($raw, true);
-        $this->assertIsArray($body, "the child answered no JSON: {$out}");
-
-        return ['status' => (int) $m[1], 'body' => $body, 'raw' => $out];
     }
 
-    private function seedExhaustedLoginBucket(): void
+    /**
+     * @param list<string> $headerLines
+     * @param array<string,mixed> $postFields
+     * @return array{status:int, headers:list<string>, body:string}
+     */
+    private function request(string $method, string $path, array $headerLines = [], array $postFields = []): array
+    {
+        $context = stream_context_create(['http' => [
+            'method' => $method,
+            'header' => implode("\r\n", $headerLines),
+            'content' => $postFields === [] ? '' : http_build_query($postFields),
+            'ignore_errors' => true,
+            'follow_location' => 0,
+            'timeout' => 10,
+        ]]);
+        $body = (string) @file_get_contents('http://127.0.0.1:' . $this->port . $path, false, $context);
+        $headers = $http_response_header ?? [];
+        if ($headers === []) {
+            $this->fail("no HTTP answer for {$method} {$path}");
+        }
+        if (!preg_match('#^HTTP/\S+\s+(\d{3})#', $headers[0], $m)) {
+            $this->fail("unparseable status line for {$method} {$path}: {$headers[0]}");
+        }
+
+        return ['status' => (int) $m[1], 'headers' => $headers, 'body' => $body];
+    }
+
+    /** @return array{0:string, 1:list<string>} CSRF token and session cookie header */
+    private function visitorSession(): array
+    {
+        $csrf = $this->request('GET', '/api/csrf-token.php');
+        $token = (string) (json_decode($csrf['body'], true)['token'] ?? '');
+        $this->assertNotSame('', $token, 'the visitor session must receive a CSRF token');
+
+        $jar = [];
+        foreach ($csrf['headers'] as $line) {
+            if (stripos($line, 'set-cookie:') !== 0) {
+                continue;
+            }
+            $pair = trim((string) preg_replace('/^Set-Cookie:\s*/i', '', $line));
+            [$name, $value] = array_pad(explode('=', explode(';', $pair, 2)[0], 2), 2, '');
+            if ($name !== '') {
+                $jar[$name] = $value;
+            }
+        }
+        $cookies = $jar === [] ? [] : ['Cookie: ' . implode('; ', array_map(
+            static fn (string $name, string $value): string => $name . '=' . $value,
+            array_keys($jar),
+            $jar
+        ))];
+
+        return [$token, $cookies];
+    }
+
+    /** @param list<string> $headers */
+    private function header(array $headers, string $name): ?string
+    {
+        foreach ($headers as $line) {
+            if (stripos($line, $name . ':') === 0) {
+                return trim(substr($line, strlen($name) + 1));
+            }
+        }
+
+        return null;
+    }
+
+    /** @return array<string,mixed> */
+    private function jsonBody(array $response): array
+    {
+        $body = json_decode($response['body'], true);
+        $this->assertIsArray($body, 'the endpoint must answer JSON: ' . $response['body']);
+
+        return $body;
+    }
+
+    private function seedBucket(string $key, int $count): void
     {
         $bucketDir = $this->dir . '/.cache/rate_limits';
-        mkdir($bucketDir, 0777, true);
+        if (!is_dir($bucketDir)) {
+            mkdir($bucketDir, 0777, true);
+        }
         file_put_contents(
-            $bucketDir . '/' . md5('rate:password:login:127.0.0.1') . '.json',
-            json_encode(['timestamps' => array_fill(0, 10, time())])
+            $bucketDir . '/' . md5('rate:' . $key) . '.json',
+            json_encode(['timestamps' => array_fill(0, $count, time())])
         );
     }
 
-    public function testVisitorNotFoundAnswersTheHouseEnvelope(): void
+    /** @return array{0:array{status:int, headers:list<string>, body:string}, 1:array<string,mixed>} */
+    private function postLogin(string $token, array $cookies, bool $withCsrf = true): array
+    {
+        $headers = array_merge($cookies, ['Content-Type: application/x-www-form-urlencoded']);
+        if ($withCsrf) {
+            $headers[] = 'X-CSRF-Token: ' . $token;
+        }
+        $response = $this->request(
+            'POST',
+            '/extensions/password/login.php',
+            $headers,
+            ['password' => 'wrong']
+        );
+
+        return [$response, $this->jsonBody($response)];
+    }
+
+    public function testArmedVisitorNotFoundAnswersTheHouseEnvelope(): void
     {
         foreach (['/extensions/password/login.php', '/extensions/password/logout.php'] as $endpoint) {
-            $response = $this->spawn('GET', $endpoint);
+            $response = $this->request('GET', $endpoint);
+            $body = $this->jsonBody($response);
 
-            $this->assertSame(404, $response['status'], $response['raw']);
-            $this->assertSame(false, $response['body']['success'] ?? null);
-            $this->assertArrayHasKey('errors', $response['body'], $endpoint . ' must not use an unnamed error shape');
+            $this->assertSame(404, $response['status'], $response['body']);
+            $this->assertFalse($body['success'] ?? null);
+            $this->assertArrayHasKey('errors', $body, $endpoint . ' must use the house envelope');
         }
     }
 
-    public function testExhaustedVisitorLoginBucketAnswersTheHouseEnvelope(): void
+    public function testArmedGateRejectsMissingCsrfBeforeTheVisitorBucket(): void
     {
-        $this->seedExhaustedLoginBucket();
-        $response = $this->spawn('POST', '/extensions/password/login.php', ['password' => 'wrong']);
+        [$token, $cookies] = $this->visitorSession();
+        [$response, $body] = $this->postLogin($token, $cookies, false);
 
-        $this->assertSame(429, $response['status'], $response['raw']);
-        $this->assertSame(false, $response['body']['success'] ?? null);
-        $this->assertArrayHasKey('errors', $response['body'], 'the endpoint bucket refusal answers the house envelope');
+        $this->assertSame(419, $response['status'], $response['body']);
+        $this->assertFalse($body['success'] ?? null);
+        $this->assertArrayHasKey('errors', $body);
+    }
+
+    public function testExhaustedVisitorBucketAnswersTheHouseEnvelopeAndOwnRetryAfter(): void
+    {
+        [$token, $cookies] = $this->visitorSession();
+        $this->seedBucket('password:login:127.0.0.1', 10);
+        [$response, $body] = $this->postLogin($token, $cookies);
+
+        $this->assertSame(429, $response['status'], $response['body']);
+        $this->assertSame('Too many attempts — slow down.', $body['message'] ?? null);
+        $this->assertArrayHasKey('errors', $body);
+        $retryAfter = $this->header($response['headers'], 'Retry-After');
+        $this->assertNotNull($retryAfter, 'the endpoint bucket must name its own retry delay');
+        $this->assertGreaterThanOrEqual(1, (int) $retryAfter);
+        $this->assertLessThanOrEqual(60, (int) $retryAfter);
+        $this->assertNotNull($this->header($response['headers'], 'X-RateLimit-Limit'), 'the global limiter headers remain present');
+    }
+
+    public function testExhaustedGlobalBucketKeepsTheGlobalLimiterContract(): void
+    {
+        [$token, $cookies] = $this->visitorSession();
+        $this->seedBucket('127.0.0.1:/extensions/password/login.php', 30);
+        [$response, $body] = $this->postLogin($token, $cookies);
+
+        $this->assertSame(429, $response['status'], $response['body']);
+        $this->assertSame('Too many requests. Please try again later.', $body['message'] ?? null);
+        $this->assertArrayHasKey('errors', $body);
+        $this->assertArrayHasKey('rate_limit', $body);
+        $this->assertNotNull($this->header($response['headers'], 'Retry-After'));
+    }
+
+    public function testWrongPasswordKeepsItsUniformRedirectShape(): void
+    {
+        [$token, $cookies] = $this->visitorSession();
+        [$response, $body] = $this->postLogin($token, $cookies);
+
+        $this->assertSame(303, $response['status'], $response['body']);
+        $this->assertSame(['success' => false, 'message' => 'Wrong password.'], $body);
     }
 }
