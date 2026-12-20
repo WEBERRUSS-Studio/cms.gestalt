@@ -309,6 +309,41 @@ final class ApiOpenApiDocsTest extends TestCase
         }
     }
 
+    public function testRetryBodyFieldsDescribeSecondsRemaining(): void
+    {
+        $spec = json_decode((string) file_get_contents(self::SPEC), true, 512, JSON_THROW_ON_ERROR);
+        $properties = $spec['components']['schemas']['ErrorEnvelope']['properties'];
+
+        $this->assertStringContainsString(
+            'seconds',
+            strtolower((string) $properties['rate_limit']['description']),
+            'rate_limit.retry_after is a duration in seconds, not a Unix timestamp'
+        );
+        $this->assertStringNotContainsString(
+            'unix',
+            strtolower((string) $properties['rate_limit']['description'])
+        );
+        $this->assertStringContainsString(
+            'seconds',
+            strtolower((string) $properties['retryAfter']['description']),
+            'retryAfter is a duration in seconds, not a Unix timestamp'
+        );
+        $this->assertStringNotContainsString(
+            'unix',
+            strtolower((string) $properties['retryAfter']['description'])
+        );
+
+        foreach (array_keys($spec['paths']) as $path) {
+            $example = $spec['paths'][$path]['get']['responses']['429']
+                ['content']['application/json']['example'];
+            $this->assertSame(
+                '<seconds remaining>',
+                $example['rate_limit']['retry_after'] ?? null,
+                "{$path}: the generated refusal example must use the implementation's seconds-remaining unit"
+            );
+        }
+    }
+
     /**
      * Session-vs-token, honestly: the endpoints answer BOTH doors (the
      * session cookie and the token headers), so every operation declares
