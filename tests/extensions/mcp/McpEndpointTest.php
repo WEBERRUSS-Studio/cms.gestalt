@@ -446,6 +446,7 @@ final class McpEndpointTest extends TestCase
 
         $this->assertSame(403, $response['status']);
         $this->assertSame(false, $response['body']['success'] ?? null);
+        $this->assertArrayHasKey('errors', $response['body'], 'the HTTP permission refusal answers the house envelope');
     }
 
     public function testARoleWithoutTheGrantIsRefused(): void
@@ -515,6 +516,7 @@ final class McpEndpointTest extends TestCase
         $response = $this->spawn($this->discoverBody(), $token, $this->versionHeader());
 
         $this->assertSame(403, $response['status']);
+        $this->assertArrayHasKey('errors', $response['body'], 'the finite-expiry refusal answers the house envelope');
         $this->assertStringContainsString(
             'finite expiry',
             (string) ($response['body']['message'] ?? ''),

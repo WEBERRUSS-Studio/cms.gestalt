@@ -33,12 +33,12 @@ use gestalt\ExtensionManager;
 
 $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 if ($method !== 'GET') {
-    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
+    jsonApiError('Method not allowed.', 405);
 }
 
 // Switch contract (Decision 0019): deactivated = inert.
 if (!ExtensionManager::instance()->isExtensionActiveForUser('mcp')) {
-    jsonApiResponse(['success' => false, 'message' => 'Not found.'], 404);
+    jsonApiError('Not found.', 404);
 }
 
 Auth::requirePermission('user.manage');

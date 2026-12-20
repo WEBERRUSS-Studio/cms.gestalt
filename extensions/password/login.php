@@ -36,11 +36,7 @@ $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 $config = Gate::config();
 
 if (!Gate::isArmed($config) || $method !== 'POST') {
-    http_response_code(404);
-    header('Content-Type: application/json; charset=utf-8');
-    header('Cache-Control: no-store');
-    echo json_encode(['success' => false, 'message' => 'Not found.']);
-    exit;
+    jsonApiError('Not found.', 404);
 }
 
 \gestalt\Csrf::require();
@@ -50,11 +46,9 @@ if (!Gate::isArmed($config) || $method !== 'POST') {
 // site, and the log line named the proxy instead of whoever knocked.
 $ip = \gestalt\RateLimiter::clientIp();
 if (!\gestalt\RateLimiter::attempt('password:login:' . $ip, 10, 60)) {
-    http_response_code(429);
-    header('Content-Type: application/json; charset=utf-8');
-    header('Cache-Control: no-store');
-    echo json_encode(['success' => false, 'message' => 'Too many attempts — slow down.']);
-    exit;
+    $retryAfter = \gestalt\RateLimiter::resetTime('password:login:' . $ip, 60);
+    header('Retry-After: ' . $retryAfter);
+    jsonApiError('Too many attempts — slow down.', 429);
 }
 
 $password = (string) ($_POST['password'] ?? '');

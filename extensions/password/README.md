@@ -132,7 +132,9 @@ extensions/password/
   unremarkable), CSRF token from the session pool, `RateLimiter` 10
   attempts per minute **per client address** (`password:login:<ip>`), uniform
   failure response (303 back to the challenge with an error flag) so "wrong
-  password" is indistinct from "gate off".
+  password" is indistinct from "gate off". HTTP 404/429 refusals use the house
+  `{success, message, errors}` envelope; the control `api.php` keeps its own
+  `{ok, error}` family.
 - **Behind a proxy, declare the proxy.** The bucket key comes from
   `RateLimiter::clientIp()` (core): `REMOTE_ADDR` unless that peer is listed in
   the core config key **`security.trusted_proxies`**, in which case

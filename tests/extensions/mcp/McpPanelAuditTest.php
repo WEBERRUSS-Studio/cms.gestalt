@@ -276,6 +276,7 @@ final class McpPanelAuditTest extends TestCase
         $response = $this->get('');
 
         $this->assertSame(404, $response['status'], 'deactivated = inert, as the protocol endpoint answers it');
+        $this->assertArrayHasKey('errors', $response['body'], 'the inert 404 answers the house envelope');
     }
 
     public function testTheEndpointRefusesWrites(): void
@@ -305,5 +306,6 @@ final class McpPanelAuditTest extends TestCase
         $out = (string) shell_exec(implode(' ', $cmd) . ' 2>/dev/null');
 
         $this->assertMatchesRegularExpression('/\nSTATUS:405\s*$/', $out, "the read surface refuses writes: {$out}");
+        $this->assertStringContainsString('"errors"', $out, 'the 405 refuses through the house envelope');
     }
 }

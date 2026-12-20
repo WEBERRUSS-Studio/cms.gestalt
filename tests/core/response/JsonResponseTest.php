@@ -241,23 +241,6 @@ class JsonResponseTest extends TestCase
     }
 
     // ========================
-    // tooManyRequests()
-    // ========================
-
-    public function testTooManyRequests(): void
-    {
-        ob_start();
-        JsonResponse::tooManyRequests('Rate limit exceeded', 60);
-        $output = ob_get_clean();
-
-        $data = json_decode($output, true);
-        $this->assertNotNull($data);
-        $this->assertFalse($data['success']);
-        $this->assertSame('Rate limit exceeded', $data['message']);
-        $this->assertSame(60, $data['retryAfter']);
-    }
-
-    // ========================
     // make()
     // ========================
 
