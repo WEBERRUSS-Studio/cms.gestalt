@@ -589,7 +589,7 @@ channel:
 
 ```
 # 1. back up the install (the mode flag and the trust file ride along)
-php cli/gestalt backup
+php cli/gestalt backup /var/backups/gestalt-pre-deploy
 # 2. pull the new version
 #    (the operator's git remote of choice; the public repo is the vendor-free source)
 git pull
@@ -599,7 +599,9 @@ php cli/gestalt migrate:run
 # 4. restart the PHP process pool (an FPM reload or a service restart — the
 #    deploy's opcode half; with validate_timestamps=0 the pull is invisible
 #   until it happens)
-# 5. smoke: the site renders, the panel loads, update:status reports the new
+# 5. flush discovery after the file swap and migration, before smoke
+php cli/gestalt clear:cache
+# 6. smoke: the site renders, the panel loads, update:status reports the new
 #    version and no pending migrations
 ```
 
@@ -610,13 +612,18 @@ on the filesystem and the terminal; the panel's update endpoints keep
 returning 403 on a managed install, and nothing here reopens them.
 
 **Reversing the git-deploy** — the sequence has a written way back
-(UPDATE-04), the same legs as the deploy in reverse:
+(UPDATE-04), the same legs as the deploy in reverse. Do not reset unless the checkout is clean and
+the fresh archive verification succeeds:
 
 ```
+git status --short    # must be empty — commit or stash local changes first
+php cli/gestalt backup /var/backups/gestalt-pre-reversal
+php cli/gestalt restore --archive=/var/backups/gestalt-pre-reversal/daily/gestalt-YYYY-MM-DD.tar.gz  # verify only
 git log --oneline -5        # or git reflog — name the pre-pull commit
 git reset --hard <pre-pull-commit>
 # restart the PHP process pool — a reversal is a file swap like the deploy;
 # with validate_timestamps=0 the old code stays served until the pool turns
+php cli/gestalt clear:cache # flush discovery after the reversed file swap
 php cli/gestalt update:status   # smoke reversed: the OLD version, no pending migrations
 ```
 
