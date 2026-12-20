@@ -319,17 +319,8 @@ class Revision
         foreach (scandir($revisionDir) as $file) {
             if (str_ends_with($file, '.json')) {
                 $filePath = $revisionDir . '/' . $file;
-                $raw = @file_get_contents($filePath);
-                if ($raw === false) {
-                    self::alarmUnreadableSnapshot($collection->slug(), $entrySlug, $filePath, 'cannot read');
-                    continue;
-                }
-                $data = json_decode($raw, true);
-                if (!is_array($data)) {
-                    self::alarmUnreadableSnapshot($collection->slug(), $entrySlug, $filePath, 'is not valid JSON');
-                    continue;
-                }
-                if (isset($data['version'])) {
+                $data = self::readSnapshot($filePath, $collection->slug(), $entrySlug);
+                if ($data !== null) {
                     $revisions[] = self::fromArray($data);
                 }
             }
@@ -344,6 +335,55 @@ class Revision
     }
 
     /**
+     * Read and validate one snapshot for every revision reader.
+     *
+     * A bad file is an alarm + skip, never a reinterpretation: the caller gets
+     * null and can continue with the other readable snapshots. The schema
+     * checks the values that fromArray() passes to the typed constructor;
+     * optional legacy metadata keeps its existing null/default behaviour.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function readSnapshot(string $filePath, string $collectionSlug, string $entrySlug): ?array
+    {
+        $raw = @file_get_contents($filePath);
+        if ($raw === false) {
+            self::alarmUnreadableSnapshot($collectionSlug, $entrySlug, $filePath, 'cannot read');
+            return null;
+        }
+
+        $data = json_decode($raw, true);
+        if (!is_array($data)) {
+            self::alarmUnreadableSnapshot($collectionSlug, $entrySlug, $filePath, 'is not valid JSON');
+            return null;
+        }
+        if (!self::hasValidSnapshotSchema($data)) {
+            self::alarmUnreadableSnapshot($collectionSlug, $entrySlug, $filePath, 'has an invalid schema');
+            return null;
+        }
+
+        return $data;
+    }
+
+    /** @param array<string, mixed> $data */
+    private static function hasValidSnapshotSchema(array $data): bool
+    {
+        if (!isset($data['version']) || !is_int($data['version']) || $data['version'] < 1) {
+            return false;
+        }
+        if (!array_key_exists('fields', $data) || !is_array($data['fields'])) {
+            return false;
+        }
+        foreach (['collectionName', 'entrySlug', 'changedBy', 'changeSummary'] as $key) {
+            if (isset($data[$key]) && !is_string($data[$key])) {
+                return false;
+            }
+        }
+
+        return !isset($data['createdAt']) || is_int($data['createdAt']);
+    }
+
+    /**
      * The one alarm line for the degrade arms (QUALITY-95): named once per
      * bad snapshot, naming collection, entry and file — the repair target.
      */
@@ -351,7 +391,7 @@ class Revision
     {
         Log::error(
             "Revision snapshot {$why}: {$filePath} (collection {$collectionSlug}, entry {$entrySlug}) — "
-            . 'the history walk skipped it; the readable snapshots still render'
+            . 'the snapshot was skipped; readable revisions are unaffected'
         );
     }
 
@@ -378,16 +418,9 @@ class Revision
             return null;
         }
 
-        $raw = @file_get_contents($filePath);
-        if ($raw === false) {
-            throw new \RuntimeException('Cannot read revision file: ' . $filePath);
-        }
-        $data = json_decode($raw, true);
-        if ($data === null || !isset($data['version'])) {
-            return null;
-        }
+        $data = self::readSnapshot($filePath, $collection->slug(), $entrySlug);
 
-        return self::fromArray($data);
+        return $data === null ? null : self::fromArray($data);
     }
 
     /**
@@ -480,15 +513,8 @@ class Revision
         foreach (scandir($revisionDir) as $file) {
             if (str_ends_with($file, '.json')) {
                 $filePath = $revisionDir . '/' . $file;
-                $raw = @file_get_contents($filePath);
-                if ($raw === false) {
-                    throw new \RuntimeException('Cannot read page revision file: ' . $filePath);
-                }
-                $data = json_decode($raw, true);
-                if ($data === null) {
-                    throw new \RuntimeException('Invalid page revision data in file: ' . $filePath);
-                }
-                if (isset($data['version'])) {
+                $data = self::readSnapshot($filePath, 'pages', $pageSlug);
+                if ($data !== null) {
                     $revisions[] = self::fromArray($data);
                 }
             }
@@ -523,16 +549,9 @@ class Revision
             return null;
         }
 
-        $raw = @file_get_contents($filePath);
-        if ($raw === false) {
-            throw new \RuntimeException('Cannot read page revision file: ' . $filePath);
-        }
-        $data = json_decode($raw, true);
-        if ($data === null || !isset($data['version'])) {
-            return null;
-        }
+        $data = self::readSnapshot($filePath, 'pages', $pageSlug);
 
-        return self::fromArray($data);
+        return $data === null ? null : self::fromArray($data);
     }
 
     /**
