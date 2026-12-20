@@ -291,12 +291,11 @@ class Search
                     continue;
                 }
 
-                // Filter out draft entries by default (security: don't leak unpublished content)
-                if ($this->publishedOnly) {
-                    $status = $entry->get('status', 'published');
-                    if ($status !== 'published') {
-                        continue;
-                    }
+                // Filter out draft entries by default (security: don't leak
+                // unpublished content). FORMAT-08: use the same visibility
+                // gate as the router, not the raw status field default.
+                if ($this->publishedOnly && !$entry->isPublished()) {
+                    continue;
                 }
 
                 // Apply field filter
