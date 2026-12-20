@@ -232,7 +232,7 @@ function mcp_tool_create_entry_draft(array $args): array
 
     $validationResult = $blueprint->validate($data);
     if (!array_key_exists('valid', $validationResult)) {
-        jsonApiResponse(['success' => false, 'message' => 'Blueprint validation returned an unexpected format.'], 500);
+        jsonApiError('Blueprint validation returned an unexpected format.', 500);
     }
     if (!$validationResult['valid']) {
         mcp_audit_set_result('validation');
@@ -248,7 +248,7 @@ function mcp_tool_create_entry_draft(array $args): array
         $entry = $collection->create($data);
     } catch (\Throwable $e) {
         mcp_audit_set_result('save_failed');
-        jsonApiResponse(['success' => false, 'message' => $e->getMessage()], 400);
+        jsonApiError($e->getMessage(), 400);
     }
     ExtensionManager::instance()->dispatchEvent(HookNames::ENTRY_CREATED, $entry);
     mcp_audit_set_result('ok');
@@ -444,7 +444,7 @@ function mcp_tool_set_translation_draft(array $args): array
     $cloneSource = $entry->toArray()['fields'] ?? [];
     $validationResult = $blueprint->validate(array_merge($cloneSource, $data, ['status' => 'draft']));
     if (!array_key_exists('valid', $validationResult)) {
-        jsonApiResponse(['success' => false, 'message' => 'Blueprint validation returned an unexpected format.'], 500);
+        jsonApiError('Blueprint validation returned an unexpected format.', 500);
     }
     if (!$validationResult['valid']) {
         mcp_audit_set_result('validation');

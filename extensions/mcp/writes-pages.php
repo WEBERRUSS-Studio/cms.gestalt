@@ -88,11 +88,11 @@ function mcp_tool_create_page_draft(array $args): array
     $contentDir = CONTENT_DIR . '/' . $dirName;
     if (is_dir($contentDir)) {
         mcp_audit_set_result('exists');
-        jsonApiResponse(['success' => false, 'message' => 'A page with this slug already exists.'], 409);
+        jsonApiError('A page with this slug already exists.', 409);
     }
     if (!mkdir($contentDir, 0755, true)) {
         mcp_audit_set_result('save_failed');
-        jsonApiResponse(['success' => false, 'message' => 'Failed to create page directory. Check file permissions.'], 500);
+        jsonApiError('Failed to create page directory. Check file permissions.', 500);
     }
 
     $fields = $args['fields'] ?? [];
@@ -122,7 +122,7 @@ function mcp_tool_create_page_draft(array $args): array
     $newPage = $site->newPage($contentDir, $slug);
     if (!$newPage->save($data)) {
         mcp_audit_set_result('save_failed');
-        jsonApiResponse(['success' => false, 'message' => 'Failed to save page to disk. Check file permissions.'], 500);
+        jsonApiError('Failed to save page to disk. Check file permissions.', 500);
     }
     ExtensionManager::instance()->dispatchEvent(HookNames::PAGE_CREATED, $newPage);
     mcp_audit_set_result('ok');
@@ -218,7 +218,7 @@ function mcp_tool_update_page_draft(array $args): array
 
     if (!$page->save($data)) {
         mcp_audit_set_result('save_failed');
-        jsonApiResponse(['success' => false, 'message' => 'Failed to save page to disk. Check file permissions.'], 500);
+        jsonApiError('Failed to save page to disk. Check file permissions.', 500);
     }
     ExtensionManager::instance()->dispatchEvent(HookNames::PAGE_UPDATED, $page);
     mcp_audit_set_result('ok');

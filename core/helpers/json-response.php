@@ -155,7 +155,7 @@ class JsonResponse
         http_response_code(429);
         header('Content-Type: application/json; charset=utf-8');
         header('Retry-After: ' . ($retryAfter ?? 60));
-        $response = ['success' => false, 'message' => $message];
+        $response = ['success' => false, 'message' => $message, 'errors' => []];
         if ($retryAfter !== null) $response['retryAfter'] = $retryAfter;
         echo json_encode($response, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }

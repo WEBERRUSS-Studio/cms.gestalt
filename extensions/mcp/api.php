@@ -112,7 +112,7 @@ function mcp_payload(): array
 
 $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 if ($method !== 'POST') {
-    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
+    jsonApiError('Method not allowed.', 405);
 }
 
 // 2. Switch contract (Decision 0019): deactivated = inert. Discovery is the
@@ -121,7 +121,7 @@ if ($method !== 'POST') {
 $extensions = ExtensionManager::instance();
 $extensions->discover();
 if (!$extensions->isExtensionActiveForUser('mcp')) {
-    jsonApiResponse(['success' => false, 'message' => 'Not found.'], 404);
+    jsonApiError('Not found.', 404);
 }
 
 // 3. Protocol version, by name (catalog §3): the header is required; a
@@ -156,11 +156,11 @@ if ($origin !== '') {
 // surface permission (catalog §2) gates tools/list and tools/call below.
 Auth::require();
 if (!Auth::hasPermission('mcp.read') && !Auth::hasPermission('mcp.draft.write')) {
-    jsonApiResponse([
-        'success' => false,
-        'message' => 'Access denied. This endpoint requires an MCP permission '
+    jsonApiError(
+        'Access denied. This endpoint requires an MCP permission '
             . '(mcp.read or mcp.draft.write).',
-    ], 403);
+        403
+    );
 }
 
 // 6. The namespace's own rule, at the surface: a token carrying an mcp.*
@@ -178,11 +178,11 @@ if (Auth::isApiTokenAuth()) {
             }
         }
         if ($carriesMcpScope && $token->getExpiresAt() <= 0) {
-            jsonApiResponse([
-                'success' => false,
-                'message' => 'MCP tokens must carry a finite expiry — '
+            jsonApiError(
+                'MCP tokens must carry a finite expiry — '
                     . 'rotate this token with an expiry to use the endpoint.',
-            ], 403);
+                403
+            );
         }
     }
 }

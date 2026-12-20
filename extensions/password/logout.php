@@ -25,11 +25,7 @@ use PasswordGate\Gate;
 $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 
 if (!Gate::isArmed(Gate::config()) || $method !== 'POST') {
-    http_response_code(404);
-    header('Content-Type: application/json; charset=utf-8');
-    header('Cache-Control: no-store');
-    echo json_encode(['success' => false, 'message' => 'Not found.']);
-    exit;
+    jsonApiError('Not found.', 404);
 }
 
 \gestalt\Csrf::require();

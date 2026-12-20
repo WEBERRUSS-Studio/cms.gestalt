@@ -34,7 +34,7 @@ final class LimiterEnvelopeGateTest extends TestCase
      * @var array<string,string> path-prefix => reason
      */
     private const EXEMPT_PREFIXES = [
-        'extensions/password/' => 'the password gate publishes its OWN response family ({ok, error}) — it was never part of the JSON-API ErrorEnvelope promise (that promise names the JSON-API gates)',
+        'extensions/password/api.php' => 'the password control API publishes its OWN response family ({ok, error}); visitor login/logout HTTP errors use the house envelope',
     ];
 
     /**
@@ -129,6 +129,68 @@ final class LimiterEnvelopeGateTest extends TestCase
             '/RateLimiter::checkBucket\([\s\S]{0,400}?applyHeaders\([\s\S]{0,400}?429\)/',
             $source,
             'the MCP 429 carries the X-RateLimit headers like every other limiter answer (catalogue §7: "the house shape")'
+        );
+    }
+
+    public function testMcpHttpRefusalsCarryTheErrorsMember(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $missing = [];
+        $scanned = 0;
+
+        foreach (['api.php', 'panel-audit.php', 'writes-entries.php', 'writes-pages.php'] as $file) {
+            $path = $root . '/extensions/mcp/' . $file;
+            $this->assertFileExists($path);
+            $source = (string) file_get_contents($path);
+            $scanned += substr_count($source, 'jsonApiResponse(');
+            preg_match_all('/jsonApiResponse\(\s*\[(.*?)\]\s*,\s*\d+\s*\)/s', $source, $matches);
+            foreach ($matches[1] as $body) {
+                if (str_contains($body, "'success' => false") && !str_contains($body, "'errors'")) {
+                    $missing[] = 'extensions/mcp/' . $file . ' — '
+                        . preg_replace('/\s+/', ' ', trim($body));
+                }
+            }
+        }
+
+        $this->assertGreaterThan(0, $scanned, 'the MCP source scan must reach the endpoint files');
+        $this->assertSame(
+            [],
+            $missing,
+            'HTTP-layer MCP refusals use the house envelope; JSON-RPC protocol errors keep their own envelope'
+        );
+    }
+
+    public function testPasswordExemptionNamesOnlyTheControlEndpoint(): void
+    {
+        $this->assertSame(
+            ['extensions/password/api.php'],
+            array_keys(self::EXEMPT_PREFIXES),
+            'visitor login/logout are not the password control API family and must stay inside the gate scan'
+        );
+    }
+
+    public function testPasswordLoginRefusalCarriesTheEndpointRetryAfter(): void
+    {
+        $source = (string) file_get_contents(dirname(__DIR__, 2) . '/extensions/password/login.php');
+        $this->assertStringContainsString(
+            "RateLimiter::resetTime('password:login:' . \$ip, 60)",
+            $source,
+            'the endpoint bucket refusal calculates seconds remaining from its own key'
+        );
+        $this->assertStringContainsString(
+            "header('Retry-After: ' . \$retryAfter)",
+            $source,
+            'the endpoint bucket refusal names its own retry header'
+        );
+    }
+
+    public function testLegacyTooManyRequestsHelperCarriesTheErrorsMember(): void
+    {
+        $source = (string) file_get_contents(dirname(__DIR__, 2) . '/core/helpers/json-response.php');
+        $this->assertMatchesRegularExpression(
+            '/function tooManyRequests[\s\S]*?\'errors\'\s*=>/',
+            $source,
+            'the latent legacy 429 helper must not omit the standard errors member'
         );
     }
 }

@@ -254,6 +254,7 @@ class JsonResponseTest extends TestCase
         $this->assertNotNull($data);
         $this->assertFalse($data['success']);
         $this->assertSame('Rate limit exceeded', $data['message']);
+        $this->assertSame([], $data['errors'] ?? null);
         $this->assertSame(60, $data['retryAfter']);
     }
 
