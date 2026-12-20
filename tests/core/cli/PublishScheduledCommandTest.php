@@ -361,6 +361,65 @@ final class PublishScheduledCommandTest extends TestCase
         $this->assertStringContainsString('status: published', $this->bytes('req'));
     }
 
+    public function testMalformedPublishAtIsNamedAndFailsMonitoring(): void
+    {
+        $this->writeEntry('broken', [
+            'title' => 'Broken schedule',
+            'status' => 'scheduled',
+            'publish_at' => 'tomorow',
+        ]);
+
+        [$exit, $out, $err] = $this->runCommand();
+
+        $this->assertSame(1, $exit, 'an entry that can never fire is not green for cron monitoring');
+        $this->assertStringContainsString($this->collectionName . '/broken', $err,
+            'the console names the affected entry');
+        $this->assertStringContainsString('unparseable publish_at', $err . $out);
+        $this->assertStringNotContainsString('carry no publish_at', $out,
+            'malformed is not the legitimately undated arm');
+        $this->assertStringContainsString('status: scheduled', $this->bytes('broken'));
+        $this->assertStringContainsString('publish_at: tomorow', $this->bytes('broken'),
+            'the stored value is evidence for the operator, not rewritten by monitoring');
+    }
+
+    public function testMalformedEmptyAndValidDatesHaveDistinctMonitoringOutcomes(): void
+    {
+        $logDir = $this->isolateHeartbeatDir();
+        try {
+            $this->writeEntry('due', [
+                'title' => 'Due now',
+                'status' => 'scheduled',
+                'publish_at' => date('Y-m-d\\TH:i', time() - 120),
+            ]);
+            $this->writeEntry('undated', ['title' => 'No date', 'status' => 'scheduled']);
+            $this->writeEntry('broken', [
+                'title' => 'Broken schedule',
+                'status' => 'scheduled',
+                'publish_at' => 'tomorow',
+            ]);
+
+            [$exit, $out, $err] = $this->runCommand();
+
+            $this->assertSame(1, $exit);
+            $this->assertStringContainsString('1 published', $out);
+            $this->assertStringContainsString('1 scheduled entries carry no publish_at', $out);
+            $this->assertStringContainsString('1 scheduled entries have unparseable publish_at', $out);
+            $this->assertStringContainsString($this->collectionName . '/broken', $err);
+            $this->assertStringContainsString('status: published', $this->bytes('due'));
+            $this->assertStringContainsString('status: scheduled', $this->bytes('undated'));
+            $this->assertStringContainsString('status: scheduled', $this->bytes('broken'));
+
+            $heartbeat = json_decode((string) file_get_contents($this->heartbeatFile()), true);
+            $this->assertIsArray($heartbeat);
+            $this->assertSame(1, $heartbeat['fired'] ?? null);
+            $this->assertSame(1, $heartbeat['undated'] ?? null);
+            $this->assertSame(1, $heartbeat['malformed'] ?? null);
+            $this->assertNotSame('ok', $heartbeat['status'] ?? null);
+        } finally {
+            $this->releaseHeartbeatDir($logDir);
+        }
+    }
+
     public function testDraftsAndPublishedEntriesAreNeverTouched(): void
     {
         $this->writeEntry('plain', ['title' => 'Plain', 'status' => 'draft']);

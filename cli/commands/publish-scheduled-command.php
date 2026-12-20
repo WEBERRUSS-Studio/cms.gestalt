@@ -72,6 +72,7 @@ class PublishScheduledCommand extends Command
 
         $published = 0;
         $undated = 0;
+        $malformed = 0;
         $due = 0;
         $failed = 0;
 
@@ -82,17 +83,22 @@ class PublishScheduledCommand extends Command
                         continue;
                     }
 
-                    $at = $this->dueAt((string) $entry->get('publish_at', ''), $now);
+                    $slug = method_exists($entry, 'slug') ? (string) $entry->slug() : (string) $entry->get('___id', '?');
+                    $publishAt = (string) $entry->get('publish_at', '');
+                    $at = $this->dueAt($publishAt, $now);
                     if ($at === null) {
-                        $undated++;
+                        if (trim($publishAt) === '') {
+                            $undated++;
+                        } else {
+                            $malformed++;
+                            $console->error("unparseable publish_at: {$collection->name()}/{$slug}");
+                        }
                         continue;
                     }
                     if ($at > $now) {
                         continue;
                     }
                     $due++;
-
-                    $slug = method_exists($entry, 'slug') ? (string) $entry->slug() : (string) $entry->get('___id', '?');
                     if ($dryRun) {
                         $console->info("would publish: {$collection->name()}/{$slug}");
                         $published++;
@@ -134,13 +140,16 @@ class PublishScheduledCommand extends Command
             // one included — the old silence hid exactly the run that died
             // before it could tell anyone. finally guarantees the record.
             if ($heartbeat !== null) {
-                self::recordHeartbeat($heartbeat, $due, $published, $failed, $undated);
+                self::recordHeartbeat($heartbeat, $due, $published, $failed, $undated, $malformed);
             }
         }
 
         $summary = $dryRun ? "{$published} would publish" : "{$published} published";
         if ($undated > 0) {
             $summary .= ", {$undated} scheduled entries carry no publish_at (left waiting)";
+        }
+        if ($malformed > 0) {
+            $summary .= ", {$malformed} scheduled entries have unparseable publish_at (left waiting)";
         }
         if ($failed > 0) {
             $summary .= ", {$failed} FAILED";
@@ -161,6 +170,10 @@ class PublishScheduledCommand extends Command
                 ? 'publish:scheduled: ALL due entries failed — the leg is dead, not flaky'
                 : "publish:scheduled: partial — {$published} published, {$failed} failed");
             return $published === 0 ? 2 : 1;
+        }
+        if ($malformed > 0) {
+            $console->error("publish:scheduled: {$malformed} scheduled entries have unparseable publish_at — correct the stored values");
+            return 1;
         }
 
         return 0;
@@ -271,9 +284,9 @@ class PublishScheduledCommand extends Command
      *
      * @param resource $handle
      */
-    private static function recordHeartbeat($handle, int $due, int $fired, int $failed, int $undated): void
+    private static function recordHeartbeat($handle, int $due, int $fired, int $failed, int $undated, int $malformed = 0): void
     {
-        $status = $failed === 0 ? 'ok' : ($fired === 0 ? 'all-failed' : 'partial');
+        $status = ($failed === 0 && $malformed === 0) ? 'ok' : ($fired === 0 && $failed > 0 ? 'all-failed' : 'partial');
         $json = json_encode([
             'status' => $status,
             'last_run' => time(),
@@ -281,6 +294,7 @@ class PublishScheduledCommand extends Command
             'fired' => $fired,
             'failed' => $failed,
             'undated' => $undated,
+            'malformed' => $malformed,
         ], JSON_UNESCAPED_SLASHES);
 
         rewind($handle);

@@ -304,13 +304,14 @@ php cli/gestalt publish:scheduled --dry-run   # name what WOULD publish, write n
 The leg watches itself (OPR-08):
 
 - **Exit codes are worth trusting.** `0` is green (nothing due, or every due
-  entry fired), `1` is partial (some published, some failed), `2` means the
-  whole leg failed — dead, not flaky. Cron monitoring that reads exit codes
-  sees the truth.
+  entry fired), `1` is partial (some published, some failed, or unparseable
+  scheduled dates), `2` means every due entry failed — dead, not flaky. A
+  malformed `publish_at` is named and never counted as an empty/undated value.
+  Cron monitoring that reads exit codes sees the truth.
 - **A heartbeat records every non-dry run:** `.logs/publish-scheduled-status.json`
-  (the backup status file's neighbour and pattern) — last run, due/fired/failed
-  counts. It is written even when the run failed: the record of the act, not
-  of its success.
+  (the backup status file's neighbour and pattern) — last run, due/fired/failed/
+  undated/malformed counts and a non-green status when malformed values remain.
+  It is written even when the run failed: the record of the act, not of its success.
 - **`doctor` knows the leg.** Any entry still `scheduled` more than one hour
   past its `publish_at` reddens the preflight, naming the entries and reading
   the heartbeat: never-written says the cron line has never run, stale says
