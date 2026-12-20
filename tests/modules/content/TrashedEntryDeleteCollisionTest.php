@@ -23,14 +23,13 @@ use PHPUnit\Framework\TestCase;
  *    live impostor occupies that name, purging the trashed entry deletes
  *    the live entry with it.
  *
- * The row's decision (issue #544): refuse on the way in — trash() will not
- * clobber, and the endpoint names the occupant (the 409 idiom Decision 0063
- * established, restore.php shipped for the restore half); guard by
- * ownership on the way out — permanentlyDelete() touches the collection
- * directory only for the entry's own leftover, byte-identical to the
- * trashed content, the only signal before the identity seam (QUALITY-92)
- * rules. Ambiguous means untouched: the posture QUALITY-93 shipped — an
- * ambiguous shape alarms and skips, it is never reinterpreted.
+ * The row's decision (issue #544, refined by rank 14): refuse on the way in
+ * — trash() will not clobber, and the endpoint names the occupant; guard by
+ * ownership on the way out — permanentlyDelete() never unlinks a
+ * collection-side file. A byte-identical pair is ownership-ambiguous, so the
+ * purge refuses before any unlink and the endpoint answers 409. A different
+ * content impostor stays live while the trash artifacts purge. Ambiguous
+ * means untouched: an ambiguous shape alarms and skips, never reinterpreted.
  *
  * Fixture family: TrashedEntryRestoreCollisionTest — the same original +
  * impostor sharing the minted filename, built through the normal create
@@ -179,13 +178,44 @@ final class TrashedEntryDeleteCollisionTest extends TestCase
         );
     }
 
-    public function testPermanentlyDeleteStillPurgesItsOwnLeftoverCopy(): void
+    public function testNormalCreateDoorCanRecreateAnIdenticalPairWithoutProvingOwnership(): void
     {
-        // The ownership signal, positive half: a collection-side copy that
-        // is byte-identical to the trashed content IS the entry's own
-        // leftover ("in case file was restored there") — the guard must
-        // purge it with the trash copies, not strand it. Green today;
-        // the guard's non-regression half.
+        $collection = $this->makeCollection();
+        $data = [
+            'title' => 'Original',
+            'body' => 'The same bytes in both places.',
+            'date' => '2026-12-10',
+            'slug' => 'shared-name',
+            '___id' => 'q108-stable-identity',
+        ];
+
+        $original = $collection->create($data);
+        $this->assertTrue(TrashedEntry::trash($collection, $original, 'first-deleter'));
+        $replica = $collection->create($data);
+
+        $this->assertSame($original->filename(), $replica->filename());
+        $collectionPath = CONTENT_COLLECTIONS_DIR . '/' . $this->name . '/' . $replica->filename();
+        $trashPath = CONTENT_TRASH_DIR . '/' . $this->name . '/' . $replica->filename();
+        $this->assertSame(
+            file_get_contents($trashPath),
+            file_get_contents($collectionPath),
+            'the normal library create door can recreate the audited byte-identical pair'
+        );
+
+        $found = $collection->findTrashed('shared-name');
+        $this->assertNotNull($found);
+        $this->assertFalse(
+            $found->permanentlyDelete(),
+            'byte identity is not an ownership signal; the purge refuses before any unlink'
+        );
+        $this->assertTrue($found->collectionCopyOwnershipIsAmbiguous());
+        $this->assertFileExists($collectionPath, 'the live copy survives the refused purge');
+        $this->assertFileExists($trashPath, 'the trashed content survives the refused purge');
+        $this->assertFileExists($trashPath . '.trash.json', 'the metadata survives the refused purge');
+    }
+
+    public function testPermanentlyDeleteRefusesALegacyByteIdenticalPairWithoutDeletingAnything(): void
+    {
         $this->makeCollection();
         $dir = CONTENT_COLLECTIONS_DIR . '/' . $this->name;
         $trashDir = CONTENT_TRASH_DIR . '/' . $this->name;
@@ -207,12 +237,10 @@ final class TrashedEntryDeleteCollisionTest extends TestCase
 
         $trashed = new TrashedEntry($this->name, $filename, 'tester');
 
-        $this->assertTrue($trashed->permanentlyDelete(), 'the own leftover purges with the trash copies');
-        $this->assertFileDoesNotExist($trashDir . '/' . $filename);
-        $this->assertFileDoesNotExist($trashDir . '/' . $filename . '.trash.json');
-        $this->assertFileDoesNotExist(
-            $dir . '/' . $filename,
-            'the byte-identical collection-side copy is this entry and goes with it'
-        );
+        $this->assertFalse($trashed->permanentlyDelete());
+        $this->assertTrue($trashed->collectionCopyOwnershipIsAmbiguous());
+        $this->assertFileExists($dir . '/' . $filename);
+        $this->assertFileExists($trashDir . '/' . $filename);
+        $this->assertFileExists($trashDir . '/' . $filename . '.trash.json');
     }
 }

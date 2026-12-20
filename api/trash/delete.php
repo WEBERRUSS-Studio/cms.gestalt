@@ -64,7 +64,26 @@ if ($found === null) {
     jsonApiResponse(['success' => false, 'message' => 'Trashed entry not found.'], 404);
 }
 
-// Permanently delete the entry
+// QUALITY-108 rank 14: byte identity is not proof of ownership. A live
+// collection-side file with the same bytes (or an unreadable pair) is
+// ambiguous; refuse before the model unlinks anything and name the file.
+// The live entry can be removed or renamed through its normal door first.
+if ($found->collectionCopyOwnershipIsAmbiguous()) {
+    $foundFilename = $found->filename();
+    jsonApiResponse([
+        'success' => false,
+        'message' => 'Cannot permanently delete: the collection-side file "' . $foundFilename
+            . '" has ambiguous ownership. Remove or rename the live entry first.',
+        'data' => [
+            'slug' => $slug,
+            'collection' => $collectionName,
+            'occupied_by' => $foundFilename,
+        ],
+    ], 409);
+}
+
+// Permanently delete the entry's own trash artifacts. The model never
+// unlinks a collection-side file, including a different-content impostor.
 $result = $found->permanentlyDelete();
 
 if ($result) {
