@@ -176,6 +176,13 @@ return [
         'maxVersions' => 50,
     ],
 
+    // Doctor's log-volume posture: when the total size of .logs/*.log
+    // exceeds this many MiB, `php cli/gestalt doctor` emits a WARN naming
+    // the total and the largest file. Default: 100 MiB.
+    'doctor' => [
+        'log_warn_mb' => 100,
+    ],
+
     // The product log's verbosity (.logs/YYYY-MM.log): debug < info <
     // warning < error < critical. One exception, by decision (OPR-07):
     // the fatal-path alarm channel (Log::channel — uncaught throwables,
