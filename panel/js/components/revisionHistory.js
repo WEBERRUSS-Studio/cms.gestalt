@@ -78,6 +78,11 @@
                         </div>
                         <div class="modal-body">`;
 
+	const renderDiffButton = (action, params, older, newer) => {
+		if (older === null && newer === null) return "";
+		return `<button class="btn btn-sm btn-outline" data-action="${action}" data-params='${params}'>${escapeHtml(i18n.t("revision.what_changed"))}</button>`;
+	};
+
 	const openRevisionHistory = async (collectionName, entryId) => {
 		const triggerEl = document.activeElement;
 		showLoading();
@@ -111,7 +116,7 @@
                             </div>
                             <div class="revision-summary">${escapeHtml(summary)}</div>
                             <div class="revision-actions">
-                                <button class="btn btn-sm btn-outline" data-action="showRevisionDiff" data-params='{"collectionName":"${escapeHtml(collectionName)}","entryId":"${escapeHtml(entryId)}","version":${revId},"older":${older ?? "null"},"newer":${newer ?? "null"}}'>${escapeHtml(i18n.t("revision.what_changed"))}</button>
+                                ${renderDiffButton("showRevisionDiff", `{"collectionName":"${escapeHtml(collectionName)}","entryId":"${escapeHtml(entryId)}","version":${revId},"older":${older ?? "null"},"newer":${newer ?? "null"}}`, older, newer)}
                                 <button class="btn btn-sm btn-outline" data-action="restoreRevision" data-params='{"collectionName":"${escapeHtml(collectionName)}","entryId":"${escapeHtml(entryId)}","revisionId":${revId}}'>${escapeHtml(i18n.t("revision.restore"))}</button>
                             </div>
                         </div>`;
@@ -196,7 +201,7 @@
 							</div>
 							<div class="revision-summary">${escapeHtml(summary)}</div>
 							<div class="revision-actions">
-								<button class="btn btn-sm btn-outline" data-action="showPageRevisionDiff" data-params='{"pageSlug":"${escapeHtml(pageSlug)}","version":${revId},"older":${older ?? "null"},"newer":${newer ?? "null"}}'>${escapeHtml(i18n.t("revision.what_changed"))}</button>
+								${renderDiffButton("showPageRevisionDiff", `{"pageSlug":"${escapeHtml(pageSlug)}","version":${revId},"older":${older ?? "null"},"newer":${newer ?? "null"}}`, older, newer)}
 								<button class="btn btn-sm btn-outline" data-action="restorePageRevision" data-params='{"pageSlug":"${escapeHtml(pageSlug)}","revisionId":${revId}}'>${escapeHtml(i18n.t("revision.restore"))}</button>
 							</div>
 						</div>`;
