@@ -29,6 +29,7 @@ in `decisions/README.md` carries the one-line summaries.
    `tests/core/DecisionNumberingTest.php` (record numbers never collide or skip),
    and `tests/core/LinkHygieneTest.php` (every relative link, every decision-number
    citation, and every `.agents/`-shaped pointer resolves in this tree).
+   The citation exceptions are explicit per file and decision number; path exceptions are empty.
 2. A skill whose API claims are stale is worse than no skill — carry a
    `Verified against <sha>` line and state what the line certifies and what it does
    not.

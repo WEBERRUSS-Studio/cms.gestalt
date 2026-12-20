@@ -659,7 +659,7 @@ class HtaccessSyntaxTest extends TestCase
         'modules/' => 'RewriteRule ^modules/ - [F,L]',
         'coverage/' => 'RewriteRule ^coverage/ - [F,L]',
         'dist/' => 'RewriteRule ^dist/ - [F,L]',
-        // bin/publish-github.sh attaches the published branch as a generated
+        // The retired publication helper attached the published branch as a generated
         // worktree at ./github — a second, complete copy of the application
         // inside the served root. See the block in .htaccess.
         'github/' => 'RewriteRule ^github/ - [F,L]',
@@ -823,7 +823,7 @@ class HtaccessSyntaxTest extends TestCase
      * The deny set is anchored at the served root, so a nested copy of the
      * application is a hole in it — measured, not theorised.
      *
-     * bin/publish-github.sh attaches the published branch as a worktree at
+     * The retired publication helper attached the published branch as a worktree at
      * ./github (a generated folder to look at, never a place to work). Measured
      * 2026-12-07 on the dev stack with that folder present, before this test
      * existed:

@@ -13,6 +13,10 @@ npm ci                  # Node 22 (what CI runs)
 npx playwright install --with-deps chromium    # only for the end-to-end job
 ```
 
+On hosts where the `--with-deps` helper cannot use its sudo/TTY path, use the plain
+`npx playwright install chromium` fallback and install Chromium's host dependencies with
+the OS package manager; no clean non-Ubuntu installation is claimed here.
+
 Then the gates, the same commands CI runs:
 
 ```
@@ -61,7 +65,9 @@ npx playwright test --config tests/e2e/playwright.config.js
   (`bin/sca-baseline.sh` — a new advisory reddens the run until it is fixed or
   baselined). A change to behaviour without a test will not pass review.
 - **PHP 8.3+**, `declare(strict_types=1);`, PSR-12, no framework. Utilities are
-  static helpers in `core/`, one class per file.
+  static helpers in `core/`, one class per file. The custom `core/autoloader.php`
+  contract is authoritative; Composer's PSR-4 block is **nominal** because the
+  tree uses lowercase/kebab-case filenames.
 - **Vanilla JS only** in `panel/` — no build step, no framework.
 - **A changelog bullet** under `[Unreleased]` in `changelog.md`: one bullet per
   user-visible change, ≤ 320 characters — user effect first, reference last

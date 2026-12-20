@@ -129,8 +129,8 @@ Current as of main `6c6d45b`, 2026-12-16.
   [Decision 0031](../.agents/decisions/0031-name-the-layers-core-modules-extensions.md),
   [developer guide § The three pillars](developer-guide.md#the-three-pillars).
 - **Feature-domain modules** — `modules/content` (entries, pages, blueprints,
-  collections, revisions, search) and `modules/shop` (products); discovery is
-  manifest-driven through `module.json`, no registration code —
+  collections, revisions, search); discovery is manifest-driven through `module.json`, no
+  registration code —
   [developer guide § How a module is discovered](developer-guide.md#how-a-module-is-discovered).
 - **Eight shipped extensions** — `default-design`, `demo-design`,
   `hello-world`, `img-alt`, `mcp`, `password`, `protected-media`, `webhooks`;

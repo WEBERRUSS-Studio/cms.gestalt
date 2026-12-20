@@ -250,9 +250,9 @@ at `releases.weberruss.studio`.
    ```bash
    git clone <repo-url> <your-web-root>/your-site
    ```
-2. **Set permissions** for the writable directories: `content/` and `uploads/`
-   ship in the tree; `.backups/` and `.cache/` are created on first use —
-   include them when you set permissions.
+2. **Create and set permissions** for the writable directories: `content/` and `uploads/`
+   ship in the tree; create `.backups/` and `.cache/` first with
+   `mkdir -p .backups .cache`, then include all four when you set permissions.
 3. **Configure the site.** Copy `site/config.example.php` to `site/config.php`
    and set the site settings and the admin credentials. `site/config.php` holds
    password hashes: it is gitignored and must never be committed.
