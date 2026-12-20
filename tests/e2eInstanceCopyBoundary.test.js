@@ -5,7 +5,7 @@
  *
  * Why this test exists: tests/e2e/lib/instance.js copies the whole repository
  * into INSTANCE_DIR with `keepPath`, which excludes a path when ANY of its
- * segments is named in COPY_EXCLUDES. bin/publish-github.sh attaches the
+ * segments is named in COPY_EXCLUDES. The retired publication helper attached the
  * published branch as a generated worktree at ./github — 432 files, a second
  * complete copy of the application (measured 2026-12-07). `github` was in no
  * exclusion list, so every test instance carried that duplicate: slower
@@ -23,7 +23,7 @@ const cfg = require("./e2e/lib/config");
  */
 const MUST_NOT_BE_COPIED = [
 	".git", // the repository itself
-	"github", // the generated published mirror (bin/publish-github.sh)
+	"github", // the generated published mirror (the retired publication helper)
 	"vendor", // composer install
 	"node_modules", // npm ci
 	".cache", // runtime cache

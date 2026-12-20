@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The `template.file` filter runs inside the one gate the frontend actually
- * renders through — Router::templateFile (v1.3 TASK-14).
+ * renders through — Router::templateFile (the live router seam).
  *
  * The row's sketch built a new TemplateLoader and left the real router
  * untouched; measured 2026-12-11, every frontend render (page, collection,

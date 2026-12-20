@@ -99,7 +99,7 @@ final class ExtensionTrustStatementTest extends TestCase
 
     public function testTheDeveloperGuideCarriesTheServerHardeningGuidance(): void
     {
-        // v1.2 TASK-13's shipped half: the trust statement says the product
+        // The shipped trust-boundary half: the statement says the product
         // builds no sandbox — the guidance for shrinking the blast radius on
         // the host belongs beside it, in the public guide, not in private
         // notes under .agents/. Measured 2026-12-11: docs/ named neither

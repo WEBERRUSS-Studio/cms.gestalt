@@ -353,7 +353,7 @@ time → extend or fork this skill; never let an insight end in the chat.
   its own `api.php` / `login.php` / `logout.php` / `panel.php`, config file, and the
   test override.
 - `docs/developer-guide.md` — the layers and package lifecycles (Core / modules / extensions)
-  (private workshop record, not shipped here).
+  (shipped in this repository).
 - the trust-model record in the ops zone (not shipped here); the shipped rule is `.agents/rules/extensions.md`.
 - `.agents/decisions/0010-plugins-template-code-free.md` — the binding law.
 - `.agents/decisions/0019-every-plugin-is-documented-and-portable.md` — the

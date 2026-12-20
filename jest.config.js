@@ -1,7 +1,7 @@
 module.exports = {
 	testEnvironment: "jsdom",
 	testMatch: ["**/tests/**/*.test.js"],
-	// github/ is a generated checkout of the published branch (bin/publish-github.sh):
+	// github/ is a generated checkout of the published branch (the retired publication helper):
 	// the same tests again, from a tree that is reset on every build.
 	testPathIgnorePatterns: ["/node_modules/", "/github/"],
 	setupFilesAfterEnv: ["<rootDir>/tests/setup.js"],

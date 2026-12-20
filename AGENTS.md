@@ -124,7 +124,7 @@ DEV_URL              # Where the checkout is served (machine-local, e.g. localho
 
 No database variables — this is a flat-file CMS.
 
-Load before running shell snippets: `source .env`
+Create the machine-local file first (`cp .env.example .env`); only `.env.example` is tracked. Load it before running shell snippets: `source .env`
 
 ---
 
@@ -633,20 +633,20 @@ silent version: any of these touched **inside** an unrelated feature commit.
   # 2. Create a feature branch for the task
   git checkout -b chore/repo-cleanup
 
-  # 3. Commit (conventional message, stage specific files)
-  git add <specific-files>
-  git commit -m "chore: repo cleanup"
-
-  # 4. Open an issue for the task (English title + body: problem, scope,
+  # 3. Open an issue for the task (English title + body: problem, scope,
   #    acceptance) — every PR traces back to one (Decision 0049):
   #    gh issue create --title "<task>" --body "<problem, scope, acceptance>"
+
+  # 4. Commit (conventional message, stage specific files)
+  git add <specific-files>
+  git commit -m "chore: repo cleanup"
 
   # 5. Push the branch, open a PR: <feature-branch> → main; the PR body
   #    references the issue ("Closes #<n>" — the merge closes it)
   git push origin chore/repo-cleanup
   ```
 
-  - **Every PR traces back to an issue** (Decision [0049](.agents/decisions/0049-every-pull-request-traces-back-to-a-forge-issue.md)): the issue is opened before the PR, in English, and carries the problem, scope and acceptance criteria; the board row stays the internal record, the issue is the public record.
+  - **Every PR traces back to an issue** (Decision [0049](.agents/decisions/0049-every-pull-request-traces-back-to-a-forge-issue.md)): the issue is opened before the PR, in English, and carries the problem, scope and acceptance criteria; local commits may come first, but the issue is not a prerequisite for every local commit. The board row stays the internal record, the issue is the public record.
   - Stage specific files by name — avoid `git add -A` to prevent accidentally staging `.env` or unrelated files.
   - After the PR is merged: `git checkout main && git pull`, then delete the merged feature branch locally and on the remote.
 
