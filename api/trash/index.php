@@ -39,7 +39,9 @@ if ($collectionName !== '') {
 
     $trashed = $collection->trashed()->toArray();
 } else {
-    $trashed = Collection::allTrashed()->toArray();
+    $trashed = Collection::allTrashed()->filter(
+        static fn ($entry): bool => Auth::hasResourcePermission('collection', $entry->collectionName())
+    )->toArray();
 }
 
 // Apply pagination
