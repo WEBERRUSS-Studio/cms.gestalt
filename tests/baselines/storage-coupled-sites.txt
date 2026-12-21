@@ -138,9 +138,13 @@ modules/content/src/entries/revision.php scandir 5
 # the trash-side refusal (the delete family's other half).
 # Rank 14 adds the ownership-ambiguity inspector beside that store-own read;
 # it is the same module coupling class, carried with this reason.
-modules/content/src/entries/trashed-entry.php content-const 11
+# QUALITY-111 moves the retention walk into its own store class; the coupling
+# counts move with the code and the module total does not grow.
+modules/content/src/entries/trashed-entry.php content-const 10
 modules/content/src/entries/trashed-entry.php path-accessor 2
-modules/content/src/entries/trashed-entry.php scandir 4
+modules/content/src/entries/trashed-entry.php scandir 2
+modules/content/src/entries/trashed-entry-retention.php content-const 1
+modules/content/src/entries/trashed-entry-retention.php scandir 2
 # EXIT-02 (Decision 0061): the manifest builder is the inventory reader —
 # it resolves route sources against the content root (one CONTENT_DIR read)
 # and builds an entry's locale-variant file from the entry's own directory
