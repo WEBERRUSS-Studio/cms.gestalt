@@ -350,6 +350,10 @@ describe("the trash actions — confirm, act, navigate", () => {
 
 	test("deleteTrashItem deletes permanently after the confirm", async () => {
 		await registered.deleteTrashItem("news", "old-1");
+		expect(global.i18n.t).toHaveBeenCalledWith("confirm.delete_permanent", {
+			slug: "old-1",
+		});
+		expect(window.showConfirm).toHaveBeenCalledWith("confirm.delete_permanent");
 		expect(global.store.deleteTrash).toHaveBeenCalledWith("news", "old-1");
 		expect(global.router.navigate).toHaveBeenCalledWith("/trash");
 	});
@@ -358,8 +362,11 @@ describe("the trash actions — confirm, act, navigate", () => {
 		await registered.emptyTrashAll();
 		expect(global.store.loadTrash).toHaveBeenCalledWith("");
 		expect(global.store.deleteTrash).toHaveBeenCalledTimes(3);
+		expect(global.i18n.t).toHaveBeenCalledWith("toast.empty_trash_success", {
+			deleted: 3,
+		});
 		expect(window.showToast).toHaveBeenCalledWith(
-			"Deleted 3 item(s) permanently.",
+			"toast.empty_trash_success",
 			"success",
 		);
 		expect(global.router.navigate).toHaveBeenCalledWith("/trash");
@@ -377,7 +384,7 @@ describe("the trash actions — confirm, act, navigate", () => {
 			"error",
 		);
 		expect(window.showToast).not.toHaveBeenCalledWith(
-			"Deleted 0 item(s) permanently.",
+			"toast.empty_trash_success",
 			"success",
 		);
 		expect(global.router.navigate).not.toHaveBeenCalledWith("/trash");
@@ -408,9 +415,13 @@ describe("the trash actions — confirm, act, navigate", () => {
 
 		const [message, type] = window.showToast.mock.calls[0];
 		expect(type).not.toBe("success");
-		// The honest sentence carries both counts: 1 of 3 gone, 2 remain.
-		expect(message).toContain("1");
-		expect(message).toContain("2");
+		// The honest sentence carries both counts through the catalog params.
+		expect(global.i18n.t).toHaveBeenCalledWith("toast.empty_trash_partial", {
+			deleted: 1,
+			total: 3,
+			failed: 2,
+		});
+		expect(message).toBe("toast.empty_trash_partial");
 		expect(global.router.navigate).toHaveBeenCalledWith("/trash");
 	});
 });

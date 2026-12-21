@@ -91,13 +91,13 @@ export function register(router, ctx) {
                                 <div class="trash-item-meta">
                                     <span class="trash-item-collection">${escapeHtml(collection)}</span>
                                     <span>·</span>
-                                    <span>deleted ${escapeHtml(deletedAt)}</span>
+                                    <span>${escapeHtml(i18n.t("trash.deleted_at", { date: deletedAt }))}</span>
                                     <span>·</span>
-                                    <span>by ${escapeHtml(deletedBy)}</span>
+                                    <span>${escapeHtml(i18n.t("trash.deleted_by", { user: deletedBy }))}</span>
                                 </div>
                             </div>
                             <div class="trash-item-actions">
-                                <button class="btn btn-sm btn-outline btn-restore" data-action="restoreTrashItem" data-params='{"collection":"${escapeHtml(collection)}","slug":"${escapeHtml(item.slug || "")}"}'>Restore</button>
+                                <button class="btn btn-sm btn-outline btn-restore" data-action="restoreTrashItem" data-params='{"collection":"${escapeHtml(collection)}","slug":"${escapeHtml(item.slug || "")}"}'>${escapeHtml(i18n.t("action.restore"))}</button>
                                 <button class="btn btn-sm btn-danger btn-delete-permanent" data-action="deleteTrashItem" data-params='{"collection":"${escapeHtml(collection)}","slug":"${escapeHtml(item.slug || "")}"}'>${escapeHtml(i18n.t("action.delete"))}</button>
                             </div>
                         </div>`;
