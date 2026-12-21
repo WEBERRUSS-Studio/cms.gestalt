@@ -177,7 +177,7 @@
 
 	const deleteTrashItem = async (collection, slug) => {
 		if (
-			!(await showConfirm(`Permanently delete "${slug}"? This cannot be undone.`))
+			!(await showConfirm(i18n.t("confirm.delete_permanent", { slug })))
 		)
 			return;
 		store.set("loading", true);
@@ -202,8 +202,8 @@
 	// names what remain.
 	const emptyTrashToast = (deleted, total, failed) =>
 		failed === 0
-			? `Deleted ${deleted} item(s) permanently.`
-			: `Deleted ${deleted} of ${total} item(s) — ${failed} remain.`;
+			? i18n.t("toast.empty_trash_success", { deleted })
+			: i18n.t("toast.empty_trash_partial", { deleted, total, failed });
 
 	const emptyTrashAll = async () => {
 		if (!(await showConfirm(i18n.t("confirm.empty_trash")))) return;

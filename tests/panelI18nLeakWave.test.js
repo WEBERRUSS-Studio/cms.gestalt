@@ -56,6 +56,26 @@ describe("the leak wave — named sites wired, ad-hoc literals gone", () => {
 		expect(src).not.toContain(">Empty Trash<");
 	});
 
+	test("trash.js: the remaining row metadata and restore action come from the catalog", () => {
+		const src = read("js/routes/trash.js");
+		expect(src).toContain('i18n.t("trash.deleted_at"');
+		expect(src).toContain('i18n.t("trash.deleted_by"');
+		expect(src).toContain('i18n.t("action.restore")');
+		expect(src).not.toContain("deleted ${escapeHtml(deletedAt)}");
+		expect(src).not.toContain("by ${escapeHtml(deletedBy)}");
+		expect(src).not.toContain(">Restore</button>");
+	});
+
+	test("fileUsage.js: the permanent-delete confirm and both sweep outcomes come from the catalog", () => {
+		const src = read("js/components/fileUsage.js");
+		expect(src).toContain('i18n.t("confirm.delete_permanent"');
+		expect(src).toContain('i18n.t("toast.empty_trash_success"');
+		expect(src).toContain('i18n.t("toast.empty_trash_partial"');
+		expect(src).not.toContain('Permanently delete "${slug}"? This cannot be undone.');
+		expect(src).not.toContain("Deleted ${deleted} item(s) permanently.");
+		expect(src).not.toContain("Deleted ${deleted} of ${total} item(s) — ${failed} remain.");
+	});
+
 	test("revisionHistory.js: both timelines' strings come from the catalog", () => {
 		const src = read("js/components/revisionHistory.js");
 		expect(count(src, 'i18n.t("revision.no_summary")')).toBe(2);
@@ -155,6 +175,12 @@ describe("the wave's keys — the catalog carries them in both languages", () =>
 		"confirm.delete_entry",
 		"trash.count",
 		"trash.empty_button",
+		"trash.deleted_at",
+		"trash.deleted_by",
+		"action.restore",
+		"confirm.delete_permanent",
+		"toast.empty_trash_success",
+		"toast.empty_trash_partial",
 		"revision.no_summary",
 		"revision.restore",
 		"revision.restore_confirm",
@@ -177,5 +203,47 @@ describe("the wave's keys — the catalog carries them in both languages", () =>
 		expect(en[key].length).toBeGreaterThan(0);
 		expect(typeof de[key]).toBe("string");
 		expect(de[key].length).toBeGreaterThan(0);
+	});
+
+	test("the residual trash keys keep their placeholders aligned", () => {
+		const keys = [
+			"trash.deleted_at",
+			"trash.deleted_by",
+			"confirm.delete_permanent",
+			"toast.empty_trash_success",
+			"toast.empty_trash_partial",
+		];
+		const placeholders = (value) => (value.match(/\{\w+\}/g) || []).sort().join(",");
+		for (const key of keys) {
+			expect(placeholders(en[key])).toBe(placeholders(de[key]));
+		}
+		expect(de["trash.deleted_at"]).toBe("gelöscht {date}");
+		expect(de["trash.deleted_by"]).toBe("von {user}");
+		expect(de["action.restore"]).toBe("Wiederherstellen");
+	});
+
+	test("the real catalog interpolator renders the residual German messages", () => {
+		const { I18n } = require("../panel/js/i18n.js");
+		const render = (key, params = {}) => {
+			const translator = new I18n();
+			translator.locale = "de";
+			translator.translations = { en, de };
+			return translator.t(key, params);
+		};
+
+		expect(render("trash.deleted_at", { date: "01.12.2026" })).toBe(
+			"gelöscht 01.12.2026",
+		);
+		expect(render("trash.deleted_by", { user: "admin" })).toBe("von admin");
+		expect(render("action.restore")).toBe("Wiederherstellen");
+		expect(render("confirm.delete_permanent", { slug: "old-1" })).toBe(
+			'"old-1" endgültig löschen? Dies kann nicht rückgängig gemacht werden.',
+		);
+		expect(render("toast.empty_trash_success", { deleted: 3 })).toBe(
+			"3 Eintrag(e) endgültig gelöscht.",
+		);
+		expect(
+			render("toast.empty_trash_partial", { deleted: 1, total: 3, failed: 2 }),
+		).toBe("1 von 3 Eintrag(e) gelöscht — 2 verbleiben.");
 	});
 });

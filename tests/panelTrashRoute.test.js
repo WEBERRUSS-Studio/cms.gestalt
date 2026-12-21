@@ -157,6 +157,14 @@ describe("/trash route module", () => {
 		expect(html).toContain(">news-item<");
 		expect(html).toContain(">untitled<");
 		expect(ctx.i18n.t).toHaveBeenCalledWith("action.delete");
+		expect(ctx.i18n.t).toHaveBeenCalledWith("trash.deleted_at", {
+			date: "2026-12-01 10:00",
+		});
+		expect(ctx.i18n.t).toHaveBeenCalledWith("trash.deleted_by", { user: "admin" });
+		expect(ctx.i18n.t).toHaveBeenCalledWith("action.restore");
+		expect(html).toContain("action.restore");
+		expect(html).not.toContain("deleted 2026-12-01 10:00");
+		expect(html).not.toContain(">Restore</button>");
 		expect(ctx.icon).toHaveBeenCalledWith("file-text", 18);
 		// data-params carry collection + slug for both actions
 		expect(html).toContain(
