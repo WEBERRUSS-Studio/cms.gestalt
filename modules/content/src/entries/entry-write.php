@@ -188,9 +188,7 @@ trait EntryWrite
             // instance must not push it over a newer edit by someone else (C55).
             $this->dirty = [];
             $this->exists = true;
-            if (cache_enabled()) {
-                $this->invalidateCache();
-            }
+            $this->invalidateCache();
         }
 
         return $result;

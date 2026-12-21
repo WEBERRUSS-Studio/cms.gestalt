@@ -367,6 +367,8 @@ class Collection implements ProviderCollection
             Log::warning('Failed to remove collection directory', ['dir' => $dir]);
             $success = false;
         }
+        // The library door, not only the API door, owns discovery invalidation.
+        self::clearCache($this->name);
         return $success;
     }
 

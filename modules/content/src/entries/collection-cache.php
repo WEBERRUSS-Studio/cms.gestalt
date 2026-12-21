@@ -77,6 +77,10 @@ trait CollectionCache
      */
     public static function clearCache(string $name): void
     {
+        // Discovery keys are dynamic; the tag covers every warm body, including
+        // one written while caching was enabled before this write was made.
+        Discovery::clearCache();
+
         if (!cache_enabled()) {
             return;
         }

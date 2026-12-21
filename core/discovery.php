@@ -61,10 +61,9 @@ class Discovery
     {
         $sitemapOn = $provider !== null && (bool) $provider->site()->option('seo.sitemap', true);
         $sitemapUrl = $sitemapOn ? absolute_url('/sitemap.xml') : '';
-        $body = cache()->remember(
+        $body = self::rememberBody(
             'discovery:robots:' . ($sitemapOn ? 'on' : 'off'),
-            static fn (): string => self::robots($sitemapOn, $sitemapUrl),
-            3600
+            static fn (): string => self::robots($sitemapOn, $sitemapUrl)
         );
 
         return new Response((string) $body, 200, ['Content-Type' => 'text/plain; charset=utf-8']);
@@ -87,15 +86,13 @@ class Discovery
 
         if ($page === '') {
             $body = $pageCount <= 1
-                ? cache()->remember(
+                ? self::rememberBody(
                     'discovery:sitemap:main:' . $pageSize,
-                    static fn (): string => self::sitemapUrlset($urls, $locales, $default),
-                    3600
+                    static fn (): string => self::sitemapUrlset($urls, $locales, $default)
                 )
-                : cache()->remember(
+                : self::rememberBody(
                     'discovery:sitemap:index:' . $pageSize . ':' . $pageCount,
-                    static fn (): string => self::sitemapIndex($pageCount),
-                    3600
+                    static fn (): string => self::sitemapIndex($pageCount)
                 );
         } else {
             $n = (int) $page;
@@ -103,10 +100,9 @@ class Discovery
                 return null;
             }
             $slice = array_slice($urls, ($n - 1) * $pageSize, $pageSize);
-            $body = cache()->remember(
+            $body = self::rememberBody(
                 'discovery:sitemap:p' . $n . ':' . $pageSize,
-                static fn (): string => self::sitemapUrlset($slice, $locales, $default),
-                3600
+                static fn (): string => self::sitemapUrlset($slice, $locales, $default)
             );
         }
 
@@ -147,13 +143,42 @@ class Discovery
         // fallback. The cache shape is untouched: the title is woven at
         // generation, like the entries.
         $feedTitle = $collection->name() . ' — ' . $siteTitle;
-        $body = cache()->remember(
+        $body = self::rememberBody(
             'discovery:feed:' . $slug . ':' . $locale,
-            static fn (): string => self::feed($feedTitle, $feedUrl, $siteTitle, $items),
-            3600
+            static fn (): string => self::feed($feedTitle, $feedUrl, $siteTitle, $items)
         );
 
         return new Response((string) $body, 200, ['Content-Type' => 'application/atom+xml; charset=utf-8']);
+    }
+
+    /**
+     * Invalidate every discovery body written with the discovery tag.
+     *
+     * Sitemap keys depend on the page size and page count, and feed keys depend
+     * on the collection and locale. The tag index is therefore the complete
+     * invalidation set; enumerating the currently warm keys would miss bodies.
+     * Bodies written before tagging are covered by the update path's existing
+     * cache flush (UpdateApplier::finishApplied()).
+     */
+    public static function clearCache(): void
+    {
+        cache()->forgetTag('discovery');
+    }
+
+    /**
+     * Read or write one discovery body without changing its established key.
+     *
+     * @param callable(): string $callback
+     */
+    private static function rememberBody(string $key, callable $callback): string
+    {
+        if (cache()->has($key)) {
+            return (string) cache()->get($key);
+        }
+
+        $body = (string) $callback();
+        cache()->setWithTags($key, $body, ['discovery'], 3600);
+        return $body;
     }
 
     /**

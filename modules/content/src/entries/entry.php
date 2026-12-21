@@ -538,7 +538,7 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
     public function deleteTranslationFile(string $locale): bool
     {
         $deleted = EntryFileRemover::deleteTranslationFile($this->directory, $this->filename, $locale);
-        if ($deleted && cache_enabled()) {
+        if ($deleted) {
             $this->invalidateCache();
         }
         return $deleted;
@@ -560,9 +560,7 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
         $deleted = EntryFileRemover::deleteAllVariants($this->directory, $this->filename);
         if ($deleted) {
             $this->exists = false;
-            if (cache_enabled()) {
-                $this->invalidateCache();
-            }
+            $this->invalidateCache();
         }
         return $deleted;
     }
