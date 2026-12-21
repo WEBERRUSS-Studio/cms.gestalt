@@ -16,7 +16,11 @@ require_once __DIR__ . '/../bootstrap.php';
 
 Auth::requirePermission('collection.edit');
 
-$collections = Collection::all();
+// Aggregate reads expose only collections in the caller's resource block.
+$collections = array_values(array_filter(
+    Collection::all(),
+    static fn ($collection): bool => Auth::hasResourcePermission('collection', $collection->slug())
+));
 $blueprints = [];
 
 foreach ($collections as $collection) {

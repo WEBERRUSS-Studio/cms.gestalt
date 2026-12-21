@@ -55,7 +55,7 @@ final class ResourcePermissionGateTest extends TestCase
         $root = dirname(__DIR__, 2);
         $files = [];
 
-        foreach (['entries', 'pages', 'collections', 'revisions', 'trash'] as $dir) {
+        foreach (['entries', 'pages', 'collections', 'blueprints', 'revisions', 'trash'] as $dir) {
             foreach (glob($root . '/api/' . $dir . '/*.php') ?: [] as $file) {
                 if (basename($file) === 'bootstrap.php') {
                     continue;

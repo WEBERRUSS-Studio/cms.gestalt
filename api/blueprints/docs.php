@@ -37,6 +37,13 @@ if ($request->method() !== 'GET') {
     ], 405);
 }
 
+// The documentation is an aggregate read too: do not render collections
+// outside the caller's resource block.
+$collections = array_values(array_filter(
+    Collection::all(),
+    static fn ($collection): bool => Auth::hasResourcePermission('collection', $collection->slug())
+));
+
 jsonApiSuccess([
-    'markdown' => BlueprintDocs::render(Collection::all()),
+    'markdown' => BlueprintDocs::render($collections),
 ]);
