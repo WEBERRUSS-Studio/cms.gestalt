@@ -24,8 +24,9 @@ use PHPUnit\Framework\TestCase;
  * This test pins both halves of the boundary through the real endpoint in
  * a child process (ContentBundleEndpointsTest's mechanics): the flip works
  * for the unrestricted caller, and the boundary holds for the
- * resource-restricted one. Red-first: both pins redden against the shipped
- * state — the audit's own measurement, the draft excluded.
+ * resource-restricted one. The original flip/boundary pins reddened against
+ * the shipped exclusion; the status DTO pin (issue #620) reddened separately
+ * when the publication-status presentation residual was opened.
  */
 final class SearchDraftVisibilityTest extends TestCase
 {
@@ -129,6 +130,21 @@ final class SearchDraftVisibilityTest extends TestCase
             'the unrestricted caller sees all six — the flip works'
         );
         $this->assertSame(6, $response['body']['data']['total_hits']);
+    }
+
+    public function testResultsCarryTheRawPublicationStatus(): void
+    {
+        $response = $this->spawn('tester', 'admin');
+
+        $this->assertSame(200, $response['status']);
+        $results = array_column($response['body']['data']['results'], null, 'slug');
+        foreach (['news', 'legal'] as $collection) {
+            foreach (['published', 'draft', 'scheduled'] as $status) {
+                $slug = "{$collection}-{$status}";
+                $this->assertArrayHasKey($slug, $results);
+                $this->assertSame($status, $results[$slug]['status'] ?? null);
+            }
+        }
     }
 
     public function testTheRestrictedCallerSeesTheirOwnDraftsAndNoOneElses(): void

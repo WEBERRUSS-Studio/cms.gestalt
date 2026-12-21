@@ -253,6 +253,15 @@
 		});
 	}
 
+	function renderSearchResultMeta(r) {
+		return `
+			<div class="search-result-meta">
+				<span>${escapeHtml(r.collectionName || r.collection)}</span>
+				${r.date ? `<span>${escapeHtml(r.date)}</span>` : ""}
+				${r.status ? `<span class="entry-status ${escapeHtml(r.status)}">${escapeHtml(r.status)}</span>` : ""}
+			</div>`;
+	}
+
 	function renderSearchResults(results, container) {
 		if (!results || results.length === 0) {
 			container.innerHTML = '<div class="search-empty">No results found.</div>';
@@ -264,10 +273,7 @@
 				(r) => `
             <div class="search-result-item" data-collection="${escapeHtml(r.collection)}" data-slug="${escapeHtml(r.slug)}">
                 <div class="search-result-title">${escapeHtml(r.title || r.slug)}</div>
-                <div class="search-result-meta">
-                    <span>${escapeHtml(r.collectionName || r.collection)}</span>
-                    ${r.date ? `<span>${escapeHtml(r.date)}</span>` : ""}
-                </div>
+                ${renderSearchResultMeta(r)}
             </div>
         `,
 			)

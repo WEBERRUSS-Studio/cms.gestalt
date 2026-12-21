@@ -341,6 +341,52 @@ describe("the global search, evaluated for real", () => {
 		expect(input().value).toBe("");
 	});
 
+	test("result rows name published, draft and scheduled statuses", async () => {
+		window.PanelChrome.initGlobalSearch();
+		api.search.mockResolvedValue({
+			success: true,
+			data: {
+				results: [
+					{
+						collection: "news",
+						collectionName: "News",
+						slug: "published",
+						title: "Published",
+						status: "published",
+					},
+					{
+						collection: "news",
+						collectionName: "News",
+						slug: "draft",
+						title: "Draft",
+						status: "draft",
+					},
+					{
+						collection: "news",
+						collectionName: "News",
+						slug: "scheduled",
+						title: "Scheduled",
+						status: "scheduled",
+					},
+				],
+			},
+		});
+		input().value = "status";
+		input().dispatchEvent(new Event("input", { bubbles: true }));
+		await wait(350);
+
+		const badges = results().querySelectorAll(".entry-status");
+		expect(badges).toHaveLength(3);
+		expect([...badges].map((badge) => badge.textContent)).toEqual([
+			"published",
+			"draft",
+			"scheduled",
+		]);
+		expect(badges[0].classList.contains("published")).toBe(true);
+		expect(badges[1].classList.contains("draft")).toBe(true);
+		expect(badges[2].classList.contains("scheduled")).toBe(true);
+	});
+
 	test("a failed search hides the dropdown and logs", async () => {
 		window.PanelChrome.initGlobalSearch();
 		const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});

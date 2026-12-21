@@ -111,6 +111,7 @@ foreach ($paginatedResults as $result) {
         'excerpt' => $entry->get('excerpt', ''),
         'url' => $entry->url(),
         'date' => $entry->get('date', ''),
+        'status' => $entry->status(),
         'collection' => $result['collection']->slug(),
         'collectionName' => $result['collection']->name(),
     ];
