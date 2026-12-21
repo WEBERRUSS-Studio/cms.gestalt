@@ -209,13 +209,15 @@ final class ApiOpenApiDocsTest extends TestCase
             // api/search.php's GET — the builder already emits that 403 with
             // the scope wording.)
             $body = (string) file_get_contents(self::ROOT . '/' . $file);
-            if (preg_match("/Auth::requirePermission\('([^']+)'\)/", $body, $m) === 1) {
+            if (preg_match_all("/Auth::requirePermission\('([^']+)'\)/", $body, $m) > 0) {
                 $this->assertArrayHasKey('403', $responses, "{$path}: the permission gate answers 403");
-                $this->assertStringContainsString(
-                    $m[1],
-                    (string) ($responses['403']['description'] ?? ''),
-                    "{$path}: the 403 names the permission it refuses on ({$m[1]})"
-                );
+                foreach (array_unique($m[1]) as $permission) {
+                    $this->assertStringContainsString(
+                        $permission,
+                        (string) ($responses['403']['description'] ?? ''),
+                        "{$path}: the 403 names the permission it refuses on ({$permission})"
+                    );
+                }
             } elseif (preg_match('/Auth::requireResourcePermission\(/', $body) === 1) {
                 $this->assertArrayHasKey(
                     '403',

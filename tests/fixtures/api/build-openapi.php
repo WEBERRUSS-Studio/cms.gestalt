@@ -73,6 +73,14 @@ function apiSpecParams(string $body): array
     return $names;
 }
 
+/** @return list<string> the permission names gated by the endpoint */
+function apiSpecPermissions(string $body): array
+{
+    preg_match_all("/Auth::requirePermission\\('([^']+)'\\)/", $body, $matches);
+
+    return array_values(array_unique($matches[1]));
+}
+
 /** @return list<string> the documented HTTP error codes, as found in the file */
 function apiSpecErrorCodes(string $body): array
 {
@@ -332,9 +340,14 @@ function apiSpecBuild(): array
                 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/ErrorEnvelope'], 'example' => $example401]],
             ];
         }
-        if (preg_match("/Auth::requirePermission\('([^']+)'\)/", $body, $pm) === 1 && $facts['auth403']) {
+        $permissions = apiSpecPermissions($body);
+        if ($permissions !== [] && $facts['auth403']) {
+            $permissionList = implode(' or ', array_map(
+                static fn (string $permission): string => '"' . $permission . '"',
+                $permissions
+            ));
             $responses['403'] = [
-                'description' => 'Authenticated, but the permission "' . $pm[1] . '" refuses (the permission gate: core/security/auth-permissions.php).',
+                'description' => 'Authenticated, but the permission ' . $permissionList . ' refuses (the permission gate: core/security/auth-permissions.php).',
                 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/ErrorEnvelope'], 'example' => $example403]],
             ];
         }

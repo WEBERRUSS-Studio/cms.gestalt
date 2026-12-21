@@ -64,6 +64,7 @@ if ($type === 'page') {
     try {
         // The resource scope: outside the caller’s permission block this answers 403.
         Auth::requireResourcePermission('page', $slug);
+        Auth::requirePermission('page.view');
 
         $fromRevision = Revision::getPageVersion($slug, $from);
         $toRevision = Revision::getPageVersion($slug, $to);
@@ -113,6 +114,7 @@ if ($locale !== '' && !Locale::isAvailable($locale)) {
 
 try {
     Auth::requireResourcePermission('collection', $collectionName);
+    Auth::requirePermission('entry.view');
 
     $collection = Collection::findByName($collectionName);
     if (!$collection) {
