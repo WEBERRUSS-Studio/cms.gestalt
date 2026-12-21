@@ -63,8 +63,24 @@ class PageFileRemover
             Site::clearCache();
         }
         PageDiscovery::clearDirectoryMap();
+        // Deletion changes the sitemap URL set independently of the flag that
+        // guards the older page/site cache entries.
+        Discovery::clearCache();
 
         return $success;
+    }
+
+    /**
+     * Delete one locale's index file, leaving the page and other locales intact.
+     */
+    public static function deleteTranslationFile(string $directory, string $locale): bool
+    {
+        $file = $directory . '/index.' . $locale . '.md';
+        if (!is_file($file)) {
+            return false;
+        }
+
+        return @unlink($file);
     }
 
     private static function rmdirRecursive(string $dir): bool
