@@ -54,6 +54,11 @@ final class TokenResourcePermissionWireTest extends TestCase
             'page' => $this->mintToken('sec18-page', ['page.view'], 'token-admin'),
             'restricted-entry' => $this->mintToken('sec18-restricted-entry', ['entry.view'], 'restricted'),
             'restricted-page' => $this->mintToken('sec18-restricted-page', ['page.view'], 'restricted'),
+            'restricted-entry-page' => $this->mintToken('sec21-restricted-entry-page', ['entry.view', 'page.view'], 'restricted'),
+            'restricted-collection' => $this->mintToken('sec21-restricted-collection', ['collection.view'], 'restricted'),
+            'restricted-collection-page' => $this->mintToken('sec21-restricted-collection-page', ['collection.view', 'page.view'], 'restricted'),
+            'admin-page' => $this->mintToken('sec21-admin-page', ['page.view'], 'token-admin'),
+            'admin-collection' => $this->mintToken('sec21-admin-collection', ['collection.view'], 'token-admin'),
         ];
     }
 
@@ -105,6 +110,15 @@ final class TokenResourcePermissionWireTest extends TestCase
             );
             $this->writeRevision($collection, self::ENTRY_SLUG, 1, 'First');
             $this->writeRevision($collection, self::ENTRY_SLUG, 2, 'Second');
+        }
+
+        foreach ([self::ALLOWED_PAGE => 'Allowed Page', self::BLOCKED_PAGE => 'Blocked Page'] as $page => $title) {
+            $directory = $this->dir . '/content/' . $page;
+            mkdir($directory, 0777, true);
+            file_put_contents(
+                $directory . '/index.md',
+                "---\ntitle: {$title}\ntemplate: default\n---\n\nTranslation fixture\n"
+            );
         }
 
         foreach ([self::ALLOWED_PAGE, self::BLOCKED_PAGE] as $page) {
@@ -262,6 +276,87 @@ final class TokenResourcePermissionWireTest extends TestCase
         $response = $this->spawn($endpoint, $query, $this->tokens[$token]);
         $this->assertSame(404, $response['status'], json_encode($response['body']));
         $this->assertFalse($response['body']['success'] ?? true);
+    }
+
+    public function testTranslationEntriesAllowTheEntryRoleAndAllowedCollection(): void
+    {
+        $response = $this->spawn('api/locales/translations.php', [
+            'type' => 'entries', 'collection' => self::ALLOWED_COLLECTION,
+        ], $this->tokens['restricted-entry']);
+
+        $this->assertSame(200, $response['status'], json_encode($response['body']));
+        $this->assertTrue($response['body']['success'] ?? false);
+    }
+
+    public function testTranslationEntriesRefuseBlockedCollectionAfterTheRoleGate(): void
+    {
+        $response = $this->spawn('api/locales/translations.php', [
+            'type' => 'entries', 'collection' => self::BLOCKED_COLLECTION,
+        ], $this->tokens['restricted-entry-page']);
+
+        $this->assertSame(403, $response['status'], json_encode($response['body']));
+        $this->assertSame(
+            'Access denied. You do not have permission to access this resource.',
+            $response['body']['message'] ?? null
+        );
+    }
+
+    public function testTranslationCollectionsAllowTheCollectionRole(): void
+    {
+        $response = $this->spawn('api/locales/translations.php', [
+            'type' => 'collections',
+        ], $this->tokens['restricted-collection']);
+
+        $this->assertSame(200, $response['status'], json_encode($response['body']));
+        $this->assertTrue($response['body']['success'] ?? false);
+    }
+
+    public function testTranslationCollectionsFilterBlockedResources(): void
+    {
+        $response = $this->spawn('api/locales/translations.php', [
+            'type' => 'collections',
+        ], $this->tokens['restricted-collection-page']);
+
+        $this->assertSame(200, $response['status'], json_encode($response['body']));
+        $names = array_column($response['body']['data']['items'] ?? [], 'name');
+        $this->assertContains('Allowed-collection', $names);
+        $this->assertNotContains('Blocked-collection', $names);
+    }
+
+    public function testTranslationPagesFilterBlockedResources(): void
+    {
+        $response = $this->spawn('api/locales/translations.php', [
+            'type' => 'pages',
+        ], $this->tokens['restricted-page']);
+
+        $this->assertSame(200, $response['status'], json_encode($response['body']));
+        $slugs = array_column($response['body']['data']['items'] ?? [], 'slug');
+        $this->assertContains(self::ALLOWED_PAGE, $slugs);
+        $this->assertNotContains(self::BLOCKED_PAGE, $slugs);
+    }
+
+    public function testTranslationPagesKeepTheAdminAggregate(): void
+    {
+        $response = $this->spawn('api/locales/translations.php', [
+            'type' => 'pages',
+        ], $this->tokens['admin-page']);
+
+        $this->assertSame(200, $response['status'], json_encode($response['body']));
+        $slugs = array_column($response['body']['data']['items'] ?? [], 'slug');
+        $this->assertContains(self::ALLOWED_PAGE, $slugs);
+        $this->assertContains(self::BLOCKED_PAGE, $slugs);
+    }
+
+    public function testTranslationCollectionsKeepTheAdminAggregate(): void
+    {
+        $response = $this->spawn('api/locales/translations.php', [
+            'type' => 'collections',
+        ], $this->tokens['admin-collection']);
+
+        $this->assertSame(200, $response['status'], json_encode($response['body']));
+        $names = array_column($response['body']['data']['items'] ?? [], 'name');
+        $this->assertContains('Allowed-collection', $names);
+        $this->assertContains('Blocked-collection', $names);
     }
 
     public function testValidationStillPrecedesTheNewPermissionGate(): void

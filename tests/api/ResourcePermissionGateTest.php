@@ -69,6 +69,10 @@ final class ResourcePermissionGateTest extends TestCase
         // family is the resource-naming shape, not the directory layout.
         $files[] = 'api/search.php';
 
+        // SEC-21: this endpoint has named-collection and aggregate page/
+        // collection branches, so it belongs to the same resource-gate scan.
+        $files[] = 'api/locales/translations.php';
+
         sort($files);
 
         return $files;

@@ -3019,7 +3019,7 @@
         "/api/locales/translations.php": {
             "get": {
                 "operationId": "localesTranslations",
-                "summary": "Returns translation status for entries in a collection or pages.",
+                "summary": "Returns translation status for entries in a collection, pages or collections.",
                 "description": "Generated from api/locales/translations.php: every parameter below is a name the file reads, every error code below is a code the file contains or a cross-cutting refusal the middleware facts inject (401 auth, 403 permission, 429 rate limit — API-03).",
                 "parameters": [
                     {
@@ -3100,7 +3100,7 @@
                         }
                     },
                     "403": {
-                        "description": "Authenticated, but the permission \"page.view\" refuses (the permission gate: core/security/auth-permissions.php).",
+                        "description": "Authenticated, but the permission \"entry.view\" or \"page.view\" or \"collection.view\" refuses (the permission gate: core/security/auth-permissions.php).",
                         "content": {
                             "application/json": {
                                 "schema": {
