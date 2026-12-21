@@ -3,6 +3,7 @@
 declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Csrf;
+use gestalt\Discovery;
 use gestalt\Request;
 use gestalt\Sanitizer;
 use gestalt\Updater;
@@ -48,6 +49,10 @@ try {
         if ($written === false) {
             jsonApiResponse(['success' => false, 'message' => 'Failed to save site configuration.'], 500);
         }
+
+        // The Atom feed embeds the site title, so a successful settings write
+        // must rotate the discovery generation before the response is sent.
+        Discovery::clearCache();
 
         // Read the document back: $config above is the state from before the
         // write, so echoing it reported stale values and — for a key the
