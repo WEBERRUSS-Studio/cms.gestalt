@@ -184,6 +184,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **Core mechanics no longer name the content domain — the boundary-test allow-list is empty** (PILLAR-08, Groups B+C).
 
 ### Fixed
+- **Trash retention now reports unreadable, invalid, or undeletable records instead of silently leaving residue; metadata is retained when content deletion fails, with one bounded operator alarm** (QUALITY-111; issue #630).
 - **Trash documentation now matches the implementation: trashing and permanent deletion create no revision, and earlier revisions remain separate in History** (EDT-12; issue #622).
 - **Trash controls and status messages now follow the selected panel language, including permanent-delete and partial-sweep feedback** (PANELUI-14 / UX-V-05; issue #624).
 - **Citation and pointer gates now scan every tracked UTF-8 text file, including their own source, and wrapped comment citations; direct non-carried prose residuals are corrected** (QUALITY-91; issue #604).
