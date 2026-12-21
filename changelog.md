@@ -9,6 +9,7 @@ The full technical history lives in Git history and the version history in the c
 The first public release is planned as `0.1.0`; it is not published yet, so this section stays `[Unreleased]` until the publish act.
 
 ### Added
+- **Search results now show whether each entry is published, draft, or scheduled, so panel authors can distinguish their hits at a glance** (EDT-11; issue #620).
 - **The manifest sweep: every shipped extension's website is `https://weberruss.studio` or absent, and the author field carries the studio — the identity surface answers one way, pinned against drift** (PRD-05; issue #470).
 - **The product identity lands in one README paragraph: product `cms.gestalt`, Composer package `gestalt/cms` (kept — a package name is an ecosystem identifier, not the market name), npm `cms.gestalt` (private, dev tooling), studio `weberruss.studio`, update platform `releases.weberruss.studio`** (PRD-05; issue #470).
 - **The data-protection boundary is written — one shared session cookie, the derived activity feed, the MCP audit file and its retention: `docs/data-protection.md` draws the product-surface vs. operator-duty line, and `cli/gestalt mcp:audit-prune` applies the configured retention posture (age, newest-N)** (OPR-11).

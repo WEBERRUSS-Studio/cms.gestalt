@@ -209,7 +209,6 @@ panel/js/components/panelChrome.js::renderLocaleDropdown 61
 # (The two rows that grew — renderPageEditor 268 and renderPageLocaleTabs 44 —
 # were deleted at QUALITY-64 wave 2; see the dated note lower in this file.)
 panel/js/components/translationOverviews.js::renderPageTranslationOverview 99
-panel/js/components/panelChrome.js::renderSearchResults 32
 # 2026-12-12 -17 lines: QUALITY-52 wave A — the input switch extracted into
 # renderStructureFieldInput (inside the limit, unlisted); label association added.
 panel/js/components/structureFieldHelpers.js::renderStructureBlock 39
