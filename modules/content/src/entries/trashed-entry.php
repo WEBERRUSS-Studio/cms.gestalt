@@ -41,61 +41,13 @@ class TrashedEntry
     }
 
     /**
-     * Prune trashed entries that have exceeded the configured retention period.
-     * Deletes both the trash metadata and the associated content file.
+     * Prune expired trash through the retention service.
+     *
+     * @return array{deleted: list<string>, kept: list<string>, errors: list<string>}
      */
-    public static function pruneExpiredTrash(): void
+    public static function pruneExpiredTrash(): array
     {
-        $retentionDays = app()->config('trash.retentionDays', 30);
-        if ($retentionDays <= 0) {
-            return;
-        }
-
-        $cutoff = time() - ($retentionDays * 86400);
-        $trashBase = CONTENT_TRASH_DIR;
-
-        if (!is_dir($trashBase)) {
-            return;
-        }
-
-        foreach (scandir($trashBase) as $collection) {
-            if (in_array($collection, ['.', '..'], true)) {
-                continue;
-            }
-
-            $collectionTrashDir = $trashBase . '/' . $collection;
-            if (!is_dir($collectionTrashDir)) {
-                continue;
-            }
-
-            foreach (scandir($collectionTrashDir) as $metadataFile) {
-                if (!str_ends_with($metadataFile, '.trash.json')) {
-                    continue;
-                }
-
-                $metadataPath = $collectionTrashDir . '/' . $metadataFile;
-                $content = @file_get_contents($metadataPath);
-                if ($content === false) {
-                    continue;
-                }
-
-                $data = json_decode($content, true);
-                if (!is_array($data) || !isset($data['deletedAt'])) {
-                    continue;
-                }
-
-                if ((int)$data['deletedAt'] < $cutoff) {
-                    // Delete the associated content file if it exists in trash
-                    $basename = basename($metadataFile, '.trash.json');
-                    $mdFile = $collectionTrashDir . '/' . $basename;
-                    if (file_exists($mdFile)) {
-                        @unlink($mdFile);
-                    }
-                    // Delete the metadata file
-                    @unlink($metadataPath);
-                }
-            }
-        }
+        return TrashedEntryRetention::pruneExpiredTrash();
     }
 
     /**

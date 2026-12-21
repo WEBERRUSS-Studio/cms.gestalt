@@ -112,7 +112,6 @@ modules/content/src/entries/query-parser.php::parseFilter 56
 modules/content/src/entries/search-relevance.php::score 119
 modules/content/src/entries/search.php::results 92
 modules/content/src/entries/trashed-entry.php::getAllTrashed 56
-modules/content/src/entries/trashed-entry.php::pruneExpiredTrash 52
 modules/content/src/utils/condition-evaluator.php::parseExpression 57
 
 # QUALITY-99 arming migration (2026-12-17): cli/ joined this ratchet's roots.
