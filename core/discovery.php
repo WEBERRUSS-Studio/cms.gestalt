@@ -26,6 +26,9 @@ namespace gestalt;
  */
 class Discovery
 {
+    private const GENERATION_KEY = 'discovery:generation';
+    private const CACHE_TTL = 3600;
+
     /**
      * The discovery router (DES-09): robots.txt, sitemap.xml with its
      * bounded pages, and the per-collection Atom feed.
@@ -33,9 +36,9 @@ class Discovery
      * null is not an error — it is "not a discovery path", "opted out", or
      * "unknown collection/page", and the frontend's own 404 answers. The
      * bodies are cacheable (the config toggles and the content state are the
-     * cache's dimensions; content writes flush the cache through the API's
-     * own door). The toggle door is the site config, read at call time —
-     * the same door `site.description` rides.
+     * cache's dimensions; content writes invalidate the discovery generation
+     * at the library seams). The toggle door is the site config, read at call
+     * time — the same door `site.description` rides.
      */
     public static function route(string $path, ?ContentProvider $provider): ?Response
     {
@@ -61,10 +64,9 @@ class Discovery
     {
         $sitemapOn = $provider !== null && (bool) $provider->site()->option('seo.sitemap', true);
         $sitemapUrl = $sitemapOn ? absolute_url('/sitemap.xml') : '';
-        $body = cache()->remember(
+        $body = self::rememberBody(
             'discovery:robots:' . ($sitemapOn ? 'on' : 'off'),
-            static fn (): string => self::robots($sitemapOn, $sitemapUrl),
-            3600
+            static fn (): string => self::robots($sitemapOn, $sitemapUrl)
         );
 
         return new Response((string) $body, 200, ['Content-Type' => 'text/plain; charset=utf-8']);
@@ -87,15 +89,13 @@ class Discovery
 
         if ($page === '') {
             $body = $pageCount <= 1
-                ? cache()->remember(
+                ? self::rememberBody(
                     'discovery:sitemap:main:' . $pageSize,
-                    static fn (): string => self::sitemapUrlset($urls, $locales, $default),
-                    3600
+                    static fn (): string => self::sitemapUrlset($urls, $locales, $default)
                 )
-                : cache()->remember(
+                : self::rememberBody(
                     'discovery:sitemap:index:' . $pageSize . ':' . $pageCount,
-                    static fn (): string => self::sitemapIndex($pageCount),
-                    3600
+                    static fn (): string => self::sitemapIndex($pageCount)
                 );
         } else {
             $n = (int) $page;
@@ -103,10 +103,9 @@ class Discovery
                 return null;
             }
             $slice = array_slice($urls, ($n - 1) * $pageSize, $pageSize);
-            $body = cache()->remember(
+            $body = self::rememberBody(
                 'discovery:sitemap:p' . $n . ':' . $pageSize,
-                static fn (): string => self::sitemapUrlset($slice, $locales, $default),
-                3600
+                static fn (): string => self::sitemapUrlset($slice, $locales, $default)
             );
         }
 
@@ -147,13 +146,58 @@ class Discovery
         // fallback. The cache shape is untouched: the title is woven at
         // generation, like the entries.
         $feedTitle = $collection->name() . ' — ' . $siteTitle;
-        $body = cache()->remember(
+        $body = self::rememberBody(
             'discovery:feed:' . $slug . ':' . $locale,
-            static fn (): string => self::feed($feedTitle, $feedUrl, $siteTitle, $items),
-            3600
+            static fn (): string => self::feed($feedTitle, $feedUrl, $siteTitle, $items)
         );
 
         return new Response((string) $body, 200, ['Content-Type' => 'application/atom+xml; charset=utf-8']);
+    }
+
+    /**
+     * Invalidate every discovery body without enumerating its dynamic keys.
+     *
+     * Each write advances a random generation. A body only answers while its
+     * generation is current; legacy plain-string bodies and bodies warmed
+     * before a write therefore miss instead of surviving until TTL expiry.
+     * The generation write is atomic, so a concurrent warm cannot become
+     * current after this invalidation.
+     */
+    public static function clearCache(): void
+    {
+        cache()->set(self::GENERATION_KEY, bin2hex(random_bytes(16)));
+    }
+
+    /**
+     * Read or write one discovery body without changing its established key.
+     *
+     * @param callable(): string $callback
+     */
+    private static function rememberBody(string $key, callable $callback): string
+    {
+        $generation = cache()->get(self::GENERATION_KEY);
+        if (!is_string($generation) || $generation === '') {
+            $generation = bin2hex(random_bytes(16));
+            cache()->set(self::GENERATION_KEY, $generation);
+        }
+
+        $cached = cache()->get($key);
+        if (
+            is_array($cached)
+            && isset($cached['generation'], $cached['body'])
+            && is_string($cached['generation'])
+            && is_string($cached['body'])
+            && hash_equals($generation, $cached['generation'])
+        ) {
+            return $cached['body'];
+        }
+
+        $body = (string) $callback();
+        cache()->set($key, [
+            'generation' => $generation,
+            'body' => $body,
+        ], self::CACHE_TTL);
+        return $body;
     }
 
     /**

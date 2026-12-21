@@ -187,6 +187,9 @@ trait CollectionCreate
                 $yaml .= "    {$field}:\n      type: " . $this->defaultFieldType((string) $field) . "\n";
             }
             atomicFilePutContents($configFile, $yaml);
+            // A newly discoverable collection can change feed and sitemap
+            // bodies as soon as its first entry is written.
+            self::clearCache($this->name);
         }
         return true;
     }
