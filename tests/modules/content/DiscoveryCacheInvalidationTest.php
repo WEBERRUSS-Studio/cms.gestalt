@@ -119,6 +119,19 @@ final class DiscoveryCacheInvalidationTest extends TestCase
         );
     }
 
+    public function testLegacyUntaggedBodyIsRegeneratedAfterWriteBeforeFirstRead(): void
+    {
+        cache()->set('discovery:feed:' . $this->collectionName . ':en', 'legacy-stale-body');
+        cache()->set('q112:unrelated', 'keep');
+
+        $this->assertTrue($this->entry()->save(['title' => 'After', 'status' => 'published'], true));
+
+        $feed = $this->body($this->feedPath());
+        $this->assertStringContainsString('After', $feed);
+        $this->assertStringNotContainsString('legacy-stale-body', $feed);
+        $this->assertSame('keep', cache()->get('q112:unrelated'));
+    }
+
     public function testEntryRenameInvalidatesWarmFeedAndSitemap(): void
     {
         $this->warmDiscovery();
@@ -138,6 +151,39 @@ final class DiscoveryCacheInvalidationTest extends TestCase
             '/' . $this->collectionName . '/renamed',
             $this->body('/sitemap.xml')
         );
+    }
+
+    public function testEntryRenameInvalidatesBodyWarmedBetweenSaveAndOldUnlink(): void
+    {
+        $entry = new class($this->collectionDir, 'first.md', $this->collection()) extends Entry {
+            public ?\Closure $afterSave = null;
+
+            public function save(
+                array $data = [],
+                bool $skipValidation = false,
+                ?array $precondition = null
+            ): bool|array {
+                $result = parent::save($data, $skipValidation, $precondition);
+                if ($result === true && $this->afterSave !== null) {
+                    ($this->afterSave)();
+                }
+                return $result;
+            }
+        };
+        $entry->afterSave = function (): void {
+            $this->warmDiscovery();
+            $this->assertStringContainsString(
+                '/' . $this->collectionName . '/first',
+                $this->body($this->feedPath())
+            );
+        };
+
+        $this->assertTrue($entry->saveAs('renamed.md', ['title' => 'Renamed']));
+
+        $feed = $this->body($this->feedPath());
+        $this->assertStringContainsString('Renamed', $feed);
+        $this->assertStringContainsString('/' . $this->collectionName . '/renamed', $feed);
+        $this->assertStringNotContainsString('/' . $this->collectionName . '/first', $feed);
     }
 
     public function testLibraryEntryCreateInvalidatesWarmDiscoveryBodies(): void

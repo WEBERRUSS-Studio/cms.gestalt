@@ -24,10 +24,16 @@ trait EntryCache
 
     protected function invalidateCache(): void
     {
-        // Discovery bodies have dynamic sitemap and per-locale feed keys. Tag
-        // invalidation covers the complete set and is not gated by the cache
-        // flag: a body cached before a write must not survive that write.
+        // Discovery bodies have dynamic sitemap and per-locale feed keys.
+        // Generation invalidation covers the complete set and is not gated by
+        // the cache flag: a body cached before a write must not survive it.
         Discovery::clearCache();
+
+        // Keep the entry/list cache's established disabled-cache behavior;
+        // discovery above still invalidates a body warmed before a flag change.
+        if (!cache_enabled()) {
+            return;
+        }
 
         $collectionName = $this->getCollectionName();
         $locale = $this->locale();

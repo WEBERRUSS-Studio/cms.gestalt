@@ -328,6 +328,11 @@ trait EntryWrite
         if ($oldPath !== null && $oldPath !== ($this->directory . '/' . $this->filename) && file_exists($oldPath)) {
             if (!@unlink($oldPath)) {
                 Log::warning('saveAs: failed to remove old entry file', ['old' => $oldPath]);
+            } else {
+                // save() invalidated before this final source removal; a warm
+                // in between may have cached both the old discovery body and
+                // the old entry list. Repeat the complete invalidation seam.
+                $this->invalidateCache();
             }
         }
 
