@@ -436,12 +436,15 @@ class Cache
     }
 
     /**
-     * Read-modify-write a tag index file under an exclusive lock.
+     * Read-modify-write a tag index file under an exclusive, stable lock.
+     *
+     * The lock is a sidecar, not the index inode: an empty index may be
+     * unlinked and recreated by a concurrent writer, and a lock on the old
+     * inode would then exclude nobody. The sidecar stays in place, so addition,
+     * removal and empty-index cleanup all serialize on the same lock.
      *
      * Tag indices are a best-effort invalidation optimization: on any I/O
      * failure we silently skip rather than failing the cache operation.
-     * The lock prevents concurrent writers from losing tag entries
-     * (lost update), which would leave stale entries until TTL expiry.
      *
      * @param string $tagFile Path of the tag index file.
      * @param callable $mutator Receives the current key array, returns the new key array.
@@ -449,37 +452,53 @@ class Cache
      */
     protected function withTagLock(string $tagFile, callable $mutator): void
     {
-        $resource = @fopen($tagFile, 'c+');
-        if ($resource === false) {
+        $lock = @fopen($tagFile . '.lock', 'c');
+        if ($lock === false) {
             return;
         }
 
-        if (!flock($resource, LOCK_EX)) {
-            fclose($resource);
+        if (!flock($lock, LOCK_EX)) {
+            fclose($lock);
             return;
         }
 
         try {
-            $content = stream_get_contents($resource);
-            $keys = (is_string($content) && trim($content) !== '')
+            $content = is_file($tagFile) ? @file_get_contents($tagFile) : '';
+            if ($content === false) {
+                return;
+            }
+            $keys = trim($content) !== ''
                 ? (json_decode($content, true) ?: [])
                 : [];
-            $newKeys = $mutator(is_array($keys) ? array_values(array_map('strval', $keys)) : []);
+            $keys = is_array($keys) ? array_values(array_map('strval', $keys)) : [];
+            $newKeys = $mutator($keys);
             if (!is_array($newKeys)) {
                 return;
             }
+            $newKeys = array_values($newKeys);
 
-            ftruncate($resource, 0);
-            fseek($resource, 0);
-            $encoded = json_encode(array_values($newKeys));
-            if ($encoded !== false) {
-                fwrite($resource, $encoded);
+            // Cleanup belongs inside the same critical section as the
+            // read-modify-write. Unlinking after releasing the lock would let
+            // a concurrent addTag() recreate the index and then get unlinked.
+            if ($newKeys === []) {
+                if (file_exists($tagFile)) {
+                    @unlink($tagFile);
+                }
+                return;
             }
-            fflush($resource);
+            if ($newKeys === $keys) {
+                return;
+            }
+
+            $encoded = json_encode($newKeys);
+            if ($encoded !== false) {
+                atomicFilePutContents($tagFile, $encoded);
+            }
         } catch (\Throwable $e) {
             // Best-effort index — never fail the cache operation
         } finally {
-            fclose($resource); // releases the flock
+            flock($lock, LOCK_UN);
+            fclose($lock);
         }
     }
 
@@ -491,16 +510,11 @@ class Cache
     protected function removeKeyFromTags(string $key): void
     {
         foreach (glob($this->cacheDir . '/tags_' . $this->rootKey . '_*.json') ?: [] as $tagFile) {
+            // withTagLock() also performs empty-index cleanup while holding
+            // the sidecar lock, so no unlocked unlink can erase a new key.
             $this->withTagLock($tagFile, function (array $keys) use ($key): array {
                 return array_values(array_filter($keys, fn ($k) => $k !== $key));
             });
-            // Drop the index file once it is empty (no keys left to track)
-            if (file_exists($tagFile)) {
-                $content = @file_get_contents($tagFile);
-                if ($content !== false && json_decode($content, true) === []) {
-                    @unlink($tagFile);
-                }
-            }
         }
     }
 
@@ -513,20 +527,16 @@ class Cache
     public function forgetTag(string $tag): int
     {
         $tagFile = $this->getTagFile($tag);
-        if (!file_exists($tagFile)) {
-            return 0;
-        }
+        $keys = [];
 
-        $content = @file_get_contents($tagFile);
-        if ($content === false) {
-            return 0;
-        }
-
-        $keys = json_decode($content, true);
-        if (!is_array($keys)) {
-            @unlink($tagFile);
-            return 0;
-        }
+        // Take a coherent snapshot, then release the lock before calling
+        // forget(): forget() removes the key from every tag index and must not
+        // recursively acquire this tag's lock. Each removal preserves any key
+        // added to the snapshot's index in the meantime.
+        $this->withTagLock($tagFile, static function (array $current) use (&$keys): array {
+            $keys = $current;
+            return $current;
+        });
 
         $count = 0;
         foreach ($keys as $key) {
@@ -535,7 +545,9 @@ class Cache
             }
         }
 
-        @unlink($tagFile);
+        // Do not unlink the index here. removeKeyFromTags() has already
+        // removed each invalidated key under the sidecar lock; an unconditional
+        // unlink could delete a concurrently added key's new index.
         return $count;
     }
 

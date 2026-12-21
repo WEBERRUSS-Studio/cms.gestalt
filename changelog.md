@@ -184,6 +184,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **Core mechanics no longer name the content domain — the boundary-test allow-list is empty** (PILLAR-08, Groups B+C).
 
 ### Fixed
+- **Tag invalidation now preserves concurrent cache keys: tag-index updates and empty-index cleanup share a stable lock, so a later flush cannot lose a concurrent addition** (QUALITY-115; issue #644).
 - **Site-settings saves now rotate the discovery generation, so warm Atom feeds use the new site title instead of stale cached XML** (QUALITY-114; issue #642).
 - **Trash retention now reports unreadable, invalid, or undeletable records instead of silently leaving residue; metadata is retained when content deletion fails, with one bounded operator alarm** (QUALITY-111; issue #630).
 - **Trash documentation now matches the implementation: trashing and permanent deletion create no revision, and earlier revisions remain separate in History** (EDT-12; issue #622).
