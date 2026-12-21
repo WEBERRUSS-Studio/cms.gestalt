@@ -138,10 +138,9 @@ should be replaced rather than deleted.
 ### Trash
 
 Deleting puts content in **Trash**. From there you can restore it or remove it
-for good. Restore first anyway: after a permanent delete the item is gone from
-the panel, and while the software keeps one last snapshot of its content (a
-revision is recorded before a destructive delete), getting that back is a job
-for whoever has access to the server's files, not a button.
+for good. After a permanent delete there is no restore button. Trash does not
+create a revision. Earlier revisions remain separate in **History** when they
+exist; neither Trash nor permanent deletion creates them.
 
 ### Undoing a mistake
 

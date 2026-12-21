@@ -36,9 +36,11 @@ Current as of main `6c6d45b`, 2026-12-16.
   the real template render in a frame under the header, the same signed link
   re-signed on demand —
   [user guide § Which preview is which](user-guide.md#collections-and-entries).
-- **Trash** — soft delete with restore and permanent removal; a revision is
-  recorded before a destructive delete —
-  [user guide § Trash](user-guide.md#trash).
+- **Trash** — soft delete with restore and permanent removal; Trash does not
+  create a revision, and permanent deletion has no restore button. Earlier
+  revisions remain separate in **History** when they exist —
+  [user guide § Trash](user-guide.md#trash) and
+  [user guide § Undoing a mistake](user-guide.md#undoing-a-mistake).
 - **Revision history** — every save of a page (and of an entry whose
   collection keeps revisions, the default) archives the replaced version;
   restore from a dialog over the list, where each version's **What changed**

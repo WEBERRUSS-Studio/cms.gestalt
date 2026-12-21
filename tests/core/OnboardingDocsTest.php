@@ -67,6 +67,26 @@ final class OnboardingDocsTest extends TestCase
         $this->assertStringNotContainsString('TASK-' . '14', $this->read('tests/core/RouterTemplateOverrideTest.php'));
     }
 
+    public function testTrashDocumentationDistinguishesTrashFromRevisionHistory(): void
+    {
+        foreach (['docs/user-guide.md', 'docs/features.md'] as $file) {
+            $text = (string) preg_replace('/\s+/', ' ', $this->read($file));
+
+            $this->assertFalse(
+                str_contains($text, 'a revision is recorded before a destructive delete'),
+                $file . ' must not promise a trash revision that is not written'
+            );
+            $this->assertTrue(
+                str_contains($text, 'Trash does not create a revision'),
+                $file . ' must state that Trash creates no revision'
+            );
+            $this->assertTrue(
+                str_contains($text, 'Earlier revisions remain separate in **History** when they exist'),
+                $file . ' must distinguish earlier revisions from Trash'
+            );
+        }
+    }
+
     public function testLiveFilesDoNotNameTheRetiredPublishHelper(): void
     {
         $files = [

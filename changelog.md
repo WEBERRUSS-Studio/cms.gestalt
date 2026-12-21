@@ -184,6 +184,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **Core mechanics no longer name the content domain — the boundary-test allow-list is empty** (PILLAR-08, Groups B+C).
 
 ### Fixed
+- **Trash documentation now matches the implementation: trashing and permanent deletion create no revision, and earlier revisions remain separate in History** (EDT-12; issue #622).
 - **Citation and pointer gates now scan every tracked UTF-8 text file, including their own source, and wrapped comment citations; direct non-carried prose residuals are corrected** (QUALITY-91; issue #604).
 - **A trash operation no longer reports success when its metadata cannot be written:** the failure is alarmed, the content move is rolled back when possible, and no completion event is emitted (QUALITY-109; issue #602).
 - **Broken-fence entries can no longer be rewritten or projected as published:** the write and rename seams alarm and skip the ambiguous file, while collection, feed, sitemap, and published-only search use the entry visibility gate (FORMAT-08; issue #600).
