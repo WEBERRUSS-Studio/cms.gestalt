@@ -209,8 +209,7 @@ the six-surface table under "The surfaces an agent works in (ARCH-06)".
 │   ├── update/             # Self-update mechanism
 │   └── utils/              # Arr, Str, Html, YamlParser, PathValidator, FileUtil
 ├── content/                # Flat-file content (Markdown)
-│   ├── <pages>/            # Page directories (01.home, 02.about, etc.)
-│   ├── pages/              # Alternative flat page storage (home.md)
+│   ├── <pages>/            # Page directories (00.landing, etc.)
 │   ├── collections/        # Collection entries (events/, news/, etc.)
 │   │   └── <name>/         # Each collection: entries + _config.yml blueprint
 │   ├── revisions/          # Entry/page revision history
@@ -489,7 +488,7 @@ blueprint:
 
 ### Content Model
 
-- **Page**: Static content pages (`content/01.home/index.md`)
+- **Page**: Static content pages (`content/00.landing/index.md`)
 - **Collection**: Grouped entries with shared blueprint (`content/collections/news/`)
 - **Entry**: Single item in a collection (frontmatter + body)
 - **Blueprint**: Field definitions stored in `_config.yml` per collection

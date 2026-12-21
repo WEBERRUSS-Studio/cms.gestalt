@@ -204,7 +204,7 @@ final class StructureCommandTest extends TestCase
 
     public function testShowPagePrintsTheStoredFieldsAsJson(): void
     {
-        [$exit, $out] = $this->runCli('blueprint:show', '--page=home');
+        [$exit, $out] = $this->runCli('blueprint:show', '--page=landing');
 
         $this->assertSame(0, $exit);
         $decoded = json_decode($out, true);
@@ -243,7 +243,7 @@ final class StructureCommandTest extends TestCase
         $this->assertSame(1, $exit);
         $this->assertStringContainsString('exactly one', $err);
 
-        [$exit, , $err] = $this->runCli('blueprint:show', '--page=home', '--collection=news');
+        [$exit, , $err] = $this->runCli('blueprint:show', '--page=landing', '--collection=news');
         $this->assertSame(1, $exit);
         $this->assertStringContainsString('exactly one', $err);
     }
@@ -267,7 +267,7 @@ final class StructureCommandTest extends TestCase
     {
         $file = $this->blueprintFile(['title' => ['type' => 'text'], 'body' => ['type' => 'markdown']]);
 
-        [$exit, $out] = $this->runCli('blueprint:validate', '--file=' . $file, '--page=home');
+        [$exit, $out] = $this->runCli('blueprint:validate', '--file=' . $file, '--page=landing');
 
         $this->assertSame(0, $exit);
         $this->assertStringContainsString('valid', $out);
@@ -277,7 +277,7 @@ final class StructureCommandTest extends TestCase
     {
         $file = $this->blueprintFile(['title' => ['type' => 'wobble']]);
 
-        [$exit, , $err] = $this->runCli('blueprint:validate', '--file=' . $file, '--page=home');
+        [$exit, , $err] = $this->runCli('blueprint:validate', '--file=' . $file, '--page=landing');
 
         $this->assertSame(1, $exit);
         $this->assertStringContainsString('wobble', $err);
@@ -288,7 +288,7 @@ final class StructureCommandTest extends TestCase
     {
         $file = $this->blueprintFile(['body' => ['type' => 'markdown']]);
 
-        [$exit, , $err] = $this->runCli('blueprint:validate', '--file=' . $file, '--page=home');
+        [$exit, , $err] = $this->runCli('blueprint:validate', '--file=' . $file, '--page=landing');
 
         $this->assertSame(1, $exit);
         $this->assertStringContainsString('title', $err);
@@ -321,7 +321,7 @@ final class StructureCommandTest extends TestCase
         // a blanket widening would turn this pin red).
         $file = $this->blueprintFile(['title' => ['type' => 'text'], 'when' => ['type' => 'datetime']]);
 
-        [$exit, , $err] = $this->runCli('blueprint:validate', '--file=' . $file, '--page=home');
+        [$exit, , $err] = $this->runCli('blueprint:validate', '--file=' . $file, '--page=landing');
 
         $this->assertSame(1, $exit);
         $this->assertStringContainsString('datetime', $err);
@@ -387,15 +387,15 @@ final class StructureCommandTest extends TestCase
 
     public function testSetDryRunReportsWithoutWriting(): void
     {
-        $before = (string) file_get_contents(CONTENT_DIR . '/01.home/_fields.yml');
+        $before = (string) file_get_contents(CONTENT_DIR . '/00.landing/_fields.yml');
         $file = $this->blueprintFile(['title' => ['type' => 'text'], 'fresh_field' => ['type' => 'text']]);
 
-        [$exit, $out] = $this->runCli('blueprint:set', '--file=' . $file, '--page=home', '--dry-run');
+        [$exit, $out] = $this->runCli('blueprint:set', '--file=' . $file, '--page=landing', '--dry-run');
 
         $this->assertSame(0, $exit);
         $this->assertStringContainsString('Dry run', $out);
         $this->assertStringContainsString('fresh_field', $out);
-        $this->assertSame($before, (string) file_get_contents(CONTENT_DIR . '/01.home/_fields.yml'));
+        $this->assertSame($before, (string) file_get_contents(CONTENT_DIR . '/00.landing/_fields.yml'));
     }
 
     public function testSetWritesACollectionBlueprintWithABackup(): void

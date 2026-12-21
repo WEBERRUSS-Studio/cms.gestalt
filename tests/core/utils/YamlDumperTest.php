@@ -124,11 +124,11 @@ class YamlDumperTest extends TestCase
         $this->assertTrue($parsed['blueprint']['fields']['title']['required']);
     }
 
-    public function testRealHomeBlueprintRoundtrip(): void
+    public function testRealLandingBlueprintRoundtrip(): void
     {
-        $file = BASE_PATH . '/content/01.home/_fields.yml';
+        $file = BASE_PATH . '/content/00.landing/_fields.yml';
         if (!is_file($file)) {
-            $this->markTestSkipped('home _fields.yml not present');
+            $this->markTestSkipped('landing _fields.yml not present');
         }
         $original = YamlParser::parse((string) file_get_contents($file));
         $this->assertRoundtrip($original['fields']);

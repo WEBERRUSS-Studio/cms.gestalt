@@ -16,7 +16,7 @@ use PHPUnit\Framework\TestCase;
  *     (fixed by tests/e2e/lib/content.js, proven in the E2E suite);
  *   - extension activation: extensions/.settings.json of the development checkout
  *     switched on the gate extension, so every frontend route of the instance
- *     answered 401 and "the frontend renders /about" failed.
+ *     answered 401 and the frontend-route smoke check failed.
  *
  * Both are seed decisions, and a seed decision that silently stops holding is
  * exactly the kind of thing that shows up as someone else's failing PR. This

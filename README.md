@@ -307,7 +307,7 @@ no fields. Content written by older versions used a `=== field` block format —
 [developer guide](docs/developer-guide.md).)
 
 Translations are sibling files by locale (`my-first-post.de.md`,
-`my-first-post.en.md`); page trees use an ordered prefix (`01.home/`).
+`my-first-post.en.md`); page trees use an ordered prefix (`00.landing/`).
 
 ## Roadmap
 
