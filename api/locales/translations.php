@@ -12,7 +12,7 @@ use gestalt\Site;
 /**
  * gestalt - API Translation Status
  *
- * Returns translation status for entries in a collection or pages.
+ * Returns translation status for entries in a collection, pages or collections.
  *
  * Emission: Decision 0052's single path (jsonApi* helpers) — status, headers
  * and encoding in one call.
@@ -22,11 +22,22 @@ use gestalt\Site;
 require_once __DIR__ . '/../bootstrap.php';
 
 
-Auth::requirePermission('page.view');
-
 $request = Request::create();
-$type = $request->get('type', 'entries'); // 'entries' or 'pages'
+$type = $request->get('type', 'entries'); // 'entries', 'pages' or 'collections'
 $collection = $request->get('collection', null);
+
+// Each branch reads a different resource type. The role gate follows that
+// branch instead of making every translation view depend on page.view.
+if ($type === 'entries') {
+    Auth::requirePermission('entry.view');
+} elseif ($type === 'pages') {
+    Auth::requirePermission('page.view');
+} elseif ($type === 'collections') {
+    Auth::requirePermission('collection.view');
+} else {
+    // Keep the previous role contract for an unknown type; it returns no items.
+    Auth::requirePermission('page.view');
+}
 
 $availableLocales = config('locale.available_locales', ['en']);
 $defaultLocale = config('locale.default_locale', 'en');
@@ -52,6 +63,7 @@ foreach ($availableLocales as $locale) {
 if ($type === 'entries' && $collection !== null) {
     // Get translation coverage for a collection
     $collectionName = Sanitizer::slug($collection);
+    Auth::requireResourcePermission('collection', $collectionName);
     $collectionObj = Collection::findByName($collectionName);
 
     if ($collectionObj) {
@@ -130,7 +142,9 @@ if ($type === 'entries' && $collection !== null) {
 } elseif ($type === 'pages') {
     // Get translation coverage for pages
     $site = new Site();
-    $pages = $site->children();
+    $pages = $site->children()->filter(
+        static fn ($page): bool => Auth::hasResourcePermission('page', $page->slug())
+    );
 
     foreach ($pages as $page) {
         $slug = $page->slug();
@@ -160,7 +174,10 @@ if ($type === 'entries' && $collection !== null) {
     }
 } elseif ($type === 'collections') {
 	// T4-3: Get translation coverage for all collections (lightweight overview)
-	$collections = Collection::all();
+    $collections = array_values(array_filter(
+        Collection::all(),
+        static fn ($collection): bool => Auth::hasResourcePermission('collection', $collection->slug())
+    ));
 	$collectionCoverage = [];
 
 	foreach ($collections as $col) {

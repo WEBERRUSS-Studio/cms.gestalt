@@ -32,11 +32,11 @@ listed set is the gate's own enumeration.
 | `collection.create` | admin | `api/collections/create.php`, `api/collections/duplicate.php` |
 | `collection.delete` | admin | `api/collections/delete.php` |
 | `collection.edit` | admin | `api/blueprints/index.php`, `api/blueprints/update.php`, `api/collections/update.php` |
-| `collection.view` | admin, redakteur, autor, mitarbeiter | `api/blueprints/docs.php`, `api/blueprints/show.php`, `api/collections/index.php`, `api/collections/show.php` |
+| `collection.view` | admin, redakteur, autor, mitarbeiter | `api/blueprints/docs.php`, `api/blueprints/show.php`, `api/collections/index.php`, `api/collections/show.php`, `api/locales/translations.php` |
 | `entry.create` | admin, redakteur, autor | `api/entries/bulk-translate.php`, `api/entries/create.php`, `api/entries/duplicate.php`, `api/entries/translate.php` |
 | `entry.delete` | admin, redakteur | `api/entries/delete.php`, `api/trash/delete.php`, `api/trash/restore.php` |
 | `entry.edit` | admin, redakteur, autor | `api/entries/claim.php`, `api/entries/update.php`, `api/revisions/restore.php` |
-| `entry.view` | admin, redakteur, autor, mitarbeiter | `api/activity/index.php`, `api/entries/index.php`, `api/entries/show.php`, `api/revisions/diff.php`, `api/revisions/index.php`, `api/revisions/show.php`, `api/search.php`, `api/trash/index.php`, `api/trash/show.php` |
+| `entry.view` | admin, redakteur, autor, mitarbeiter | `api/activity/index.php`, `api/entries/index.php`, `api/entries/show.php`, `api/locales/translations.php`, `api/revisions/diff.php`, `api/revisions/index.php`, `api/revisions/show.php`, `api/search.php`, `api/trash/index.php`, `api/trash/show.php` |
 | `file.create` | admin, redakteur, autor | `api/files/folders.php`, `api/files/upload.php` |
 | `file.delete` | admin, redakteur | `api/files/delete.php`, `api/files/folder-delete.php` |
 | `file.edit` | admin, redakteur | `api/files/folder-rename.php`, `api/files/rename.php`, `extensions/password/api.php`, `extensions/password/panel.php` |
