@@ -177,6 +177,10 @@ class Page implements ProviderPage
             throw new \RuntimeException("Failed to create translation file.");
         }
 
+        // A locale file changes the page's discovery lastmod input even when
+        // the caller bypasses the translation endpoints.
+        $this->invalidateWriteCaches(true);
+
         // Return new page instance with same directory but target locale.
         // Page's one subclass, Site, declares a constructor that takes no
         // arguments — new static on a Site would have silently ignored the
@@ -557,6 +561,11 @@ class Page implements ProviderPage
      */
     private function invalidateWriteCaches(bool $pageExistedBefore): void
     {
+        // Discovery bodies have dynamic sitemap keys. Rotate their generation
+        // even when the flag is off: a body warmed before the flag change must
+        // not survive this write, while the established page/site guard stays.
+        Discovery::clearCache();
+
         if (cache_enabled()) {
             foreach (config('locale.available_locales', ['en']) as $loc) {
                 cache()->forget('page_content:' . md5($this->directory) . ':' . $loc);
@@ -609,6 +618,21 @@ class Page implements ProviderPage
         // The mechanics live in PageFileRemover::remove() (GODFILE-03) —
         // backup revision, child recursion, directory removal.
         return PageFileRemover::remove($this);
+    }
+
+    /**
+     * Delete one locale's translation file without removing the page.
+     *
+     * The disk mechanics stay in PageFileRemover; a successful delete uses
+     * the same write invalidation seam as Page::save(), including discovery.
+     */
+    public function deleteTranslationFile(string $locale): bool
+    {
+        $deleted = PageFileRemover::deleteTranslationFile($this->directory, $locale);
+        if ($deleted) {
+            $this->invalidateWriteCaches(true);
+        }
+        return $deleted;
     }
 
     public function toArray(): array

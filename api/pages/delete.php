@@ -68,10 +68,12 @@ if ($locale !== null && $locale !== '' && $locale !== config('locale.default_loc
         jsonApiError('Translation not found.', 404);
     }
 
-    if (!unlink($translationFile)) {
+    if (!$page->deleteTranslationFile($locale)) {
         jsonApiError('Failed to delete translation. Check file permissions.', 500);
     }
 
+    // Keep the endpoint's established site-cache flush; the library seam also
+    // rotates discovery and handles the page-content cache.
     Site::clearCache();
     ExtensionManager::instance()->dispatchEvent(HookNames::PAGE_TRANSLATION_DELETED, [$page, $locale]);
 
