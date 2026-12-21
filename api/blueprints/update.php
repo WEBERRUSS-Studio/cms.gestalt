@@ -60,6 +60,9 @@ if (json_last_error() !== JSON_ERROR_NONE || !is_array($decoded)) {
     jsonApiError('Invalid blueprint JSON.', 400, ['blueprint' => 'Blueprint must be valid JSON.']);
 }
 
+// Check the named collection before resolving or writing its blueprint.
+Auth::requireResourcePermission('collection', $name);
+
 try {
     $collection = Collection::findByName($name);
 

@@ -25,6 +25,9 @@ if ($name === '') {
     jsonApiError('Collection name is required.', 400, ['collection' => 'A collection name is required.']);
 }
 
+// The resource scope is separate from the role and token permission.
+Auth::requireResourcePermission('collection', $name);
+
 try {
     $collection = Collection::findByName($name);
 
