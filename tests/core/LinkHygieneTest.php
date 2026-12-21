@@ -83,14 +83,6 @@ final class LinkHygieneTest extends TestCase
                 'immutable record: the record quotes the workshop record\'s own note ("record not '
                 . 'shipped here") — the citation is the quote, mitigated inline',
         ],
-        'changelog.md' => [
-            '0027' =>
-                'rides the 0.1.0 release notes: [Unreleased] is the file\'s only section and the '
-                . 'release script reads it as the notes body — fix-or-accept is the release act\'s '
-                . 'decision (recorded on the ops checklist 2026-12-16), not this gate\'s. The '
-                . 'exception names this site; any other file, or any other number here, trips the gate.',
-            '0028' => 'the same release-notes site as 0027 — one line, two numbers.',
-        ],
     ];
 
     public function testEveryRelativeMarkdownLinkResolvesInTheTree(): void

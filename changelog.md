@@ -111,7 +111,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **Anonymous page HTML becomes cacheable — `public, s-maxage=60, max-age=0, must-revalidate` plus a content-identity ETag; a matching `If-None-Match` answers 304 without rendering; the frontend CSP drops the nonce source, the panel keeps its per-request nonce** (QUALITY-76; issue #464).
 - **The `event()` helper rides the extension wiring facade — the last uncovered dispatch door closes; events through it load the manifest hooks, so activated extensions always hear them. Correction: one caller measured (the page-blueprint door), itself a raw-bus lifecycle event** (QUALITY-81)
 - **The import door states what it drops:** `gestalt import <source>` prints the importer's own description — the top loss ("attachments are skipped") included — before anything is written, and the available-sources list carries the descriptions; the exit specification gains the way-in position (issue #444).
-- **A theme is now called a design extension — the shipped reference is renamed `demo-theme` → `demo-design`** (v1.3 TASK-14 — category `design`, slug renamed pre-release, no migration).
+- **A theme is now called a design extension — the shipped reference is renamed `demo-theme` → `demo-design`** (design extension vocabulary per Decision 0067 ([public record](.agents/decisions/0067-design-extensions-resolve-at-runtime-under-a-site-contract.md)): category `design`, slug renamed pre-release, no migration).
 - **One API response path — the wave series closes: every folder converted, the baseline ends at the four named exceptions** (QUALITY-41, wave PRs #35–#47 + the import residual #48, issue #33).
 - **The autoloader follows its contract instead of guessing — dead shapes out, a symbol check in, duplicate module basenames refused** (QUALITY-42).
 - **The content format is YAML frontmatter — the migration stack lands in five tasks and the hard cut ships** (FORMAT-01 … FORMAT-05, Decision [0050](.agents/decisions/0050-content-format-is-yaml-frontmatter.md)).
@@ -176,7 +176,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - `CONTRIBUTING.md` no longer instructs a contributor to run scripts that the published source does not carry. (Decision 0025)
 - Documentation now separates Git history (technical record) from `changelog.md` (human summary). (QUALITY-56)
 - The dev server now runs the endpoint a request names. (security audit 2026-11-28)
-- The panel design file (`design/cms.gestalt-panel.figcraft`) is the verified model for UI work (Decisions 0027 and 0028: the design is the model, the code stays the measurement authority).
+- The panel design file (`design/cms.gestalt-panel.figcraft`) is the verified model for UI work (Decision 0079 ([public record](.agents/decisions/0079-design-skill-names-only-verified-sources-tool-detail-splits-per-tool.md)): the design is the model, the code stays the measurement authority).
 - **The file manager's search finds files again, and the media lifecycle is one service deep.** Searching the file manager for "studio" never found `studio-2024.jpg`: a match at position 0 is falsy, and the filter read it as "no match" — the check is now an explicit `=== false` comparison. (PILLAR-07)
 - **The locales endpoints are thin now: the locale rules live in `core/i18n/`** (PILLAR-07 wave 2).
 - **The five content-bundle endpoints are thin now: the content domain owns the logic** (PILLAR-07 wave 3).
