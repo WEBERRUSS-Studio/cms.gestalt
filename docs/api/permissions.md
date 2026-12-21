@@ -46,7 +46,7 @@ listed set is the gate's own enumeration.
 | `page.blueprint` | admin | `api/pages/blueprint.php` |
 | `page.create` | admin, redakteur | `api/pages/bulk-translate.php`, `api/pages/create.php`, `api/pages/translate.php` |
 | `page.delete` | admin, redakteur | `api/pages/delete.php` |
-| `page.edit` | admin, redakteur, autor | `api/pages/claim.php`, `api/pages/update.php` |
+| `page.edit` | admin, redakteur, autor | `api/pages/claim.php`, `api/pages/update.php`, `api/revisions/restore.php` |
 | `page.view` | admin, redakteur, autor, mitarbeiter | `api/locales/index.php`, `api/locales/translations.php`, `api/locales/ui.php`, `api/pages/index.php`, `api/pages/show.php`, `api/revisions/diff.php`, `api/revisions/index.php`, `api/revisions/show.php`, `api/site.php` |
 | `site.settings` | admin | `api/locales/diff.php`, `api/locales/index.php`, `api/site.php` |
 | `user.manage` | admin | `api/tokens/create.php`, `api/tokens/index.php`, `api/tokens/revoke.php`, `api/tokens/rotate.php`, `api/users/create.php`, `api/users/delete.php`, `api/users/index.php`, `api/users/update.php`, `extensions/mcp/panel-audit.php` |

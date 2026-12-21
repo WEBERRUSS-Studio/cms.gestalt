@@ -22,9 +22,17 @@ use gestalt\Site;
 require_once __DIR__ . '/../bootstrap.php';
 
 
-Auth::requirePermission('entry.edit');
-
 $request = Request::create();
+$type = $request->post('type', 'entry');
+
+// Keep the permission check ahead of method/CSRF validation, but bind it to
+// the requested write contract instead of making every restore an entry edit.
+if ($type === 'page') {
+    Auth::requirePermission('page.edit');
+} else {
+    Auth::requirePermission('entry.edit');
+}
+
 if ($request->method() !== 'POST') {
     jsonApiResponse(['success' => false, 'message' => 'method not allowed.'], 405);
 }
@@ -34,7 +42,6 @@ Csrf::require();
 $collectionName = Sanitizer::slug($request->post('collection', ''));
 $slug = Sanitizer::entryId($request->post('slug', ''));
 $version = (int) $request->post('version', 0);
-$type = $request->post('type', 'entry');
 
 if ($type === 'page') {
     // ── Page revision restore ────
