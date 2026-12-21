@@ -18,7 +18,6 @@
                     <p class="footer-col-label"><?= __('footer-cms') ?></p>
                     <ul>
                         <li><a href="<?= url(gestalt\Locale::urlFor('/news')) ?>"><?= __('nav-news') ?></a></li>
-                        <li><a href="<?= url(gestalt\Locale::urlFor('/about')) ?>"><?= __('nav-about') ?></a></li>
                         <li><a href="<?= url('panel/') ?>"><?= __('footer-open-panel') ?></a></li>
                     </ul>
                 </div>

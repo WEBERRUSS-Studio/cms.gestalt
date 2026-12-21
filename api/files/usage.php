@@ -11,7 +11,7 @@ use gestalt\FileUsage;
  * GET api/files/usage.php?file=<basename>
  *   → { success, usages: [{path, title}] }
  *
- * Paths are content-relative ("pages/01.home/page.md",
+ * Paths are content-relative ("00.landing/index.md",
  * "collections/news/2026-09-20.foo.md") — never filesystem paths.
  */
 

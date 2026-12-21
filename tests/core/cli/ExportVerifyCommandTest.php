@@ -139,8 +139,18 @@ final class ExportVerifyCommandTest extends TestCase
         $this->assertStringContainsString('../extensions/probedesign/css/skin.css', $out, 'the missing asset is named');
     }
 
-    public function testTheLiveFlagRunsTheReconciliation(): void    {
-        [$exit, $out] = $this->runVerify('--dir=' . $this->cleanExport(), '--live');
+    public function testTheLiveFlagRunsTheReconciliation(): void
+    {
+        $dir = $this->cleanExport();
+        $manifestFile = $dir . '/manifest.json';
+        $manifest = json_decode((string) file_get_contents($manifestFile), true);
+        // The live check compares counts, not route identities. Keep this
+        // hand-built manifest one route away from the shipped single-page
+        // inventory so the probe still proves divergence after the old pages
+        // were removed.
+        $manifest['routes'][] = $manifest['routes'][0];
+        file_put_contents($manifestFile, (string) json_encode($manifest));
+        [$exit, $out] = $this->runVerify('--dir=' . $dir, '--live');
 
         // The fixture manifest is hand-built, so the live inventory will not
         // match it — the point is that --live runs the check and names the

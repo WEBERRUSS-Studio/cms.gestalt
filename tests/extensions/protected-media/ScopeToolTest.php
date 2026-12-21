@@ -74,6 +74,7 @@ final class ScopeToolTest extends TestCase
                 @unlink($path);
             }
         }
+        @rmdir(CONTENT_DIR . '/pages');
     }
 
     private function contentDirName(): string
@@ -120,6 +121,7 @@ final class ScopeToolTest extends TestCase
         file_put_contents($coll . '/_config.yml', "name: Scope Test\nrevisions: true\nblueprint:\n  fields:\n    title:\n      type: text\n      label: Title\n");
         file_put_contents($coll . '/post.md', "---\ntitle: Launch\n---\nSee /uploads/" . self::SCOPE . "/cover.png\n");
 
+        @mkdir(CONTENT_DIR . '/pages', 0775, true);
         file_put_contents(CONTENT_DIR . '/pages/zz-legacy.md', "---\ntitle: Legacy\n---\nOld ref /uploads/" . self::SCOPE . "/cover.png\n");
     }
 

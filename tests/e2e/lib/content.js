@@ -2,8 +2,8 @@
  * Seed content of the isolated E2E instance.
  *
  * Why this exists: `content/` is gitignored in cms.gestalt — the engine repo
- * ships a two-page skeleton (`01.home`, `02.about`) and no entries. Specs that
- * look at a *listing* (pages table, collection rows, sorting, global search)
+ * ships one landing page (`00.landing`) and collection schemas, but no entries.
+ * Specs that look at a *listing* (pages table, collection rows, sorting, global search)
  * therefore passed only on a developer checkout that happened to hold demo
  * content, and failed on a fresh one. A core PR then reads as a regression.
  *

@@ -234,7 +234,7 @@ class ReleaseArtifactTest extends TestCase
             'composer.json',
             'extensions/password/config.json',
             'extensions/password/extension.json',
-            'content/01.home/index.md',
+            'content/00.landing/index.md',
             'content/collections',
             'content/revisions',
         ];
@@ -261,7 +261,7 @@ class ReleaseArtifactTest extends TestCase
      * Why this exists next to the assertion above rather than inside it: that one
      * checked for directories and passed on an artifact that shipped zero content
      * files. `content/` had never been in the build's include list, so a fresh
-     * install received four empty directories, no home page, and answered 404 at
+     * install received four empty directories, no front door, and answered 404 at
      * `/` while `/panel/` answered 200 (measured 2026-11-26, in the install test of
      * the first 0.1.0 artifact).
      *

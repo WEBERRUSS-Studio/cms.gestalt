@@ -213,9 +213,9 @@ final class RouterPageTemplateTraversalTest extends TestCase
 
     public function testDottedTemplateNameInsideTheDirectoryIsStillAName(): void
     {
-        // Regression guard for the allowlist: content/pages/home.md really
-        // carries `template: home.twig`, so a dot in a template name is
-        // legitimate — only a walk-out is not.
+        // Regression guard for the allowlist: a page's frontmatter can carry
+        // `template: home.twig`, so a dot in a template name is legitimate —
+        // only a walk-out is not.
         $name = 'zz.twig-' . $this->run;
         $this->scratchTemplates[] = $this->writeTemplate($name, 'DOTTED-RENDERED');
         $this->writePage($name);

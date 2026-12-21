@@ -12,6 +12,9 @@
 
 const { test, expect } = require("../fixtures");
 const cfg = require("../lib/config");
+const { SEED_PAGES } = require("../lib/content");
+
+const chromeUrl = `${cfg.BASE_URL}/${SEED_PAGES[0].slug}`;
 
 /** Anchors whose href is the dead '#' — the shape the strip removes. */
 const deadHrefs = (body) => body.match(/<a[^>]+href="#"/g) || [];
@@ -86,10 +89,10 @@ test("the front door carries the skip link, and the target sits past the nav", a
 		).toContain("image/svg+xml");
 
 		// head.php carries it on every page, not just the front door.
-		const about = await page.request.get(`${cfg.BASE_URL}/about`);
-		expect(about.status()).toBe(200);
+		const chrome = await page.request.get(chromeUrl);
+		expect(chrome.status()).toBe(200);
 		expect(
-			await about.text(),
+			await chrome.text(),
 			"the chrome page declares the icon too",
 		).toContain('rel="icon"');
 	
@@ -98,7 +101,7 @@ test("the front door carries the skip link, and the target sits past the nav", a
 	test("the chrome carries no /demo link; the live nav stays", async ({
 		page,
 	}) => {
-		const res = await page.request.get(`${cfg.BASE_URL}/about`);
+		const res = await page.request.get(chromeUrl);
 		expect(res.status()).toBe(200);
 		const body = await res.text();
 		expect(demoLinks(body), body.match(/<a[^>]+href="[^"]*\/demo[^"]*"/)?.[0]).toEqual(
@@ -106,6 +109,6 @@ test("the front door carries the skip link, and the target sits past the nav", a
 		);
 		// The strip is not a gutting: the live entries stay.
 		expect(body).toContain("/news");
-		expect(body).toContain("/about");
+		expect(body).not.toContain("/about");
 	});
 });

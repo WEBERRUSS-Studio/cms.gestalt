@@ -69,7 +69,7 @@ if (is_file($configFile)) {
  * Extension activation state is gitignored too (extensions/.settings.json), so a copy
  * made from a development checkout inherits whatever that installation has
  * switched on. A gate extension activated there answers every frontend route with
- * 401, and a spec that fetches /about reads that as a frontend bug.
+ * 401, and a spec that fetches a frontend route reads that as a frontend bug.
  *
  * The instance starts as "freshly installed": nothing activated. ExtensionManager::
  * getSettings() returns [] when the file is absent, which is exactly the state
