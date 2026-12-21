@@ -17,6 +17,10 @@ use PHPUnit\Framework\TestCase;
  * Missing-scope requests on an allowed resource are the red-first arms. The
  * armed-block and named-404 arms are controls: those refusals already exist
  * and must not be rewritten while the missing action gate is added.
+ *
+ * SEC-22 adds the aggregate page and trash matrices: a restricted token sees
+ * only its allowed resources, an admin token keeps the full aggregate, and the
+ * named trash branch keeps its existing resource refusal.
  */
 final class TokenResourcePermissionWireTest extends TestCase
 {
@@ -110,6 +114,7 @@ final class TokenResourcePermissionWireTest extends TestCase
             );
             $this->writeRevision($collection, self::ENTRY_SLUG, 1, 'First');
             $this->writeRevision($collection, self::ENTRY_SLUG, 2, 'Second');
+            $this->writeTrashedEntry($collection);
         }
 
         foreach ([self::ALLOWED_PAGE => 'Allowed Page', self::BLOCKED_PAGE => 'Blocked Page'] as $page => $title) {
@@ -141,6 +146,20 @@ final class TokenResourcePermissionWireTest extends TestCase
             'changedBy' => 'fixture',
             'changeSummary' => 'fixture save',
             'createdAt' => 1700000000 + $version,
+        ], JSON_THROW_ON_ERROR));
+    }
+
+    private function writeTrashedEntry(string $collection): void
+    {
+        $directory = $this->dir . '/content/trash/' . $collection;
+        mkdir($directory, 0777, true);
+        $filename = self::ENTRY_SLUG . '.md';
+        file_put_contents($directory . '/' . $filename, "---\ntitle: Trashed\n---\n");
+        file_put_contents($directory . '/' . $filename . '.trash.json', json_encode([
+            'collectionName' => $collection,
+            'filename' => $filename,
+            'deletedBy' => 'fixture',
+            'deletedAt' => time() - 60,
         ], JSON_THROW_ON_ERROR));
     }
 
@@ -237,6 +256,9 @@ final class TokenResourcePermissionWireTest extends TestCase
             ], 'restricted-page'],
             'named search' => ['api/search.php', [
                 'q' => 'recherche', 'collection' => self::BLOCKED_COLLECTION,
+            ], 'restricted-entry'],
+            'named trash' => ['api/trash/index.php', [
+                'collection' => self::BLOCKED_COLLECTION,
             ], 'restricted-entry'],
         ];
     }
@@ -357,6 +379,50 @@ final class TokenResourcePermissionWireTest extends TestCase
         $names = array_column($response['body']['data']['items'] ?? [], 'name');
         $this->assertContains('Allowed-collection', $names);
         $this->assertContains('Blocked-collection', $names);
+    }
+
+    public function testPageAggregateFiltersBlockedResources(): void
+    {
+        $response = $this->spawn('api/pages/index.php', [], $this->tokens['restricted-page']);
+
+        $this->assertSame(200, $response['status'], json_encode($response['body']));
+        $slugs = array_column($response['body']['data']['pages'] ?? [], 'slug');
+        $this->assertContains(self::ALLOWED_PAGE, $slugs);
+        $this->assertNotContains(self::BLOCKED_PAGE, $slugs);
+        $this->assertSame(count($slugs), $response['body']['data']['pagination']['total'] ?? null);
+    }
+
+    public function testPageAggregateKeepsTheAdminAggregate(): void
+    {
+        $response = $this->spawn('api/pages/index.php', [], $this->tokens['admin-page']);
+
+        $this->assertSame(200, $response['status'], json_encode($response['body']));
+        $slugs = array_column($response['body']['data']['pages'] ?? [], 'slug');
+        $this->assertContains(self::ALLOWED_PAGE, $slugs);
+        $this->assertContains(self::BLOCKED_PAGE, $slugs);
+        $this->assertSame(count($slugs), $response['body']['data']['pagination']['total'] ?? null);
+    }
+
+    public function testTrashAggregateFiltersBlockedCollections(): void
+    {
+        $response = $this->spawn('api/trash/index.php', [], $this->tokens['restricted-entry']);
+
+        $this->assertSame(200, $response['status'], json_encode($response['body']));
+        $collections = array_column($response['body']['data']['entries'] ?? [], 'collectionName');
+        $this->assertContains(self::ALLOWED_COLLECTION, $collections);
+        $this->assertNotContains(self::BLOCKED_COLLECTION, $collections);
+        $this->assertSame(count($collections), $response['body']['data']['pagination']['total'] ?? null);
+    }
+
+    public function testTrashAggregateKeepsTheAdminAggregate(): void
+    {
+        $response = $this->spawn('api/trash/index.php', [], $this->tokens['entry']);
+
+        $this->assertSame(200, $response['status'], json_encode($response['body']));
+        $collections = array_column($response['body']['data']['entries'] ?? [], 'collectionName');
+        $this->assertContains(self::ALLOWED_COLLECTION, $collections);
+        $this->assertContains(self::BLOCKED_COLLECTION, $collections);
+        $this->assertSame(count($collections), $response['body']['data']['pagination']['total'] ?? null);
     }
 
     public function testValidationStillPrecedesTheNewPermissionGate(): void

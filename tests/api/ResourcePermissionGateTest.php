@@ -20,12 +20,9 @@ use PHPUnit\Framework\TestCase;
  * cross-collection — an editor restricted to `news` could still read, duplicate
  * and translate `legal` by naming it.
  *
- * Two read-only listings are still open and named as such in the audit record:
- * api/pages/index.php returns a page tree, and api/trash/index.php without a
- * `collection` parameter lists trashed entries across every collection. Both
- * expose titles of resources a restricted user should not see once a block is
- * armed; neither writes. Filtering the tree and the aggregate list is the
- * remaining work, not a hole in the write path.
+ * The aggregate page and no-collection trash listings are read-only, but they
+ * must apply the same resource layer as their named siblings. SEC-22 pins that
+ * filtering on the wire; this source scan no longer exempts the page list.
  *
  * The check is over the source, like tests/api/ExtensionEndpointsAdminGateTest.php
  * and UploadsPathContainmentTest.php: it cannot be forgotten by a new endpoint,
@@ -44,7 +41,6 @@ final class ResourcePermissionGateTest extends TestCase
     private const EXEMPT = [
         'api/pages/create.php' => 'creates a new page: a resource block names existing resources, creation is governed by the page.create role permission',
         'api/collections/create.php' => 'creates a new collection: same rule as pages/create.php',
-        'api/pages/index.php' => 'read-only page TREE; filtering a tree by resource block is not implemented — recorded as an open gap in the 2026-11-28 audit',
     ];
 
     /**
@@ -138,8 +134,8 @@ final class ResourcePermissionGateTest extends TestCase
             );
         }
 
-        // Three, not more: two create endpoints (a new resource is not in a
-        // block) and one tree listing. Shrink this number, never grow it.
-        $this->assertCount(3, self::EXEMPT, 'the exemption set is reviewed on purpose — shrinking it is the goal');
+        // Two, not more: the create endpoints (a new resource is not in a
+        // block). Aggregate listings are filtered, never exempted.
+        $this->assertCount(2, self::EXEMPT, 'the exemption set is reviewed on purpose — shrinking it is the goal');
     }
 }

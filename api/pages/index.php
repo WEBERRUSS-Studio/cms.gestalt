@@ -43,7 +43,9 @@ if ($locale !== null) {
 }
 
 $site = new Site();
-$pages = $site->pages($locale);
+$pages = $site->pages($locale)->filter(
+    static fn ($page): bool => Auth::hasResourcePermission('page', $page->slug())
+);
 
 // Expose the EFFECTIVE template (slug > frontmatter field > default) so the
 // panel can distinguish a stale frontmatter field from what actually renders
