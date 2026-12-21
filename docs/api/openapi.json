@@ -1378,11 +1378,16 @@
                         }
                     },
                     "403": {
-                        "description": "Authenticated, but the permission or resource scope refuses.",
+                        "description": "Authenticated, but the permission \"entry.view\" refuses (the permission gate: core/security/auth-permissions.php).",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Insufficient privileges.",
+                                    "errors": []
                                 }
                             }
                         }
@@ -2573,11 +2578,16 @@
                         }
                     },
                     "403": {
-                        "description": "Authenticated, but the permission or resource scope refuses.",
+                        "description": "Authenticated, but the permission \"page.view\" or \"entry.view\" refuses (the permission gate: core/security/auth-permissions.php).",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Insufficient privileges.",
+                                    "errors": []
                                 }
                             }
                         }
@@ -2771,11 +2781,16 @@
                         }
                     },
                     "403": {
-                        "description": "Authenticated, but the permission or resource scope refuses.",
+                        "description": "Authenticated, but the permission \"page.view\" or \"entry.view\" refuses (the permission gate: core/security/auth-permissions.php).",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorEnvelope"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Insufficient privileges.",
+                                    "errors": []
                                 }
                             }
                         }
@@ -2939,7 +2954,7 @@
                         }
                     },
                     "403": {
-                        "description": "Authenticated, but the permission \"page.view\" refuses (the permission gate: core/security/auth-permissions.php).",
+                        "description": "Authenticated, but the permission \"page.view\" or \"site.settings\" refuses (the permission gate: core/security/auth-permissions.php).",
                         "content": {
                             "application/json": {
                                 "schema": {

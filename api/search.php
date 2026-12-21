@@ -63,6 +63,7 @@ $dateTo = $request->get('to', '');
 // publishedOnly(false), so authors find their own drafts.
 if ($collectionName !== '') {
     Auth::requireResourcePermission('collection', $collectionName);
+    Auth::requirePermission('entry.view');
     $collection = Collection::findByName($collectionName);
     if (!$collection) {
         jsonApiResponse([
@@ -72,6 +73,7 @@ if ($collectionName !== '') {
     }
     $collections = [$collection];
 } else {
+    Auth::requirePermission('entry.view');
     $collections = array_values(array_filter(
         Collection::all(),
         static fn ($collection): bool => Auth::hasResourcePermission('collection', $collection->slug())

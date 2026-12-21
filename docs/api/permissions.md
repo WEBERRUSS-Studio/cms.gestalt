@@ -36,7 +36,7 @@ listed set is the gate's own enumeration.
 | `entry.create` | admin, redakteur, autor | `api/entries/bulk-translate.php`, `api/entries/create.php`, `api/entries/duplicate.php`, `api/entries/translate.php` |
 | `entry.delete` | admin, redakteur | `api/entries/delete.php`, `api/trash/delete.php`, `api/trash/restore.php` |
 | `entry.edit` | admin, redakteur, autor | `api/entries/claim.php`, `api/entries/update.php`, `api/revisions/restore.php` |
-| `entry.view` | admin, redakteur, autor, mitarbeiter | `api/activity/index.php`, `api/entries/index.php`, `api/entries/show.php`, `api/trash/index.php`, `api/trash/show.php` |
+| `entry.view` | admin, redakteur, autor, mitarbeiter | `api/activity/index.php`, `api/entries/index.php`, `api/entries/show.php`, `api/revisions/diff.php`, `api/revisions/index.php`, `api/revisions/show.php`, `api/search.php`, `api/trash/index.php`, `api/trash/show.php` |
 | `file.create` | admin, redakteur, autor | `api/files/folders.php`, `api/files/upload.php` |
 | `file.delete` | admin, redakteur | `api/files/delete.php`, `api/files/folder-delete.php` |
 | `file.edit` | admin, redakteur | `api/files/folder-rename.php`, `api/files/rename.php`, `extensions/password/api.php`, `extensions/password/panel.php` |
@@ -47,7 +47,7 @@ listed set is the gate's own enumeration.
 | `page.create` | admin, redakteur | `api/pages/bulk-translate.php`, `api/pages/create.php`, `api/pages/translate.php` |
 | `page.delete` | admin, redakteur | `api/pages/delete.php` |
 | `page.edit` | admin, redakteur, autor | `api/pages/claim.php`, `api/pages/update.php` |
-| `page.view` | admin, redakteur, autor, mitarbeiter | `api/locales/index.php`, `api/locales/translations.php`, `api/locales/ui.php`, `api/pages/index.php`, `api/pages/show.php`, `api/site.php` |
+| `page.view` | admin, redakteur, autor, mitarbeiter | `api/locales/index.php`, `api/locales/translations.php`, `api/locales/ui.php`, `api/pages/index.php`, `api/pages/show.php`, `api/revisions/diff.php`, `api/revisions/index.php`, `api/revisions/show.php`, `api/site.php` |
 | `site.settings` | admin | `api/locales/diff.php`, `api/locales/index.php`, `api/site.php` |
 | `user.manage` | admin | `api/tokens/create.php`, `api/tokens/index.php`, `api/tokens/revoke.php`, `api/tokens/rotate.php`, `api/users/create.php`, `api/users/delete.php`, `api/users/index.php`, `api/users/update.php`, `extensions/mcp/panel-audit.php` |
 
