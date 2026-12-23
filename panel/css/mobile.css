@@ -264,7 +264,9 @@
 	}
 
 	/* ── Modals: Full-screen on mobile ── */
-	.modal {
+	/* PANELUI-27 drawers own their full-viewport geometry; centered modals
+	   keep this existing gutter and scrolling contract. */
+	.modal:not(.modal-drawer) {
 		/* keep: modal viewport fit — beats higher-specificity modal width rules */
 		width: calc(100vw - var(--space-16px)) !important;
 		/* keep: beats .page-bp-modal.modal (0,2,0) @1127 — no modal exceeds the viewport */

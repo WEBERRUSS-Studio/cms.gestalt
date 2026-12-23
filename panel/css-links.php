@@ -42,4 +42,5 @@ return [
     'translation.css',
     'translation-fields.css',
     'presence.css',
+    'modal-variants.css',
 ];

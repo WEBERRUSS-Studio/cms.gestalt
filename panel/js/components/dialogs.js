@@ -29,9 +29,11 @@
 	 * Returns the release the caller's cleanup() must run.
 	 *
 	 * Capture phase on document: Escape fires before any element-level
-	 * handler, and stopPropagation keeps the cancel path single.
+	 * handler, and stopPropagation keeps the cancel path single. The optional
+	 * isActive predicate lets nested modal variants leave keyboard handling to
+	 * the topmost trap; existing two-argument callers keep the default.
 	 */
-	function trapDialogFocus(dialog, onEscape) {
+	function trapDialogFocus(dialog, onEscape, isActive = () => true) {
 		const focusables = () =>
 			Array.from(
 				dialog.querySelectorAll(
@@ -39,6 +41,8 @@
 				),
 			).filter((el) => !el.disabled && el.getClientRects().length > 0);
 		const onKeydown = (e) => {
+			// Nested modal variants keep only the topmost trap active.
+			if (!isActive()) return;
 			if (e.key === "Escape") {
 				e.preventDefault();
 				e.stopPropagation();
