@@ -12,13 +12,19 @@ const { USERS } = require("../lib/users");
 async function expireSession(page, probe) {
 	probe.allow(/Unauthorized/);
 	await page.context().clearCookies();
-	await page.evaluate(async () => {
+	const probePath = "/api/pages/index.php?e2e_session_expiry=1";
+	const pending = page.waitForResponse((res) => res.url().includes(probePath), {
+		timeout: 30_000,
+	});
+	await page.evaluate(async (path) => {
 		try {
-			await window.api.getPages();
+			await window.api.request(path);
 		} catch {
 			// The 401 is the behaviour under test; the client rejection is expected.
 		}
-	});
+	}, probePath);
+	const response = await pending;
+	expect(response.status(), `expiry probe answered ${response.status()}`).toBe(401);
 	await panel.waitForLoginScreen(page);
 }
 
