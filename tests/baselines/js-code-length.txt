@@ -111,8 +111,6 @@ panel/js/components/blueprintFieldCrud.js::addField 51
 panel/js/components/translationCreation.js::bulkCreateTranslations 73
 panel/js/components/bulkOperations.js::bulkDeleteEntries 38
 panel/js/components/bulkOperations.js::bulkDeleteFiles 36
-panel/js/components/bulkOperations.js::bulkPublishEntries 38
-panel/js/components/bulkOperations.js::bulkUnpublishEntries 33
 panel/js/components/passwordChange.js::changePassword 35
 panel/js/components/extensionUpdateActions.js::checkForUpdates 51
 panel/js/components/entryActions.js::clearFieldError 33
@@ -374,5 +372,5 @@ panel/js/routes/trash.js::register 95
 panel/js/routes/updates.js::register 55
 panel/js/store.js::constructor 87
 panel/js/store/entries.js::loadEntry 122
-panel/js/store/entries.js::updateEntry 42
+panel/js/store/entries.js::updateEntry 46
 panel/js/store/locales.js::loadLocales 46

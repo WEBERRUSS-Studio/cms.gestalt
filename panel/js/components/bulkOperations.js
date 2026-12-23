@@ -205,79 +205,131 @@
 		updateBulkActionBar();
 	};
 
-	const bulkPublishEntries = async () => {
-		const selected = store.get("selectedEntries");
-		if (selected.length === 0) return;
-
-		showLoading();
-		let successCount = 0;
-		let failCount = 0;
-		const collectionName =
+	const bulkCollectionName = (withCard) => {
+		const match = window.location.hash.match(/\/collections\/([^/]+)/);
+		if (match) return match[1];
+		if (!withCard) return "";
+		return (
 			new URLSearchParams(window.location.search).get("name") ||
 			document.querySelector(".collection-card")?.dataset.name ||
-			"";
+			""
+		);
+	};
 
-		// get current route name from the hash
-		const match = window.location.hash.match(/\/collections\/([^/]+)/);
-		const colName = match ? match[1] : collectionName;
+	const retryBulkEntry = async (collectionName, entryId, status) => {
+		showLoading();
+		let result;
+		try {
+			result = await store.updateEntry(
+				collectionName,
+				entryId,
+				{ status },
+				{ claimFromList: true },
+			);
+		} finally {
+			hideLoading();
+		}
+		if (result?.conflict) {
+			return resolveBulkEntryConflict(collectionName, entryId, status, result.conflict);
+		}
+		return result;
+	};
 
+	/** Reuse the decided 0063 dialog for one selected record. */
+	const resolveBulkEntryConflict = async (
+		collectionName,
+		entryId,
+		status,
+		conflict,
+	) => {
+		let result = { success: false, conflict, entryId };
+		await window.SaveConflict.handle(conflict, {
+			kind: "entry",
+			refreshClaim: (fresh) => store.refreshEntryClaim(entryId, fresh),
+			reload: () => {
+				store.invalidateEntryCache?.(collectionName, entryId);
+				return router.refresh();
+			},
+			retry: async () => {
+				result = await retryBulkEntry(collectionName, entryId, status);
+			},
+		});
+		return result;
+	};
+
+	const updateBulkEntries = async (collectionName, selected, status) => {
+		const outcome = { succeeded: 0, failed: [], conflicts: [] };
 		for (const entryId of selected) {
 			try {
-				const result = await store.updateEntry(colName, entryId, {
-					status: "published",
-				});
-				if (result?.success) {
-					successCount++;
-				} else {
-					failCount++;
-				}
+				const result = await store.updateEntry(
+					collectionName,
+					entryId,
+					{ status },
+					{ claimFromList: true },
+				);
+				if (result?.success) outcome.succeeded++;
+				else if (result?.conflict) {
+					outcome.conflicts.push({ entryId, conflict: result.conflict });
+				} else outcome.failed.push(entryId);
 			} catch {
-				failCount++;
+				outcome.failed.push(entryId);
 			}
 		}
-
-		hideLoading();
-		showToast(
-			`${successCount} entry(ies) published.${failCount > 0 ? ` ${failCount} failed.` : ""}`,
-			successCount > 0 ? "success" : "error",
-		);
-		await router.refresh();
+		return outcome;
 	};
-	registerAction("bulkPublishEntries", bulkPublishEntries);
 
-	const bulkUnpublishEntries = async () => {
+	const resolveBulkConflicts = async (collectionName, conflicts, status) => {
+		const outcome = { succeeded: 0, failed: [] };
+		for (const { entryId, conflict } of conflicts) {
+			try {
+				const result = await resolveBulkEntryConflict(
+					collectionName,
+					entryId,
+					status,
+					conflict,
+				);
+				if (result?.success) outcome.succeeded++;
+				else outcome.failed.push(entryId);
+			} catch {
+				outcome.failed.push(entryId);
+			}
+		}
+		return outcome;
+	};
+
+	const bulkStatusMessage = (status, succeeded, failed) => {
+		const action = status === "published" ? "published" : "unpublished";
+		const failure = failed.length > 0 ? ` ${failed.length} failed.` : "";
+		const ids = failed.length > 0 ? ` Failed entries: ${failed.join(", ")}.` : "";
+		return `${succeeded} entry(ies) ${action}.${failure}${ids}`;
+	};
+
+	const runBulkEntryStatus = async (status, withCard) => {
 		const selected = store.get("selectedEntries");
 		if (selected.length === 0) return;
-
 		showLoading();
-		let successCount = 0;
-		let failCount = 0;
-
-		const match = window.location.hash.match(/\/collections\/([^/]+)/);
-		const colName = match ? match[1] : "";
-
-		for (const entryId of selected) {
-			try {
-				const result = await store.updateEntry(colName, entryId, {
-					status: "draft",
-				});
-				if (result?.success) {
-					successCount++;
-				} else {
-					failCount++;
-				}
-			} catch {
-				failCount++;
-			}
-		}
-
+		const collectionName = bulkCollectionName(withCard);
+		const initial = await updateBulkEntries(collectionName, selected, status);
+		// The conflict dialog must not sit behind the bulk loading overlay.
 		hideLoading();
+		const resolved = await resolveBulkConflicts(
+			collectionName,
+			initial.conflicts,
+			status,
+		);
+		const succeeded = initial.succeeded + resolved.succeeded;
+		const failed = [...initial.failed, ...resolved.failed];
 		showToast(
-			`${successCount} entry(ies) unpublished.${failCount > 0 ? ` ${failCount} failed.` : ""}`,
-			successCount > 0 ? "success" : "error",
+			bulkStatusMessage(status, succeeded, failed),
+			succeeded > 0 ? "success" : "error",
 		);
 		await router.refresh();
 	};
+
+	const bulkPublishEntries = () => runBulkEntryStatus("published", true);
+	registerAction("bulkPublishEntries", bulkPublishEntries);
+
+	const bulkUnpublishEntries = () => runBulkEntryStatus("draft", false);
 	registerAction("bulkUnpublishEntries", bulkUnpublishEntries);
 
 	const bulkDeleteEntries = async () => {

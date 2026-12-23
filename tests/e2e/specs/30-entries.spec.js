@@ -372,6 +372,131 @@ test.describe("Entries", () => {
 		await expect(page.locator('[data-action="bulkDeleteEntries"]')).toBeVisible();
 	});
 
+	test("bulk publish and unpublish write both selected records", async ({
+		page,
+		api,
+		sweep,
+	}) => {
+		const entries = [];
+		for (const prefix of ["E2E Bulk Publish A", "E2E Bulk Publish B"]) {
+			const title = panel.unique(prefix);
+			const created = await api.post("/api/entries/create.php", {
+				collection: NEWS,
+				title,
+				status: "draft",
+			});
+			expect(created.status, JSON.stringify(created.body)).toBe(201);
+			const entry = await findEntry(page, NEWS, title);
+			expect(entry, `entry ${title} is listed`).toBeTruthy();
+			expect(entry.version).toBeTruthy();
+			expect(entry.field_versions).toBeTruthy();
+			entries.push(entry);
+			sweep.push(async () => {
+				await api.del("/api/entries/delete.php", {
+					collection: NEWS,
+					entryId: entry.id,
+				});
+			});
+		}
+
+		const selectEntries = async () => {
+			for (const entry of entries) {
+				const row = page.locator("#content-area tbody tr", {
+					hasText: entry.title,
+				});
+				await row.locator(".entry-checkbox").check();
+			}
+		};
+		const statuses = async () => {
+			const list = await api.get(`/api/entries/index.php?collection=${NEWS}`);
+			return entries.map((entry) =>
+				list.body.data.entries.find((candidate) => candidate.id === entry.id)
+					?.status,
+			);
+		};
+
+		await panel.goto(page, `#/collections/${NEWS}`);
+		await selectEntries();
+		await page.click('[data-action="bulkPublishEntries"]');
+		await expect(page.locator(".toast").last()).toContainText(
+			"2 entry(ies) published",
+		);
+		await expect.poll(statuses).toEqual(["published", "published"]);
+
+		// The route refresh clears the selection; select the same records again
+		// for the reverse operation rather than assuming the checkboxes survived.
+		await selectEntries();
+		await page.click('[data-action="bulkUnpublishEntries"]');
+		await expect(page.locator(".toast").last()).toContainText(
+			"2 entry(ies) unpublished",
+		);
+		await expect.poll(statuses).toEqual(["draft", "draft"]);
+	});
+
+	test("a stale bulk status uses the conflict choice and names the record", async ({
+		page,
+		api,
+		sweep,
+		probe,
+	}) => {
+		probe.allow(/API Error:[\s\S]*Save conflict/);
+		const staleTitle = panel.unique("E2E Bulk Stale");
+		const freshTitle = panel.unique("E2E Bulk Fresh");
+		const entries = [];
+		for (const title of [staleTitle, freshTitle]) {
+			const created = await api.post("/api/entries/create.php", {
+				collection: NEWS,
+				title,
+				status: "draft",
+			});
+			expect(created.status, JSON.stringify(created.body)).toBe(201);
+			const entry = await findEntry(page, NEWS, title);
+			expect(entry, `entry ${title} is listed`).toBeTruthy();
+			entries.push(entry);
+			sweep.push(async () => {
+				await api.del("/api/entries/delete.php", {
+					collection: NEWS,
+					entryId: entry.id,
+				});
+			});
+		}
+		const [stale, fresh] = entries;
+
+		await panel.goto(page, `#/collections/${NEWS}`);
+		for (const entry of entries) {
+			const row = page.locator("#content-area tbody tr", { hasText: entry.title });
+			await row.locator(".entry-checkbox").check();
+		}
+
+		// Simulate a token-less writer moving the same field to a third state.
+		// The panel still holds the draft claim; publish is a different local
+		// value, so Decision 0063 requires a visible same-field conflict.
+		const stalePath = instancePath(
+			"content",
+			"collections",
+			NEWS,
+			stale.filename,
+		);
+		const before = fs.readFileSync(stalePath, "utf8");
+		expect(before).toContain("status: draft");
+		fs.writeFileSync(stalePath, before.replace("status: draft", "status: scheduled"));
+
+		await page.click('[data-action="bulkPublishEntries"]');
+		await expect(page.locator("#conflict-dialog")).toBeVisible();
+		await expect(page.locator("#conflict-message")).toContainText("status");
+		await page.click("#conflict-keep");
+		await expect(page.locator(".toast").last()).toContainText(stale.id);
+
+		const staleAfter = await api.get(
+			`/api/entries/show.php?collection=${NEWS}&entryId=${stale.id}`,
+		);
+		expect(staleAfter.body.data.entry.status).toBe("scheduled");
+		const freshAfter = await api.get(
+			`/api/entries/show.php?collection=${NEWS}&entryId=${fresh.id}`,
+		);
+		expect(freshAfter.body.data.entry.status).toBe("published");
+	});
+
 	test("deleting an entry removes it from the collection", async ({
 		page,
 		api,
