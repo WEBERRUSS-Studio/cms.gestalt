@@ -85,6 +85,7 @@
 				const entryRes = await api.getEntry(name, "globals");
 				entry = entryRes?.data?.entry || null;
 			}
+			store.setGlobalsEntry(name, entry);
 			if (!entry) {
 				slot.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("globals.no_entry"))}</div>`;
 				return;
@@ -300,11 +301,33 @@
 		setStatus(i18n.t("globals.saving"), "busy");
 		const data = collectGlobalsFormData(form);
 		try {
-			const res = await api.updateEntry(name, entryId, data);
+			const res = await store.updateEntry(name, entryId, data, {
+				claimFromGlobals: name,
+			});
 			if (res?.success) {
 				setStatus(i18n.t("globals.saved"), "ok");
 				showToast(i18n.t("globals.saved"), "success");
+			} else if (res?.conflict) {
+				await window.SaveConflict.handle(res.conflict, {
+					kind: "entry",
+					formEl: form,
+					refreshClaim: (fresh) => store.refreshGlobalsEntryClaim(name, fresh),
+					reload: () => loadGlobalsCard(name, store.can("entry.edit")),
+					retry: () => window.actionRegistry.get("saveGlobalsCard")(name, entryId, el),
+				});
+			} else if (res?.status === 400 && res?.errors?.version) {
+				setStatus(res.message || i18n.t("globals.save_failed"), "err");
+				if (await window.showConfirm(i18n.t("globals.reload_required"))) {
+					await loadGlobalsCard(name, store.can("entry.edit"));
+				}
 			} else {
+				const serverErrors = res?.fieldErrors;
+				if (serverErrors && Object.keys(serverErrors).length > 0) {
+					const count = markGlobalsFieldErrors(form, serverErrors);
+					setStatus(i18n.t("page.validation_error", { count }), "err");
+					showToast(i18n.t("page.validation_error", { count }), "error", 5000);
+					return;
+				}
 				setStatus(res?.message || i18n.t("globals.save_failed"), "err");
 			}
 		} catch (err) {

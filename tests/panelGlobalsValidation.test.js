@@ -187,7 +187,9 @@ describe("globals save reports field errors (E34)", () => {
 		const source = fs.readFileSync(GLOBALS_AREA_JS, "utf8");
 		const at = source.indexOf('registerAction("saveGlobalsCard"');
 		expect(at).toBeGreaterThan(0);
-		const handler = source.slice(at, at + 2200);
+		// The registration also owns the conflict branches; do not truncate it
+		// before the server-error mapping this characterization asserts.
+		const handler = source.slice(at);
 		expect(handler).toContain("clearAllFieldErrors(form)");
 		expect(handler).toContain("validateForm(form, _globalsFormSchemas[name]");
 		expect(handler).toContain("markGlobalsFieldErrors(form, localErrors)");

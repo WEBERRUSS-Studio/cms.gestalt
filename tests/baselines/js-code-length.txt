@@ -157,7 +157,7 @@ panel/js/components/panelChrome.js::initLocaleSwitcher 40
 # verbatim).
 panel/js/wiring.js::initRoutes 142
 panel/js/components/globalsArea.js::loadGlobalComponents 42
-panel/js/components/globalsArea.js::loadGlobalsCard 52
+panel/js/components/globalsArea.js::loadGlobalsCard 53
 panel/js/components/blueprintPresets.js::loadPreset 55
 panel/js/components/globalsArea.js::markGlobalsFieldErrors 35
 panel/js/components/pageBlueprintEditor.js::openPageBlueprintEditor 63
@@ -370,7 +370,7 @@ panel/js/routes/pages.js::register 165
 panel/js/routes/site.js::register 80
 panel/js/routes/trash.js::register 95
 panel/js/routes/updates.js::register 55
-panel/js/store.js::constructor 87
+panel/js/store.js::constructor 88
 panel/js/store/entries.js::loadEntry 122
 panel/js/store/entries.js::updateEntry 46
 panel/js/store/locales.js::loadLocales 46

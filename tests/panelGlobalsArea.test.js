@@ -64,9 +64,17 @@ const api = {
 	getComponents: jest.fn(),
 	updateEntry: jest.fn(),
 };
-const store = { can: jest.fn(() => true) };
+const store = {
+	can: jest.fn(() => true),
+	setGlobalsEntry: jest.fn((_name, entry) => entry),
+	updateEntry: jest.fn(),
+	refreshGlobalsEntryClaim: jest.fn(),
+};
 window.api = api;
 window.store = store;
+window.SaveConflict = { handle: jest.fn() };
+window.showConfirm = jest.fn();
+window.actionRegistry = { get: (name) => registered[name] };
 window.i18n = { t: jest.fn((key, params) => (params ? `${key}|${JSON.stringify(params)}` : key)) };
 window.escapeHtml = (s) =>
 	String(s ?? "").replace(
@@ -110,6 +118,10 @@ beforeEach(() => {
 		renderSystemSettingsTab: jest.fn(),
 	};
 	store.can = jest.fn(() => true);
+	store.updateEntry.mockReset();
+	store.refreshGlobalsEntryClaim.mockClear();
+	window.SaveConflict.handle.mockReset();
+	window.showConfirm.mockReset();
 	// Clean the dynamic slots; keep #content-area.
 	for (const el of document.body.querySelectorAll("[id^='globals-slot-'], .globals-card, .extension-card")) {
 		el.remove();
@@ -176,6 +188,7 @@ describe("loadGlobalsCard — the globals card", () => {
 		// The field rendered through the generateFieldHtml stub.
 		expect(slot.innerHTML).toContain('name="title"');
 		expect(window.generateFieldHtml).toHaveBeenCalled();
+		expect(store.setGlobalsEntry).toHaveBeenCalledWith("site", { id: "g1" });
 		expect(window.lucide.createIcons).toHaveBeenCalled();
 	});
 
@@ -251,7 +264,7 @@ describe("saveGlobalsCard — the save flow through the registered handler", () 
 	function makeCard() {
 		document.body.insertAdjacentHTML(
 			"beforeend",
-			`<div class="globals-card"><div class="globals-card-body">
+			`<div class="globals-card"><div class="globals-card-body" id="globals-slot-site">
 				<form class="globals-form">
 					<div class="form-field"><input type="text" name="title" value="Hi"></div>
 					<div class="form-field"><input type="checkbox" name="active" checked></div>
@@ -262,15 +275,18 @@ describe("saveGlobalsCard — the save flow through the registered handler", () 
 		return document.querySelector(".globals-card");
 	}
 
-	test("a valid form collects and posts; the success toast fires", async () => {
+	test("a valid form collects and posts through the globals claim seam", async () => {
 		const card = makeCard();
-		api.updateEntry.mockResolvedValue({ success: true });
+		store.updateEntry.mockResolvedValue({ success: true });
 		await registered.saveGlobalsCard("site", "g1", card);
 		// collectGlobalsFormData: checkbox → "1"/"0", text → value.
-		expect(api.updateEntry).toHaveBeenCalledWith("site", "g1", {
-			title: "Hi",
-			active: "1",
-		});
+		expect(store.updateEntry).toHaveBeenCalledWith(
+			"site",
+			"g1",
+			{ title: "Hi", active: "1" },
+			{ claimFromGlobals: "site" },
+		);
+		expect(api.updateEntry).not.toHaveBeenCalled();
 		expect(window.showToast).toHaveBeenCalledWith("globals.saved", "success");
 		expect(card.querySelector(".globals-save-status").className).toContain("ok");
 	});
@@ -279,7 +295,7 @@ describe("saveGlobalsCard — the save flow through the registered handler", () 
 		const card = makeCard();
 		window.validateForm = jest.fn(() => ({ title: "required" }));
 		await registered.saveGlobalsCard("site", "g1", card);
-		expect(api.updateEntry).not.toHaveBeenCalled();
+		expect(store.updateEntry).not.toHaveBeenCalled();
 		expect(window.showToast).toHaveBeenCalledWith(
 			expect.stringContaining("page.validation_error"),
 			"error",
@@ -292,10 +308,73 @@ describe("saveGlobalsCard — the save flow through the registered handler", () 
 		const card = makeCard();
 		store.can = jest.fn(() => false);
 		await registered.saveGlobalsCard("site", "g1", card);
-		expect(api.updateEntry).not.toHaveBeenCalled();
+		expect(store.updateEntry).not.toHaveBeenCalled();
 		expect(card.querySelector(".globals-save-status").textContent).toContain(
 			"page.access_denied",
 		);
+	});
+
+	test("a stale claim opens the decided conflict flow with reload and refresh callbacks", async () => {
+		const card = makeCard();
+		const conflict = {
+			fields: ["title"],
+			current: { title: "theirs" },
+			version: "fresh-token",
+			field_versions: { title: "fresh-field" },
+		};
+		store.updateEntry.mockResolvedValue({ success: false, status: 409, conflict });
+		window.SaveConflict.handle.mockResolvedValue("keep");
+
+		await registered.saveGlobalsCard("site", "g1", card);
+
+		expect(window.SaveConflict.handle).toHaveBeenCalledWith(
+			conflict,
+			expect.objectContaining({ kind: "entry", formEl: card.querySelector(".globals-form") }),
+		);
+		const ctx = window.SaveConflict.handle.mock.calls[0][1];
+		ctx.refreshClaim(conflict);
+		expect(store.refreshGlobalsEntryClaim).toHaveBeenCalledWith("site", conflict);
+		api.getCollection.mockResolvedValue({
+			data: { formSchema: {}, entries: [{ id: "g1", version: "fresh-token" }] },
+		});
+		await ctx.reload();
+		expect(api.getCollection).toHaveBeenCalledWith("site");
+	});
+
+	test("overwrite retries through the same globals save action", async () => {
+		const card = makeCard();
+		const conflict = { fields: ["title"], version: "fresh-token", field_versions: {} };
+		store.updateEntry
+			.mockResolvedValueOnce({ success: false, status: 409, conflict })
+			.mockResolvedValueOnce({ success: true });
+		window.SaveConflict.handle.mockImplementation(async (fresh, ctx) => {
+			ctx.refreshClaim(fresh);
+			await ctx.retry();
+		});
+
+		await registered.saveGlobalsCard("site", "g1", card);
+
+		expect(store.updateEntry).toHaveBeenCalledTimes(2);
+		expect(store.refreshGlobalsEntryClaim).toHaveBeenCalledWith("site", conflict);
+	});
+
+	test("a missing-claim 400 offers a reload instead of reporting success", async () => {
+		const card = makeCard();
+		store.updateEntry.mockResolvedValue({
+			success: false,
+			status: 400,
+			errors: { version: "Load the entry again." },
+		});
+		window.showConfirm.mockResolvedValue(true);
+		api.getCollection.mockResolvedValue({
+			data: { formSchema: {}, entries: [{ id: "g1", version: "fresh-token" }] },
+		});
+
+		await registered.saveGlobalsCard("site", "g1", card);
+
+		expect(window.showConfirm).toHaveBeenCalledWith("globals.reload_required");
+		expect(api.getCollection).toHaveBeenCalledWith("site");
+		expect(window.showToast).not.toHaveBeenCalledWith("globals.saved", "success");
 	});
 });
 

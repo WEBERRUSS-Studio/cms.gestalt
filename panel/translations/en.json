@@ -29,6 +29,7 @@
     "globals.saving": "Saving…",
     "globals.saved": "Saved",
     "globals.save_failed": "Save failed",
+    "globals.reload_required": "The loaded version is unavailable. Reload this card and try again?",
     "globals.no_entry": "No singleton entry found.",
     "globals.readonly": "Read-only: your role cannot edit globals.",
     "globals.components": "Components",
