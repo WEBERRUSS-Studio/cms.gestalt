@@ -301,11 +301,23 @@
 			});
 		}
 
-		// Re-render sidebar and config panel
+		// Re-render sidebar and config panel. Restore only the same Update
+		// button that owned focus; another surface keeps its focus.
+		const updateButtonParams = document.activeElement?.closest?.(
+			'#blueprint-editor-main [data-action="updateField"]',
+		)?.dataset.params;
 		document.getElementById("blueprint-field-list").innerHTML = renderFieldList();
 		document.getElementById("blueprint-editor-main").innerHTML =
 			renderFieldConfigPanel(field, index);
 		initDragAndDrop();
+		if (updateButtonParams) {
+			const restoredButton = Array.from(
+				document.querySelectorAll(
+					'#blueprint-editor-main [data-action="updateField"]',
+				),
+			).find((button) => button.dataset.params === updateButtonParams);
+			restoredButton?.focus();
+		}
 
 		showToast(i18n.t("toast.field_updated"), "success", 2000);
 	};
