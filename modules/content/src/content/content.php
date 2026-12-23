@@ -343,11 +343,6 @@ class Content
      */
     public function save(?array $precondition = null, array $declared = []): bool|array
     {
-        // Ensure a stable identity exists for i18n stability
-        if (!$this->has('___id')) {
-            $this->set('___id', bin2hex(random_bytes(16)));
-        }
-
         $contentFile = $this->getContentFilePath();
 
         $dir = dirname($contentFile);
@@ -375,6 +370,12 @@ class Content
             if ($precondition !== null) {
                 $incoming = [];
                 foreach ($this->dirty as $name => $wasSet) {
+                    // QUALITY-118: ___id is internal identity state, not a
+                    // user-field claim. A legacy file loaded without it has no
+                    // fingerprint for it; the lock reconciles it below.
+                    if (strtolower((string) $name) === '___id') {
+                        continue;
+                    }
                     if (array_key_exists($name, $this->fields)) {
                         $incoming[$name] = $this->fields[$name];
                     }
@@ -390,6 +391,17 @@ class Content
                 }
                 // Narrow to what the claim test confirms this instance changed.
                 $this->dirty = array_intersect_key($this->dirty, $resolution['changed']);
+            }
+
+            // QUALITY-118: initialize a missing legacy identity only here, under
+            // the existing write lock and after the claim resolution. A disk
+            // identity always wins; two first writers cannot mint duplicates.
+            if (isset($onDisk['___id'])) {
+                $this->fields['___id'] = $onDisk['___id'];
+            } elseif (!$this->has('___id')) {
+                $this->set('___id', bin2hex(random_bytes(16)));
+            } else {
+                $this->dirty['___id'] = true;
             }
 
             // A target that does not exist yet - first save, the first locale copy -
