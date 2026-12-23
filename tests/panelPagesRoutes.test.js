@@ -26,25 +26,7 @@ const path = require("path");
 const MODULE_PATH = path.join(__dirname, "..", "panel", "js", "routes", "pages.js");
 const source = fs.readFileSync(MODULE_PATH, "utf8");
 
-function extractFunction(name) {
-	const at = source.indexOf(`function ${name}(`);
-	if (at === -1) throw new Error(`${name}() is missing from routes/pages.js`);
-	let depth = 0;
-	let started = false;
-	for (let i = at; i < source.length; i++) {
-		const ch = source[i];
-		if (ch === "{") {
-			depth++;
-			started = true;
-		} else if (ch === "}") {
-			depth--;
-			if (started && depth === 0) return source.slice(at, i + 1);
-		}
-	}
-	throw new Error(`${name}() braces never balanced`);
-}
-
-const register = new Function("return " + extractFunction("register"))();
+const register = new Function(`${source.replace(/^export\s+/gm, "")}\nreturn register;`)();
 
 const PAGES = [
 	{
@@ -71,6 +53,7 @@ function buildCtx(overrides = {}) {
 	const storeState = {
 		pages: PAGES,
 		currentPage: null,
+		error: null,
 		defaultLocale: "en",
 		currentLocale: "en",
 		...(overrides.storeState || {}),
@@ -233,6 +216,22 @@ describe("pages route group module", () => {
 		const [el, html] = ctx.safeRender.mock.calls[0];
 		expect(el).toBe(ctx.contentArea);
 		expect(html).toContain("page.not_found");
+	});
+
+	test("/pages/:slug load failure: explicit error and retry instead of not-found", async () => {
+		const { registrations, ctx } = captureHandlers({
+			storeState: {
+				currentPage: null,
+				error: "Simulated page store outage",
+			},
+		});
+		await findRoute(registrations, "/pages/:slug").handler({ slug: "ghost" });
+		expect(ctx.renderPageEditor).not.toHaveBeenCalled();
+		const html = ctx.safeRender.mock.calls[0][1];
+		expect(html).toContain("error.failed_load_page");
+		expect(html).toContain("action.retry");
+		expect(html).toContain('{"url":"/pages/ghost"}');
+		expect(html).not.toContain("page.not_found");
 	});
 
 	test("/pages list denies without page.view (safeText style)", async () => {

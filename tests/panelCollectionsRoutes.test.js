@@ -26,19 +26,25 @@
  * (_slugManuallyEdited) travels with the module.
  *
  * QUALITY-64 (2026-12-14) moved the six handler bodies out of register()
- * into named module functions, so the seam compiles the whole module:
- * `export` is stripped as the only ESM marker (the module imports nothing),
- * and register is taken out of the compiled body. Every pin below still
- * drives register(router, ctx) and the registered handlers, unchanged.
+ * into named module functions, so the seam compiles the whole module and
+ * its collection-load-state companion. ESM import/export markers are
+ * stripped for the test harness; every pin below still drives
+ * register(router, ctx) and the registered handlers, unchanged.
  */
 
 const fs = require("fs");
 const path = require("path");
 
 const MODULE_PATH = path.join(__dirname, "..", "panel", "js", "routes", "collections.js");
+const DETAIL_MODULE_PATH = path.join(__dirname, "..", "panel", "js", "routes", "collectionLoadStates.js");
 const source = fs.readFileSync(MODULE_PATH, "utf8");
+const detailSource = fs.readFileSync(DETAIL_MODULE_PATH, "utf8");
+const moduleSource = [detailSource, source]
+	.join("\n")
+	.replace(/^import\s+.*$/gm, "")
+	.replace(/^export\s+/gm, "");
 
-const register = new Function(`${source.replace(/^export\s+/gm, "")}\nreturn register;`)();
+const register = new Function(`${moduleSource}\nreturn register;`)();
 
 const ALL_PERMS = [
 	"collection.view",
@@ -221,6 +227,48 @@ describe("collections route group module", () => {
 		expect(html).toContain('data-action="router.navigate"');
 		expect(ctx.updateBulkActionBar).toHaveBeenCalled();
 		expect(ctx.hideLoading).toHaveBeenCalled();
+	});
+
+	test("/collections/:name load failure: error and retry, no empty state or mutation actions", async () => {
+		const { registrations, ctx, store } = captureHandlers({
+			storeState: {
+				error: "Simulated collection store outage",
+				currentCollection: null,
+				entries: [],
+			},
+		});
+		store.loadCollection = jest.fn(async () => null);
+		await findRoute(registrations, "/collections/:name").handler({ name: "news" });
+		const html = ctx.safeRender.mock.calls[0][1];
+		expect(html).toContain("error.failed_load_collection");
+		expect(html).toContain("action.retry");
+		expect(html).not.toContain("collection.no_entries");
+		expect(html).not.toContain("collection.new_entry");
+		expect(ctx.updateBulkActionBar).not.toHaveBeenCalled();
+	});
+
+	test("/collections/:name missing resource: not-found, no empty state or create action", async () => {
+		const { registrations, ctx, store } = captureHandlers({
+			storeState: { currentCollection: null, entries: [], error: null },
+		});
+		store.loadCollection = jest.fn(async () => null);
+		await findRoute(registrations, "/collections/:name").handler({ name: "ghost" });
+		const html = ctx.safeRender.mock.calls[0][1];
+		expect(html).toContain("collection-not-found");
+		expect(html).toContain("error.not_found");
+		expect(html).not.toContain("collection.no_entries");
+		expect(html).not.toContain("collection.new_entry");
+		expect(ctx.updateBulkActionBar).not.toHaveBeenCalled();
+	});
+
+	test("/collections/:name genuinely empty: localized empty state and create action remain", async () => {
+		const { registrations, ctx, storeState } = captureHandlers({
+			storeState: { entries: [], error: null },
+		});
+		await findRoute(registrations, "/collections/:name").handler({ name: "news" });
+		const html = ctx.safeRender.mock.calls[0][1];
+		expect(html).toContain("collection.no_entries");
+		expect(html).toContain("collection.new_entry");
 	});
 
 	test("/collections/:name/entries/new denies without entry.create", async () => {

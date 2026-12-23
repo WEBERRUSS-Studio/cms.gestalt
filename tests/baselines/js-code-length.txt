@@ -366,7 +366,7 @@ panel/js/routes/extensions.js::register 152
 # thumbnail became buttons (the divs had no keyboard entry).
 panel/js/routes/files.js::register 273
 panel/js/routes/globals.js::register 75
-panel/js/routes/pages.js::register 165
+panel/js/routes/pages.js::register 123
 panel/js/routes/site.js::register 80
 panel/js/routes/trash.js::register 95
 panel/js/routes/updates.js::register 55
