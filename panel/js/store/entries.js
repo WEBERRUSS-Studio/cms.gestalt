@@ -203,10 +203,10 @@ Object.assign(Store.prototype, {
 		this.update({ loading: true, error: null });
 
 		try {
-			const payload = {
-				...data,
-				locale: this.state.currentLocale || undefined,
-			};
+			const payload = { ...data };
+			if (!options.claimFromGlobals) {
+				payload.locale = this.state.currentLocale || undefined;
+			}
 			// Decision 0063: every save carries back the version pair the
 			// record was loaded with — the write precondition. The store owns
 			// the claim (Store façade) so every path (explicit save, bulk,
@@ -215,14 +215,14 @@ Object.assign(Store.prototype, {
 			// the editor to reload.
 			this._versionClaimPayload(
 				payload,
-				this._entryForUpdate(entryId, options.claimFromList === true),
+				this._entryForUpdate(entryId, options.claimFromList === true, options.claimFromGlobals || null),
 			);
 			const res = await api.updateEntry(collectionName, entryId, payload);
 			if (res.success) {
 				// The save moved the token on disk; the next save must claim
 				// the NEW state or it conflicts with its own writer.
 				const fresh = res.data && res.data.data;
-				this.refreshEntryClaim(entryId, fresh, options.claimFromList === true);
+				this.refreshEntryClaim(entryId, fresh, options.claimFromList === true, options.claimFromGlobals || null);
 				// PB-1: Invalidate cache on save
 				const currentLocale = this.state.currentLocale;
 				const collectionCache = this._entryCache.get(collectionName);
@@ -242,7 +242,7 @@ Object.assign(Store.prototype, {
 		} catch (err) {
 			// Decision 0063: a conflict rides through with its payload — the
 			// save flow needs it to offer the dialog (Store::_saveFailure).
-			return this._saveFailure(err);
+			return this._saveFailure(err, options.claimFromGlobals || null);
 		}
 	},
 

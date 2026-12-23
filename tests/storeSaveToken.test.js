@@ -37,6 +37,15 @@ function apiStub() {
 	);
 }
 
+function httpError(status, body) {
+	const err = new Error(body?.message || "Request failed");
+	err.status = status;
+	err.body = body;
+	err.errors = body?.errors || null;
+	err.fieldErrors = body?.fieldErrors || null;
+	return err;
+}
+
 describe("the entry save carries the version claim (updateEntry)", () => {
 	let store;
 	let api;
@@ -175,6 +184,120 @@ describe("bulk entry updates use the selected record's claim", () => {
 			version: TOKEN_A,
 			field_versions: FV_A,
 		});
+	});
+});
+
+describe("globals saves use their own loaded singleton claim", () => {
+	let store;
+	let api;
+
+	beforeEach(() => {
+		global.cms_permissions = [];
+		api = apiStub();
+		global.api = api;
+		store = new Store();
+		store.update({
+			currentLocale: "en",
+			currentEntry: { id: "editor", version: TOKEN_D, field_versions: FV_D },
+		});
+		jest.spyOn(store, "loadCollection").mockResolvedValue(null);
+	});
+
+	test("each globals card supplies its own claim without touching the editor record", async () => {
+		store.setGlobalsEntry("site", { id: "globals", version: TOKEN_A, field_versions: FV_A });
+		store.setGlobalsEntry("footer", { id: "globals", version: TOKEN_C, field_versions: FV_C });
+		api.updateEntry = jest.fn(async () => ({ success: true, data: { data: {} } }));
+
+		await store.updateEntry("site", "globals", { title: "marker" }, { claimFromGlobals: "site" });
+		await store.updateEntry("footer", "globals", { title: "footer" }, { claimFromGlobals: "footer" });
+
+		expect(api.updateEntry.mock.calls[0][2]).toMatchObject({
+			version: TOKEN_A,
+			field_versions: FV_A,
+		});
+		expect(api.updateEntry.mock.calls[1][2]).toMatchObject({
+			version: TOKEN_C,
+			field_versions: FV_C,
+		});
+		expect(store.get("currentEntry").version).toBe(TOKEN_D);
+	});
+
+	test("a globals save keeps the singleton's unlocalized write shape", async () => {
+		store.update({ currentLocale: "de" });
+		store.setGlobalsEntry("site", { id: "globals", version: TOKEN_A, field_versions: FV_A });
+		api.updateEntry = jest.fn(async () => ({ success: true, data: { data: {} } }));
+
+		await store.updateEntry("site", "globals", { title: "marker" }, { claimFromGlobals: "site" });
+
+		expect(api.updateEntry.mock.calls[0][2]).not.toHaveProperty("locale");
+	});
+
+	test("a successful globals save refreshes the claim for the next save", async () => {
+		store.setGlobalsEntry("site", { id: "globals", version: TOKEN_A, field_versions: FV_A });
+		api.updateEntry = jest
+			.fn()
+			.mockResolvedValueOnce({
+				success: true,
+				data: { data: { version: TOKEN_B, field_versions: FV_B } },
+			})
+			.mockResolvedValueOnce({ success: true, data: { data: {} } });
+
+		await store.updateEntry("site", "globals", { title: "first" }, { claimFromGlobals: "site" });
+		await store.updateEntry("site", "globals", { title: "second" }, { claimFromGlobals: "site" });
+
+		expect(api.updateEntry.mock.calls[1][2]).toMatchObject({
+			version: TOKEN_B,
+			field_versions: FV_B,
+		});
+	});
+
+	test("a stale globals claim keeps its 409 payload and can be refreshed for overwrite", async () => {
+		store.setGlobalsEntry("site", { id: "globals", version: TOKEN_A, field_versions: FV_A });
+		api.updateEntry = jest.fn(async () => {
+			throw httpError(409, {
+				message: "Save conflict",
+				conflict_fields: ["title"],
+				current: { title: "theirs" },
+				version: TOKEN_B,
+				field_versions: FV_B,
+			});
+		});
+
+		const result = await store.updateEntry(
+			"site",
+			"globals",
+			{ title: "mine" },
+			{ claimFromGlobals: "site" },
+		);
+
+		expect(result.status).toBe(409);
+		expect(result.conflict).toMatchObject({ fields: ["title"], version: TOKEN_B });
+		store.refreshGlobalsEntryClaim("site", result.conflict);
+		expect(store.get("globalsEntries").site.version).toBe(TOKEN_B);
+	});
+
+	test("a missing-claim 400 keeps its status and field error for the card", async () => {
+		store.setGlobalsEntry("site", { id: "globals" });
+		api.updateEntry = jest.fn(async () => {
+			throw httpError(400, {
+				message: "The version token is required.",
+				errors: { version: "Load the entry again." },
+			});
+		});
+
+		const result = await store.updateEntry(
+			"site",
+			"globals",
+			{ title: "marker" },
+			{ claimFromGlobals: "site" },
+		);
+
+		expect(result).toMatchObject({
+			success: false,
+			status: 400,
+			errors: { version: "Load the entry again." },
+		});
+		expect(result.conflict).toBeUndefined();
 	});
 });
 

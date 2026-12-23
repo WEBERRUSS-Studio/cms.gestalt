@@ -34,6 +34,10 @@ final class ContentVersionConflictTest extends TestCase
 
     private string $entryFile = '';
 
+    private string $globalsCollectionName = 'q55globals';
+
+    private string $globalsFile = '';
+
     private string $pageDir = '';
 
     protected function setUp(): void
@@ -42,9 +46,11 @@ final class ContentVersionConflictTest extends TestCase
         $this->dir = TESTS_DIR . '/tmp/version-conflict-' . uniqid('', true);
         $this->configFile = $this->dir . '/site-config.php';
         $this->entryFile = $this->dir . '/content/collections/' . $this->collectionName . '/story.md';
+        $this->globalsFile = $this->dir . '/content/collections/' . $this->globalsCollectionName . '/globals.md';
         $this->pageDir = $this->dir . '/content/01.home';
 
         mkdir(dirname($this->entryFile), 0777, true);
+        mkdir(dirname($this->globalsFile), 0777, true);
         mkdir($this->pageDir, 0777, true);
 
         file_put_contents(
@@ -64,6 +70,20 @@ final class ContentVersionConflictTest extends TestCase
             . "        published: Published\n"
         );
         file_put_contents($this->entryFile, "---\ntitle: Original title\nbody: Original body\nstatus: draft\n___id: stable-id\n---\n");
+
+        file_put_contents(
+            $this->dir . '/content/collections/' . $this->globalsCollectionName . '/_config.yml',
+            "name: {$this->globalsCollectionName}\n"
+            . "title: Globals Version Contract\n"
+            . "type: globals\n"
+            . "blueprint:\n"
+            . "  fields:\n"
+            . "    title:\n"
+            . "      type: text\n"
+            . "    body:\n"
+            . "      type: markdown\n"
+        );
+        file_put_contents($this->globalsFile, "---\ntitle: Original globals title\nbody: Original globals body\n___id: globals-id\n---\n");
 
         file_put_contents($this->pageDir . '/_fields.yml', <<<YAML
 fields:
@@ -208,6 +228,69 @@ YAML);
         $secondBody = $this->jsonBody($second);
         $this->assertTrue($secondBody['success'] ?? false, 'a claim from the last save must not self-conflict: ' . $second);
         $this->assertStringContainsString('title: Second save', (string) file_get_contents($this->entryFile));
+    }
+
+    public function testGlobalsMarkerEditAndConsecutiveSaveUseTheFreshClaim(): void
+    {
+        $listed = $this->jsonBody($this->spawn('api/collections/show.php', [
+            'name' => $this->globalsCollectionName,
+        ]));
+        $entry = $listed['data']['entries'][0] ?? null;
+        $this->assertIsArray($entry, 'the singleton is loaded through the collection read');
+        $this->assertNotEmpty($entry['version'] ?? null);
+        $this->assertIsArray($entry['field_versions'] ?? null);
+
+        $first = $this->jsonBody($this->spawn('api/entries/update.php', [
+            'collection' => $this->globalsCollectionName,
+            'entryId' => $entry['id'] ?? 'globals',
+            'title' => 'Globals marker one',
+            'version' => $entry['version'],
+            'field_versions' => $entry['field_versions'],
+        ]));
+        $this->assertTrue($first['success'] ?? false, 'the loaded singleton claim must write');
+        $this->assertStringContainsString('title: Globals marker one', (string) file_get_contents($this->globalsFile));
+
+        $fresh = $first['data']['data']['version'] ?? null;
+        $freshMap = $first['data']['data']['field_versions'] ?? null;
+        $this->assertNotNull($fresh, 'the globals success carries the post-write claim');
+        $second = $this->jsonBody($this->spawn('api/entries/update.php', [
+            'collection' => $this->globalsCollectionName,
+            'entryId' => $entry['id'] ?? 'globals',
+            'title' => 'Globals marker two',
+            'version' => $fresh,
+            'field_versions' => $freshMap,
+        ]));
+        $this->assertTrue($second['success'] ?? false, 'the refreshed claim must not self-conflict');
+        $this->assertStringContainsString('title: Globals marker two', (string) file_get_contents($this->globalsFile));
+    }
+
+    public function testGlobalsStaleClaimIsAConflictAndItsFreshClaimCanOverwrite(): void
+    {
+        $claim = $this->globalsClaim();
+        file_put_contents($this->globalsFile, "---\ntitle: Written by B\nbody: Original globals body\n___id: globals-id\n---\n");
+
+        $conflict = $this->jsonBody($this->spawn('api/entries/update.php', [
+            'collection' => $this->globalsCollectionName,
+            'entryId' => 'globals',
+            'title' => 'Written by A',
+            'version' => $claim['token'],
+            'field_versions' => $claim['fields'],
+        ]));
+        $this->assertFalse($conflict['success'] ?? true);
+        $this->assertSame(['title'], $conflict['conflict_fields'] ?? null);
+        $this->assertSame('Written by B', $conflict['current']['title'] ?? null);
+        $this->assertNotEmpty($conflict['version'] ?? null);
+        $this->assertStringContainsString('title: Written by B', (string) file_get_contents($this->globalsFile));
+
+        $overwrite = $this->jsonBody($this->spawn('api/entries/update.php', [
+            'collection' => $this->globalsCollectionName,
+            'entryId' => 'globals',
+            'title' => 'Written by A',
+            'version' => $conflict['version'],
+            'field_versions' => $conflict['field_versions'],
+        ]));
+        $this->assertTrue($overwrite['success'] ?? false, 'the 409 fresh claim must permit overwrite');
+        $this->assertStringContainsString('title: Written by A', (string) file_get_contents($this->globalsFile));
     }
 
     public function testCollectionListClaimsDriveTwoIndependentStatusWrites(): void
@@ -370,6 +453,18 @@ YAML);
         $stored = \gestalt\utils\ContentReader::read((string) file_get_contents($this->entryFile));
         $config = \gestalt\utils\YamlParser::parse(
             (string) file_get_contents($this->dir . '/content/collections/' . $this->collectionName . '/_config.yml')
+        );
+        $declared = \gestalt\utils\FieldVersion::declaredForEntry($config['blueprint']['fields'] ?? []);
+
+        return \gestalt\utils\FieldVersion::compute($stored, $declared);
+    }
+
+    /** @return array{token:string, fields:array<string,string>} */
+    private function globalsClaim(): array
+    {
+        $stored = \gestalt\utils\ContentReader::read((string) file_get_contents($this->globalsFile));
+        $config = \gestalt\utils\YamlParser::parse(
+            (string) file_get_contents($this->dir . '/content/collections/' . $this->globalsCollectionName . '/_config.yml')
         );
         $declared = \gestalt\utils\FieldVersion::declaredForEntry($config['blueprint']['fields'] ?? []);
 

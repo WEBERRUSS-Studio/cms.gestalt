@@ -43,6 +43,7 @@ class Store {
 			collectionBlueprint: null,
 			collectionFormSchema: null,
 			entries: [],
+			globalsEntries: {},
 			// Bulk selection state (QUALITY-18 slice 2). These decide which rows
 			// the bulk actions apply to; before this slice they were window-scoped
 			// underscore globals — written from ten places across three files, read
@@ -166,7 +167,8 @@ class Store {
 	}
 
 	/** Editor saves keep currentEntry; bulk saves explicitly use the list row. */
-	_entryForUpdate(entryId, claimFromList = false) {
+	_entryForUpdate(entryId, claimFromList = false, globalsName = null) {
+		if (globalsName) return this.state.globalsEntries?.[globalsName] || null;
 		if (!claimFromList) return this.state.currentEntry;
 		return (
 			(this.state.entries || []).find((entry) =>
@@ -175,11 +177,37 @@ class Store {
 		);
 	}
 
+	/** Remember the singleton record loaded into one globals card. */
+	setGlobalsEntry(name, entry) {
+		this.update({ globalsEntries: { ...this.state.globalsEntries, [name]: entry } });
+		return entry;
+	}
+
+	/** Install the fresh pair from a successful write or a 409 overwrite. */
+	refreshGlobalsEntryClaim(name, fresh) {
+		const current = this.state.globalsEntries?.[name];
+		if (!current || !fresh?.version) return;
+		this.update({
+			globalsEntries: {
+				...this.state.globalsEntries,
+				[name]: {
+					...current,
+					version: fresh.version,
+					field_versions: fresh.field_versions,
+				},
+			},
+		});
+	}
+
 	/**
 	 * Refresh the claim on the record that was actually written. Editor saves
 	 * pass false and keep their original currentEntry-only refresh.
 	 */
-	refreshEntryClaim(entryId, fresh, claimFromList = true) {
+	refreshEntryClaim(entryId, fresh, claimFromList = true, globalsName = null) {
+		if (globalsName) {
+			this.refreshGlobalsEntryClaim(globalsName, fresh);
+			return;
+		}
 		if (!fresh || !fresh.version) return;
 		if (!claimFromList) {
 			this._refreshVersionClaim("currentEntry", fresh);
@@ -240,20 +268,28 @@ class Store {
 	 * Decision 0063 — the shared catch path of updateEntry/updatePage: a
 	 * conflict rides through with its payload (the save flow offers the
 	 * dialog), every other failure keeps the old {success, message} shape.
+	 * A globals save additionally carries the HTTP class and field errors so
+	 * its card can offer a reload without changing ordinary entry failures.
 	 */
-	_saveFailure(err) {
+	_saveFailure(err, globalsName = null) {
 		this.update({ error: err.message, loading: false });
 		const conflict = this._conflictPayload(err);
-		if (conflict) {
-			return {
-				success: false,
-				message: err.message,
-				errors: err.body.errors || null,
-				status: 409,
-				conflict,
-			};
-		}
-		return { success: false, message: err.message };
+		const failure = conflict
+			? {
+					success: false,
+					message: err.message,
+					errors: err.body.errors || null,
+					status: 409,
+					conflict,
+				}
+			: { success: false, message: err.message };
+		if (!globalsName) return failure;
+		return {
+			...failure,
+			status: err.status,
+			errors: err.errors || null,
+			fieldErrors: err.fieldErrors || null,
+		};
 	}
 
 	subscribe(callback) {

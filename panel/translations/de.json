@@ -29,6 +29,7 @@
     "globals.saving": "Wird gespeichert…",
     "globals.saved": "Gespeichert",
     "globals.save_failed": "Speichern fehlgeschlagen",
+    "globals.reload_required": "Die geladene Version ist nicht mehr verfügbar. Karte neu laden und erneut versuchen?",
     "globals.no_entry": "Kein Singleton-Eintrag gefunden.",
     "globals.readonly": "Nur Lesezugriff: Deine Rolle kann Globals nicht bearbeiten.",
     "globals.components": "Komponenten",
