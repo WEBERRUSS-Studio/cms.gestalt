@@ -34,7 +34,10 @@ describe("the 401 that follows the panel's own logout", () => {
 
 	beforeEach(() => {
 		api = new ApiClient();
+		window.api = api;
 		jest.clearAllMocks();
+		window.showLogin = jest.fn();
+		window.sessionStorage.clear();
 		consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
 	});
 
@@ -56,17 +59,17 @@ describe("the 401 that follows the panel's own logout", () => {
 		// The panel is already on its way to the login screen; a second redirect
 		// is what competes with the logout the user asked for.
 		expect(global.router.navigate).not.toHaveBeenCalled();
+		expect(window.showLogin).not.toHaveBeenCalled();
 	});
 
-	test("the same 401 without a deliberate logout keeps every current behaviour", async () => {
+	test("the same 401 without a deliberate logout shows the login", async () => {
 		global.fetch.mockResolvedValue(unauthenticated());
 
 		await expect(api.request("/api/locales.php", { method: "GET" })).rejects.toThrow(
 			"Unauthorized"
 		);
-		expect(global.router.navigate).toHaveBeenCalledWith(
-			expect.stringContaining("/login?return=")
-		);
+		expect(window.showLogin).toHaveBeenCalled();
+		expect(global.router.navigate).not.toHaveBeenCalled();
 		expect(consoleError).toHaveBeenCalled();
 	});
 

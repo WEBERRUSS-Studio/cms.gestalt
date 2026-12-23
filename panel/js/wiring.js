@@ -377,7 +377,15 @@
 			if (isLoggedIn && username) {
 				// Load locales and translations (requires authentication)
 				await store.loadLocales();
+				if (window.api?.sessionExpired) {
+					showLogin();
+					return;
+				}
 				await store.loadTranslations(store.get("uiLocale"));
+				if (window.api?.sessionExpired) {
+					showLogin();
+					return;
+				}
 				showApp(username);
 				PanelChrome.initGlobalSearch();
 				PanelChrome.initLocaleSwitcher();
@@ -412,7 +420,7 @@
 			// Without this, both screens stay hidden → white page.
 			console.error("[app] init() failed:", err);
 
-			if (isLoggedIn && username) {
+			if (isLoggedIn && username && !window.api?.sessionExpired) {
 				// Show the app anyway — locales/translations are non-fatal
 				showApp(username);
 			} else {
@@ -543,7 +551,7 @@
 		setActiveNav("dashboard");
 
 		// Redirect users who need to change their password
-		if (window.cms_is_logged_in && window.cms_needs_password_change) {
+		if (window.cms_is_logged_in && !window.api?.sessionExpired && window.cms_needs_password_change) {
 			setTimeout(() => {
 				router.navigate("/change-password");
 			}, 100);

@@ -32,6 +32,38 @@
 
 	// ── Login ────────────────────────────────────────────────
 
+	function resetLoginButton(btn) {
+		if (!btn) return;
+		btn.disabled = false;
+		btn.textContent = i18n.t("sign-in");
+	}
+
+	function restoreSessionReturn() {
+		const returnPath = window.api?.consumeSessionReturn?.();
+		if (returnPath === null || returnPath === undefined) return;
+		router.replaceCurrentPath(router.validatedReturnPath(returnPath));
+	}
+
+	async function reloadAfterLogin(btn) {
+		if (store.get("editorDirty") && !store.get("saveInProgress")) {
+			const confirmed =
+				typeof window.showConfirm === "function" &&
+				(await window.showConfirm(
+					i18n.t("confirm.discard_unsaved"),
+					i18n.t("confirm.discard_title"),
+				));
+			if (!confirmed) {
+				resetLoginButton(btn);
+				return;
+			}
+			// The explicit dialog authorizes the discard. Clear the existing dirty
+			// flag so its native beforeunload guard cannot ask a second time.
+			store.set("editorDirty", false, { silent: true });
+		}
+		restoreSessionReturn();
+		window.location.reload();
+	}
+
 	if (loginForm) {
 		loginForm.addEventListener("submit", async (e) => {
 			e.preventDefault();
@@ -44,12 +76,18 @@
 
 			const username = document.getElementById("username").value;
 			const password = document.getElementById("password").value;
+			if (window.api?.sessionExpired) {
+				// Clearing the session cookie also invalidates the token the old
+				// document carried. Refresh it before the credential POST; the
+				// normal login path deliberately stays byte-for-byte unchanged.
+				await window.api.refreshCsrfToken();
+			}
 			const success = await store.login(username, password);
 
 			if (success) {
 				// Reload so panel/index.php creates a fresh CSRF token in the new
 				// session (session_regenerate_id on login invalidates the old token).
-				window.location.reload();
+				await reloadAfterLogin(btn);
 			} else {
 				if (btn) {
 					btn.disabled = false;
@@ -100,6 +138,7 @@
 		loginScreen.classList.add("active");
 		loginScreen.classList.remove("is-hidden");
 		if (loginError) loginError.classList.add("is-hidden");
+		document.getElementById("username")?.focus();
 	}
 	// GODFILE-22 stage 4 (issue #189): the two publications init() reads
 	// bare at call time (pre-declared; the fileArea.js precedent).

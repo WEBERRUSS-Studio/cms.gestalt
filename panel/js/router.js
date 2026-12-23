@@ -48,7 +48,51 @@ class Router {
 		return window.location.hash.replace(/^#/, "") || "/";
 	}
 
+	/**
+	 * PANELUI-19: accept only a registered internal hash route as a post-expiry
+	 * return. The value is never assigned to location.href; invalid, external,
+	 * unknown and traversal-like targets all take the dashboard fallback.
+	 */
+	validatedReturnPath(raw) {
+		if (
+			typeof raw !== "string" ||
+			!raw.startsWith("/")
+		) {
+			return "/dashboard";
+		}
+		const path = raw.split("?", 1)[0];
+		let decodedPath;
+		try {
+			decodedPath = decodeURIComponent(path);
+		} catch {
+			return "/dashboard";
+		}
+		if (
+			decodedPath.startsWith("//") ||
+			decodedPath.includes("\\") ||
+			decodedPath.includes("#") ||
+			decodedPath.includes("?") ||
+			/[\u0000-\u001F\u007F]/.test(decodedPath)
+		) {
+			return "/dashboard";
+		}
+		const hasTraversal = decodedPath
+			.split("/")
+			.some((segment) => segment === "." || segment === "..");
+		if (hasTraversal) return "/dashboard";
+		return this.routes.some((route) => route.regex.test(decodedPath)) ? raw : "/dashboard";
+	}
+
+	/** Replace the hash without firing a route change before the login reload. */
+	replaceCurrentPath(path) {
+		const target = `#${path}`;
+		if (window.location.hash !== target) {
+			window.history.replaceState(null, "", target);
+		}
+	}
+
 	async handleRoute() {
+		if (window.api?.sessionExpired) return;
 		const raw = this.getCurrentPath();
 
 		if (raw === this.currentPath) {
@@ -74,6 +118,9 @@ class Router {
 						...(match.groups || {}),
 						...Object.fromEntries(new URLSearchParams(query)),
 					});
+					// A handler may have received the session-expiry 401. Do not
+					// move focus back into the hidden app after showLogin().
+					if (window.api?.sessionExpired) return;
 					// The view has just been rendered. i18n.applyDataI18n() used to run
 					// only at init() and on a locale switch, so every [data-i18n] element a
 					// route handler built kept the English text it was written with
@@ -112,6 +159,7 @@ class Router {
 	 * construction, with no escape dependency.
 	 */
 	renderRouteNotFound(raw) {
+		if (window.api?.sessionExpired) return;
 		const host = document.getElementById("content-area");
 		if (typeof window.i18n === "undefined") {
 			// The panel always carries the catalog; without it there is

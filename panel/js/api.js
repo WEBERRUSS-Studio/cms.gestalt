@@ -26,6 +26,8 @@ class ApiClient {
 		// QUALITY-23: whether this client's own session is ending (see
 		// beginSessionEnd()). False until logout() says otherwise.
 		this.sessionEnding = false;
+		// An unexpected 401 opens the login flow without adding another global.
+		this.sessionExpired = false;
 
 		// BASE_URL is injected by panel/index.php, e.g. '/gestalt-dev'
 		// Fallback: derive from current pathname when window.BASE_URL is empty
@@ -239,7 +241,9 @@ class ApiClient {
 				await this.refreshCsrfToken();
 			}
 
-			// Handle unauthorized - redirect to login with return URL preserved
+			// PANELUI-19: an unexpected 401 opens the existing login screen. The
+			// original hash is kept for the post-login return; no /login content
+			// route is registered, so navigating to one would create a dead end.
 			if (response.status === 401 && !url.includes("/login")) {
 				// One exception, the policy in beginSessionEnd(): the panel ended
 				// this session itself, so this is the expected answer to a read that
@@ -250,8 +254,16 @@ class ApiClient {
 					return data;
 				}
 
-				const currentPath = window.location.hash || window.location.pathname;
-				router.navigate(`/login?return=${encodeURIComponent(currentPath)}`);
+				const remembered = this.rememberSessionReturn?.() === true;
+				this.sessionExpired = true;
+				if (!remembered) {
+					// Without storage there is no return to preserve across reload;
+					// explicitly choose the safe dashboard rather than a dead-end hash.
+					window.history.replaceState(null, "", "#/dashboard");
+				}
+				if (typeof window.showLogin === "function") {
+					window.showLogin();
+				}
 				throw new Error("Unauthorized");
 			}
 
@@ -350,6 +362,7 @@ window.api = new ApiClient();
 // either way.
 if (typeof module !== "undefined" && module.exports) {
 	globalThis.ApiClient = ApiClient;
+	require("./sessionExpiry.js");
 	require("./api/auth.js");
 	require("./api/pages.js");
 	require("./api/files.js");

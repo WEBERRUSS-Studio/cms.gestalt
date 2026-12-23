@@ -197,7 +197,10 @@ describe("api request() response policy", () => {
 		document.head.innerHTML = '<meta name="csrf-token" content="tok">';
 		global.fetch.mockReset();
 		global.router = { navigate: jest.fn() };
+		window.showLogin = jest.fn();
+		window.sessionStorage.clear();
 		api = new ApiClient();
+		window.api = api;
 	});
 
 	test("an empty body (backend crash) throws a named error, not a parse error", async () => {
@@ -244,16 +247,16 @@ describe("api request() response policy", () => {
 		expect(global.fetch.mock.calls[1][1].headers["X-CSRF-Token"]).toBe("fresh-token");
 	});
 
-	test("a 401 on a normal request routes the visitor to login with a return path", async () => {
+	test("a 401 on a normal request shows the login instead of a content route", async () => {
 		window.location.hash = "#/entries/news";
 		global.fetch.mockImplementation(async () =>
 			statusResponse(401, { success: false, message: "Authentication required." }),
 		);
 
 		await expect(api.getPages()).rejects.toThrow(/Unauthorized/);
-		expect(global.router.navigate).toHaveBeenCalledWith(
-			"/login?return=%23%2Fentries%2Fnews",
-		);
+		expect(window.showLogin).toHaveBeenCalled();
+		expect(global.router.navigate).not.toHaveBeenCalled();
+		expect(api.sessionExpired).toBe(true);
 	});
 
 	test("the 401 envelope's optional redirect member does not move the panel's own door (API-04)", async () => {
@@ -273,9 +276,8 @@ describe("api request() response policy", () => {
 		);
 
 		await expect(api.getPages()).rejects.toThrow(/Unauthorized/);
-		expect(global.router.navigate).toHaveBeenCalledWith(
-			"/login?return=%23%2Fentries%2Fnews",
-		);
+		expect(window.showLogin).toHaveBeenCalled();
+		expect(global.router.navigate).not.toHaveBeenCalled();
 	});
 
 	test("the panel's own logout expects its 401: no redirect, the JSON is the answer (QUALITY-23)", async () => {
