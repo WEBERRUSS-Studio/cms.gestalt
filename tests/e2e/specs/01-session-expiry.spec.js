@@ -35,7 +35,8 @@ test("desktop expiry survives reload and returns to the original route", async (
 	expect(new URL(page.url()).hash).not.toContain("/login");
 
 	await page.reload({ waitUntil: "domcontentloaded" });
-	await panel.waitForLoginScreen(page);
+	await panel.waitForLoginReady(page);
+	await expect(page.locator("#username")).toBeFocused();
 	expect(new URL(page.url()).hash).not.toContain("/login");
 
 	await panel.login(page, "admin");

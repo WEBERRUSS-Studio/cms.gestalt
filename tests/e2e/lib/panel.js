@@ -39,6 +39,7 @@ async function openLoggedOut(browser, options = {}) {
 	});
 	const page = await context.newPage();
 	await page.goto(cfg.PANEL_URL, { waitUntil: "domcontentloaded" });
+	await waitForLoginReady(page);
 	return { context, page };
 }
 
@@ -99,6 +100,14 @@ async function waitForLoginScreen(page) {
 		null,
 		{ timeout: 15000 },
 	);
+}
+
+/** Wait for the asynchronous route boot before filling the login form. */
+async function waitForLoginReady(page) {
+	await waitForLoginScreen(page);
+	await page.waitForFunction(() => window.i18n?.has("login-sign-in") === true, null, {
+		timeout: 15000,
+	});
 }
 
 /** Navigate to a hash route and wait for the rendered view. */
@@ -233,6 +242,7 @@ module.exports = {
 	loginViaUi,
 	waitForApp,
 	waitForLoginScreen,
+	waitForLoginReady,
 	goto,
 	hashOf,
 	navigate,
