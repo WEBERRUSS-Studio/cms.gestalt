@@ -53,6 +53,7 @@ window.store = {
 	login: jest.fn(),
 	logout: jest.fn(),
 	get: jest.fn(),
+	set: jest.fn(),
 };
 
 // The fixture — the static markup shape of panel/index.php.
@@ -83,6 +84,18 @@ beforeAll(() => {
 
 beforeEach(() => {
 	jest.clearAllMocks();
+	window.api = {
+		refreshCsrfToken: jest.fn(),
+		consumeSessionReturn: jest.fn(() => null),
+		sessionExpired: false,
+	};
+	global.router = {
+		...global.router,
+		validatedReturnPath: jest.fn((path) => path),
+		replaceCurrentPath: jest.fn(),
+	};
+	window.showConfirm = jest.fn();
+	window.store.get.mockImplementation((key) => (key === "error" ? null : false));
 });
 
 describe("the seam — the sections moved, the seam followed", () => {
@@ -182,6 +195,78 @@ describe("the Login wiring", () => {
 			"error.login_failed",
 		);
 	});
+
+	test("an expiry login refreshes CSRF before submitting credentials", async () => {
+		window.api.sessionExpired = true;
+		window.store.login.mockResolvedValue(true);
+		submit();
+		await flush();
+		expect(window.api.refreshCsrfToken).toHaveBeenCalled();
+		expect(window.api.refreshCsrfToken.mock.invocationCallOrder[0]).toBeLessThan(
+			window.store.login.mock.invocationCallOrder[0],
+		);
+	});
+
+	test("a successful expiry login restores its validated return before reload", async () => {
+		window.store.login.mockResolvedValue(true);
+		window.api.consumeSessionReturn.mockReturnValue("/pages/impressum?locale=de");
+		global.router.validatedReturnPath.mockReturnValue("/pages/impressum?locale=de");
+		submit();
+		await flush();
+		expect(global.router.validatedReturnPath).toHaveBeenCalledWith(
+			"/pages/impressum?locale=de",
+		);
+		expect(global.router.replaceCurrentPath).toHaveBeenCalledWith(
+			"/pages/impressum?locale=de",
+		);
+	});
+
+	test("an unsafe expiry return falls back to the dashboard", async () => {
+		window.store.login.mockResolvedValue(true);
+		window.api.consumeSessionReturn.mockReturnValue("https://example.invalid/");
+		global.router.validatedReturnPath.mockReturnValue("/dashboard");
+		submit();
+		await flush();
+		expect(global.router.replaceCurrentPath).toHaveBeenCalledWith("/dashboard");
+	});
+
+	test("a normal login without an expiry does not rewrite the route", async () => {
+		window.store.login.mockResolvedValue(true);
+		submit();
+		await flush();
+		expect(global.router.validatedReturnPath).not.toHaveBeenCalled();
+		expect(global.router.replaceCurrentPath).not.toHaveBeenCalled();
+	});
+
+	test("cancelling the dirty-unload confirmation keeps login usable", async () => {
+		window.store.login.mockResolvedValue(true);
+		window.store.get.mockImplementation((key) => key === "editorDirty");
+		window.showConfirm.mockResolvedValue(false);
+		submit();
+		await flush();
+		expect(window.showConfirm).toHaveBeenCalledWith(
+			"confirm.discard_unsaved",
+			"confirm.discard_title",
+		);
+		expect(document.querySelector('#login-form button[type="submit"]').disabled).toBe(false);
+		expect(window.store.set).not.toHaveBeenCalledWith("editorDirty", false, {
+			silent: true,
+		});
+		expect(global.router.replaceCurrentPath).not.toHaveBeenCalled();
+	});
+
+	test("confirming the dirty-unload allows one reload after restoring the route", async () => {
+		window.store.login.mockResolvedValue(true);
+		window.store.get.mockImplementation((key) => key === "editorDirty");
+		window.showConfirm.mockResolvedValue(true);
+		window.api.consumeSessionReturn.mockReturnValue("/pages/impressum");
+		submit();
+		await flush();
+		expect(window.store.set).toHaveBeenCalledWith("editorDirty", false, {
+			silent: true,
+		});
+		expect(global.router.replaceCurrentPath).toHaveBeenCalledWith("/pages/impressum");
+	});
 });
 
 describe("the Logout button", () => {
@@ -248,6 +333,11 @@ describe("showLogin", () => {
 		expect(loginScreen.classList.contains("active")).toBe(true);
 		expect(loginScreen.classList.contains("is-hidden")).toBe(false);
 		expect(error.classList.contains("is-hidden")).toBe(true);
+	});
+
+	test("showLogin focuses the username field for keyboard recovery", () => {
+		window.showLogin();
+		expect(document.activeElement).toBe(document.getElementById("username"));
 	});
 });
 

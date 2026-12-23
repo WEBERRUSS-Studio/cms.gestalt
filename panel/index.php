@@ -375,6 +375,7 @@ $panelCss = require __DIR__ . '/css-links.php';
     $panelScripts = [
         'csrf',
         'api',
+        'sessionExpiry',
         // GODFILE-13: the api.js slices follow the façade in load order —
         // each extends the global ApiClient class at load time (the load
         // contract lives in panel/js/api.js's header and every slice's

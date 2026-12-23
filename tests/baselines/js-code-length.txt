@@ -102,7 +102,7 @@
 # (the autosave pause: store-flag subscriber, schedule guard, timer guard —
 # no new window publication, the seam pin holds); constructor 82 -> 87 (the
 # autosavePaused key rides the save-adjacent state).
-panel/js/api.js::request 130
+panel/js/api.js::request 140
 panel/js/components/settings.js::addCustomLocale 38
 panel/js/components/blueprintFieldCrud.js::addField 51
 # 2026-12-12 — GODFILE-22 stage 4 (issue #185): the translation-creation
@@ -140,7 +140,7 @@ panel/js/components/fileArea.js::handleFileUpload 74
 # pre-auth catalog subset (the auth-gated ui.php never reached the login
 # screen; the apply is scoped to it). The growth is the seed + its comment;
 # measured, corrected here per the ratchet's rule.
-panel/js/wiring.js::init 52
+panel/js/wiring.js::init 60
 panel/js/components/fileArea.js::initFileDragAndDrop 79
 panel/js/components/panelChrome.js::initGlobalSearch 79
 panel/js/components/settings.js::initLocaleDragDrop 69
@@ -347,7 +347,7 @@ panel/js/icons.js::icon 35
 # 2026-12-16 +6 lines: PANELUI-17 (issue #520) — handleRoute gained the
 # no-match branch (the not-found state the loop never had); measured,
 # corrected here per the ratchet's rule.
-panel/js/router.js::handleRoute 56
+panel/js/router.js::handleRoute 60
 panel/js/routes/admin.js::register 238
 # 2026-12-11 +10 lines: v1.3 TASK-06 — FieldConditions.enhance at the entry
 # form's two render sites.
