@@ -114,7 +114,7 @@
                     <div>
                         <button class="btn btn-outline" data-action="router.navigate" data-params='{"url":"/collections/${encodeURIComponent(collectionName)}"}'>${escapeHtml(i18n.t("collection.back_to", { name: collectionName }))}</button>
                     </div>
-                    <div style="display:flex;gap:.5rem;">
+                    <div class="editor-header-actions" style="display:flex;gap:.5rem;align-items:normal;">
                         ${
 													// Entry::url() is the frontend URL (/collection/slug,
 													// locale-prefixed if applicable). Drafts get a signed,
