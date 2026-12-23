@@ -90,13 +90,13 @@
 				return;
 			}
 			entryBar.className = "bulk-entry-actions active";
-			let entryActionsHtml = `<span class="bulk-count">${selectedEntries.length} selected</span>`;
+			let entryActionsHtml = `<span class="bulk-count">${escapeHtml(i18n.t("bulk.selected", { count: selectedEntries.length }))}</span>`;
 			if (store.can("entry.edit")) {
-				entryActionsHtml += `<button data-action="bulkPublishEntries">Publish Selected</button>
-            <button data-action="bulkUnpublishEntries">Unpublish Selected</button>`;
+				entryActionsHtml += `<button data-action="bulkPublishEntries">${escapeHtml(i18n.t("bulk.publish"))}</button>
+            <button data-action="bulkUnpublishEntries">${escapeHtml(i18n.t("bulk.unpublish"))}</button>`;
 			}
 			if (store.can("entry.delete")) {
-				entryActionsHtml += `<button class="bulk-danger" data-action="bulkDeleteEntries">Delete Selected</button>`;
+				entryActionsHtml += `<button class="bulk-danger" data-action="bulkDeleteEntries">${escapeHtml(i18n.t("bulk.delete_selected"))}</button>`;
 			}
 			entryBar.innerHTML = entryActionsHtml;
 		}

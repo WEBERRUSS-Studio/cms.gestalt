@@ -63,7 +63,7 @@
 			// Check required fields
 			if (fieldSchema.required) {
 				if (isFieldEmpty(value, fieldSchema.type)) {
-					errors[fieldName] = `${fieldLabel} is required.`;
+					errors[fieldName] = i18n.t("validation.required", { field: fieldLabel });
 					continue; // Don't run other validations on empty required fields
 				}
 			}
@@ -75,34 +75,34 @@
 			switch (fieldSchema.type) {
 				case "email":
 					if (!isValidEmail(value)) {
-						errors[fieldName] = `${fieldLabel} must be a valid email address.`;
+						errors[fieldName] = i18n.t("validation.email", { field: fieldLabel });
 					}
 					break;
 
 				case "url":
 					if (!isValidUrl(value)) {
-						errors[fieldName] = `${fieldLabel} must be a valid URL.`;
+						errors[fieldName] = i18n.t("validation.url", { field: fieldLabel });
 					}
 					break;
 
 				case "number": {
 					const numValue = parseFloat(value);
 					if (isNaN(numValue)) {
-						errors[fieldName] = `${fieldLabel} must be a valid number.`;
+						errors[fieldName] = i18n.t("validation.number", { field: fieldLabel });
 					} else {
 						if (
 							fieldSchema.min !== null &&
 							fieldSchema.min !== undefined &&
 							numValue < fieldSchema.min
 						) {
-							errors[fieldName] = `${fieldLabel} must be at least ${fieldSchema.min}.`;
+							errors[fieldName] = i18n.t("validation.min", { field: fieldLabel, min: fieldSchema.min });
 						}
 						if (
 							fieldSchema.max !== null &&
 							fieldSchema.max !== undefined &&
 							numValue > fieldSchema.max
 						) {
-							errors[fieldName] = `${fieldLabel} must be at most ${fieldSchema.max}.`;
+							errors[fieldName] = i18n.t("validation.max", { field: fieldLabel, max: fieldSchema.max });
 						}
 					}
 					break;
@@ -110,7 +110,7 @@
 
 				case "select":
 					if (fieldSchema.required && !value) {
-						errors[fieldName] = `Please select a valid option for ${fieldLabel}.`;
+						errors[fieldName] = i18n.t("validation.select", { field: fieldLabel });
 					}
 					break;
 
@@ -120,19 +120,19 @@
 						(!Array.isArray(value) || value.length === 0)
 					) {
 						errors[fieldName] =
-							`Please select at least one option for ${fieldLabel}.`;
+							i18n.t("validation.multiselect", { field: fieldLabel });
 					}
 					break;
 
 				case "date":
 					if (!isValidDate(value)) {
-						errors[fieldName] = `${fieldLabel} must be a valid date.`;
+						errors[fieldName] = i18n.t("validation.date", { field: fieldLabel });
 					}
 					break;
 
 				case "time":
 					if (!isValidTime(value)) {
-						errors[fieldName] = `${fieldLabel} must be a valid time.`;
+						errors[fieldName] = i18n.t("validation.time", { field: fieldLabel });
 					}
 					break;
 
@@ -159,7 +159,7 @@
 							blocksValue === null ||
 							blocksValue === undefined
 						) {
-							errors[fieldName] = `${fieldLabel} is required.`;
+							errors[fieldName] = i18n.t("validation.required", { field: fieldLabel });
 						}
 					}
 					break;
@@ -170,25 +170,25 @@
 						(isFieldEmpty(value, "tags") ||
 							(Array.isArray(value) && value.length === 0))
 					) {
-						errors[fieldName] = `${fieldLabel} is required.`;
+						errors[fieldName] = i18n.t("validation.required", { field: fieldLabel });
 					}
 					break;
 
 				case "image":
 					if (fieldSchema.required && isFieldEmpty(value, "image")) {
-						errors[fieldName] = `${fieldLabel} is required.`;
+						errors[fieldName] = i18n.t("validation.required", { field: fieldLabel });
 					}
 					break;
 
 				case "file":
 					if (fieldSchema.required && isFieldEmpty(value, "file")) {
-						errors[fieldName] = `${fieldLabel} is required.`;
+						errors[fieldName] = i18n.t("validation.required", { field: fieldLabel });
 					}
 					break;
 
 				case "markdown":
 					if (fieldSchema.required && isFieldEmpty(value, "markdown")) {
-						errors[fieldName] = `${fieldLabel} is required.`;
+						errors[fieldName] = i18n.t("validation.required", { field: fieldLabel });
 					}
 					break;
 			}

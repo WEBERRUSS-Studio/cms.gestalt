@@ -284,7 +284,9 @@ describe("bulkOperations — the selection flow against a real DOM", () => {
 		window.toggleEntrySelection("e1", true);
 		expect(storeState.selectedEntries).toEqual(["e1"]);
 		expect(entryBar.className).toBe("bulk-entry-actions active");
-		expect(entryBar.innerHTML).toContain("1 selected");
+		// The global i18n mock returns keys; real catalog interpolation is
+		// covered by panelWorkflowCatalog.test.js.
+		expect(entryBar.innerHTML).toContain("bulk.selected");
 	});
 
 	test("clearBulkSelection resets the file selection, the bar and the checkboxes", () => {
