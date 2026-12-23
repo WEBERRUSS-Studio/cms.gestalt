@@ -29,6 +29,68 @@
  * before the move.
  */
 
+function denyPageEdit(ctx) {
+	ctx.pageTitle.textContent = ctx.i18n.t("page.access_denied");
+	ctx.safeText(
+		ctx.contentArea,
+		"You do not have permission to edit pages.",
+		"text-center",
+	);
+}
+
+function renderPageLoadError(ctx, slug, loadError) {
+	const retryPath = `/pages/${encodeURIComponent(slug)}`;
+	ctx.safeRender(
+		ctx.contentArea,
+		`<div id="page-load-error" class="alert alert-error" role="alert">
+			<p>${ctx.escapeHtml(ctx.i18n.t("error.failed_load_page", { error: loadError }))}</p>
+			<button type="button" class="btn btn-outline" data-action="router.navigate" data-params='{"url":"${ctx.escapeHtml(retryPath)}"}'>${ctx.escapeHtml(ctx.i18n.t("action.retry"))}</button>
+		</div>`,
+	);
+}
+
+async function loadDefaultPage(ctx, slug, page) {
+	const defaultLocale = ctx.store.get("defaultLocale") || "en";
+	const currentLocale = ctx.store.get("currentLocale") || defaultLocale;
+	if (!page || currentLocale === defaultLocale || page.locale !== currentLocale) {
+		return null;
+	}
+	try {
+		const res = await api.getPage(slug, defaultLocale);
+		return res.success ? res.data : null;
+	} catch {
+		return null;
+	}
+}
+
+async function renderPageDetail(ctx, slug) {
+	const { store } = ctx;
+	if (!store.can("page.edit")) {
+		denyPageEdit(ctx);
+		return;
+	}
+	ctx.pageTitle.textContent = ctx.i18n.t("panel.pages");
+	ctx.setBreadcrumbs([
+		{ label: ctx.i18n.t("breadcrumb.pages"), href: "/pages" },
+		{ label: slug },
+	]);
+	const page = await store.loadPage(slug);
+	const loadError = store.get("error");
+	if (!page && loadError) {
+		renderPageLoadError(ctx, slug, loadError);
+		return;
+	}
+	const defaultPage = await loadDefaultPage(ctx, slug, page);
+	if (page) {
+		ctx.renderPageEditor(page, defaultPage);
+	} else {
+		ctx.safeRender(
+			ctx.contentArea,
+			`<p class="text-center">${ctx.i18n.t("page.not_found")}</p>`,
+		);
+	}
+}
+
 export function register(router, ctx) {
 	const {
 		store,
@@ -81,49 +143,7 @@ export function register(router, ctx) {
 	});
 
 	// Dynamic route: #/pages/:slug  (must come after all static /pages/* routes)
-	router.register("/pages/:slug", async ({ slug }) => {
-		if (!store.can("page.edit")) {
-			pageTitle.textContent = i18n.t("page.access_denied");
-			safeText(
-				contentArea,
-				"You do not have permission to edit pages.",
-				"text-center",
-			);
-			return;
-		}
-		pageTitle.textContent = i18n.t("panel.pages");
-		setBreadcrumbs([
-			{ label: i18n.t("breadcrumb.pages"), href: "/pages" },
-			{ label: slug },
-		]);
-		await store.loadPage(slug);
-		const page = store.get("currentPage");
-
-		// When editing a translation, fetch the default-locale version too so
-		// the editor can show per-field source references (same as entries).
-		let defaultPage = null;
-		const defaultLocale = store.get("defaultLocale") || "en";
-		const currentLocale = store.get("currentLocale") || defaultLocale;
-		if (
-			page &&
-			currentLocale !== defaultLocale &&
-			page.locale === currentLocale
-		) {
-			try {
-				const res = await api.getPage(slug, defaultLocale);
-				if (res.success) defaultPage = res.data;
-			} catch {}
-		}
-
-		if (page) {
-			renderPageEditor(page, defaultPage);
-		} else {
-			safeRender(
-				contentArea,
-				`<p class="text-center">${i18n.t("page.not_found")}</p>`,
-			);
-		}
-	});
+	router.register("/pages/:slug", ({ slug }) => renderPageDetail(ctx, slug));
 
 	// Pages. Every other entry in this block was a placeholder sitting behind a
 	// real handler registered earlier (so it never ran) — except this one: the

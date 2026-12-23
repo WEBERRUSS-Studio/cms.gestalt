@@ -42,11 +42,19 @@ const adminRegister = extractRegister(
 );
 
 // QUALITY-64 (2026-12-14): routes/collections.js carries the handler bodies
-// as module-level functions, so its seam compiles the whole module —
-// `export` is the only ESM marker — and takes register out of the body.
+// as module-level functions, so its seam compiles the whole module and its
+// collection-load-state import, then takes register out of the body.
 const collectionsRegister = (() => {
 	const source = fs.readFileSync(path.join(PANEL_JS, "routes", "collections.js"), "utf8");
-	return new Function(`${source.replace(/^export\s+/gm, "")}\nreturn register;`)();
+	const detailSource = fs.readFileSync(
+		path.join(PANEL_JS, "routes", "collectionLoadStates.js"),
+		"utf8",
+	);
+	const moduleSource = [detailSource, source]
+		.join("\n")
+		.replace(/^import\s+.*$/gm, "")
+		.replace(/^export\s+/gm, "");
+	return new Function(`${moduleSource}\nreturn register;`)();
 })();
 
 const COLLECTIONS = [{ name: "news", title: "News" }];

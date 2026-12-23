@@ -31,27 +31,39 @@ Object.assign(Store.prototype, {
 		return [];
 	},
 
+	_setCollectionData(data) {
+		this.update({
+			currentCollection: data.collection || null,
+			collectionBlueprint: data.blueprint || null,
+			collectionFormSchema: data.formSchema || null,
+			entries: data.entries || [],
+			loading: false,
+		});
+		return data;
+	},
+
+	_failCollectionLoad(err) {
+		const notFound = err.status === 404 || err.message === "collection not found.";
+		this.update({
+			currentCollection: null,
+			collectionBlueprint: null,
+			collectionFormSchema: null,
+			entries: [],
+			error: notFound ? null : err.message,
+			loading: false,
+		});
+		return null;
+	},
+
 	async loadCollection(name) {
 		this.update({ loading: true, error: null });
-
 		try {
 			const res = await api.getCollection(name, this.state.currentLocale);
-			if (res.success) {
-				const data = res.data || {};
-				this.update({
-					currentCollection: data.collection || null,
-					collectionBlueprint: data.blueprint || null,
-					collectionFormSchema: data.formSchema || null,
-					entries: data.entries || [],
-					loading: false,
-				});
-				return data;
-			}
-			this.update({ error: res.message, loading: false });
+			if (res.success) return this._setCollectionData(res.data || {});
+			return this._failCollectionLoad(res);
 		} catch (err) {
-			this.update({ error: err.message, loading: false });
+			return this._failCollectionLoad(err);
 		}
-		return null;
 	},
 
 	async createCollection(data) {
