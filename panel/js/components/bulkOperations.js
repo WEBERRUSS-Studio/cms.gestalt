@@ -332,41 +332,59 @@
 	const bulkUnpublishEntries = () => runBulkEntryStatus("draft", false);
 	registerAction("bulkUnpublishEntries", bulkUnpublishEntries);
 
+	const bulkDeleteOutcomeMessage = (results) => {
+		const outcome = { trashed: 0, deleted: 0, unknown: 0, failed: 0 };
+		for (const result of results) {
+			if (!result?.success) outcome.failed++;
+			else if (result.data?.trashed === true) outcome.trashed++;
+			else if (result.data?.trashed === false) outcome.deleted++;
+			else outcome.unknown++;
+		}
+
+		const messages = [];
+		if (outcome.trashed > 0) {
+			messages.push(i18n.t("toast.entries_trashed", { count: outcome.trashed }));
+		}
+		if (outcome.deleted > 0) {
+			messages.push(
+				i18n.t("toast.entries_permanently_deleted", { count: outcome.deleted }),
+			);
+		}
+		if (outcome.unknown > 0) {
+			messages.push(i18n.t("toast.entries_deleted", { count: outcome.unknown }));
+		}
+		if (outcome.failed > 0) {
+			messages.push(i18n.t("files.bulk_failed", { count: outcome.failed }));
+		}
+		return messages.join(" ");
+	};
+
 	const bulkDeleteEntries = async () => {
 		const selected = store.get("selectedEntries");
 		if (selected.length === 0) return;
 
-		if (
-			!(await showConfirm(
-				`Delete ${selected.length} entry(ies)? This cannot be undone.`,
-			))
-		)
-			return;
+		const confirmed = await showConfirm(
+			i18n.t("confirm.delete_entries", { count: selected.length }),
+		);
+		if (!confirmed) return;
 
 		showLoading();
-		let successCount = 0;
-		let failCount = 0;
-
+		const results = [];
 		const match = window.location.hash.match(/\/collections\/([^/]+)/);
 		const colName = match ? match[1] : "";
 
 		for (const entryId of selected) {
 			try {
-				const result = await store.deleteEntry(colName, entryId);
-				if (result?.success) {
-					successCount++;
-				} else {
-					failCount++;
-				}
+				results.push(await store.deleteEntry(colName, entryId));
 			} catch {
-				failCount++;
+				results.push(null);
 			}
 		}
 
 		hideLoading();
 		showToast(
-			`${successCount} entry(ies) deleted.${failCount > 0 ? ` ${failCount} failed.` : ""}`,
-			successCount > 0 ? "success" : "error",
+			bulkDeleteOutcomeMessage(results),
+			results.some((result) => result?.success) ? "success" : "error",
 		);
 		await router.refresh();
 	};

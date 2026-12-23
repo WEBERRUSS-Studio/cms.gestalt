@@ -111,7 +111,12 @@ beforeEach(() => {
 		storeState[key] = value;
 	});
 	window.store.can = jest.fn(() => true);
+	window.showConfirm = jest.fn(async () => true);
 	window.store.deleteFile = jest.fn(async () => ({ success: true }));
+	window.store.deleteEntry = jest.fn(async () => ({
+		success: true,
+		data: { trashed: false },
+	}));
 	window.store.updateEntry = jest.fn(async () => ({ success: true }));
 	window.store.refreshEntryClaim = jest.fn();
 	window.SaveConflict = { handle: jest.fn(async () => "keep") };
@@ -438,12 +443,82 @@ describe("bulkOperations — the selection flow against a real DOM", () => {
 		);
 	});
 
-	test("bulkDeleteEntries confirms the count and deletes", async () => {
+	test("bulkDeleteEntries uses the localized confirmation and soft outcome", async () => {
 		makeBars();
+		window.location.hash = "#/collections/news";
+		window.store.deleteEntry.mockResolvedValue({
+			success: true,
+			data: { trashed: true },
+		});
 		window.toggleEntrySelection("e1", true);
 		await registered.bulkDeleteEntries();
-		expect(window.showConfirm).toHaveBeenCalledWith(
-			"Delete 1 entry(ies)? This cannot be undone.",
+		expect(window.i18n.t).toHaveBeenCalledWith("confirm.delete_entries", { count: 1 });
+		expect(window.showConfirm).toHaveBeenCalledWith("confirm.delete_entries");
+		expect(window.i18n.t).toHaveBeenCalledWith("toast.entries_trashed", { count: 1 });
+		expect(window.showToast).toHaveBeenCalledWith("toast.entries_trashed", "success");
+	});
+
+	test("bulkDeleteEntries reports a measured hard delete", async () => {
+		makeBars();
+		window.location.hash = "#/collections/news";
+		window.store.deleteEntry.mockResolvedValue({
+			success: true,
+			data: { trashed: false },
+		});
+		window.toggleEntrySelection("e1", true);
+		await registered.bulkDeleteEntries();
+		expect(window.i18n.t).toHaveBeenCalledWith("toast.entries_permanently_deleted", {
+			count: 1,
+		});
+		expect(window.showToast).toHaveBeenCalledWith(
+			"toast.entries_permanently_deleted",
+			"success",
 		);
+	});
+
+	test("bulkDeleteEntries does not guess permanence when the flag is absent", async () => {
+		makeBars();
+		window.location.hash = "#/collections/news";
+		window.store.deleteEntry.mockResolvedValue({ success: true, data: {} });
+		window.toggleEntrySelection("e1", true);
+		await registered.bulkDeleteEntries();
+		expect(window.i18n.t).toHaveBeenCalledWith("toast.entries_deleted", { count: 1 });
+		expect(window.showToast).toHaveBeenCalledWith("toast.entries_deleted", "success");
+		expect(window.showToast).not.toHaveBeenCalledWith(
+			"toast.entries_permanently_deleted",
+			"success",
+		);
+	});
+
+	test("bulkDeleteEntries keeps mixed outcomes and failures distinct", async () => {
+		makeBars();
+		window.location.hash = "#/collections/news";
+		window.store.deleteEntry
+			.mockResolvedValueOnce({ success: true, data: { trashed: true } })
+			.mockResolvedValueOnce({ success: true, data: { trashed: false } })
+			.mockResolvedValueOnce({ success: true, data: {} })
+			.mockRejectedValueOnce(new Error("delete failed"));
+		for (const entryId of ["e1", "e2", "e3", "e4"]) {
+			window.toggleEntrySelection(entryId, true);
+		}
+		await registered.bulkDeleteEntries();
+		expect(window.i18n.t).toHaveBeenCalledWith("confirm.delete_entries", {
+			count: 4,
+		});
+		expect(window.showToast).toHaveBeenCalledWith(
+			"toast.entries_trashed toast.entries_permanently_deleted toast.entries_deleted files.bulk_failed",
+			"success",
+		);
+	});
+
+	test("bulkDeleteEntries cancellation sends no delete request", async () => {
+		makeBars();
+		window.location.hash = "#/collections/news";
+		window.showConfirm = jest.fn(async () => false);
+		window.toggleEntrySelection("e1", true);
+		await registered.bulkDeleteEntries();
+		expect(window.i18n.t).toHaveBeenCalledWith("confirm.delete_entries", { count: 1 });
+		expect(window.store.deleteEntry).not.toHaveBeenCalled();
+		expect(global.router.refresh).not.toHaveBeenCalled();
 	});
 });
