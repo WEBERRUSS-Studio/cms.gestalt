@@ -34,6 +34,7 @@
  * seam before the move; the spec compiles the whole module and still drives
  * the real seam, register(router, ctx).
  */
+import { loadCollectionDetail } from "./collectionLoadStates.js";
 
 // Moved with the two entry handlers that own it (old app.js:3712).
 let _slugManuallyEdited = false;
@@ -307,6 +308,22 @@ function entryTableHtml(ctx, name, locales) {
             </div>`;
 }
 
+function renderCollectionEntries(ctx, name) {
+	const collection = ctx.store.get("currentCollection") || {};
+	// eslint-disable-next-line @typescript-eslint/no-unused-vars
+	const _entries = ctx.store.get("entries") || [];
+	// eslint-disable-next-line @typescript-eslint/no-unused-vars
+	const _blueprint = ctx.store.get("collectionBlueprint") || {};
+	ctx.store.set("selectedEntries", [], { silent: true });
+	const locales = ctx.store.get("availableLocales") || [];
+	let html = collectionDetailHeaderHtml(ctx, name, collection, locales);
+	html += entryTableHtml(ctx, name, locales);
+	html += '<div class="bulk-entry-actions" id="bulk-entry-actions"></div>';
+	ctx.safeRender(ctx.contentArea, html);
+	ctx.hideLoading();
+	ctx.updateBulkActionBar();
+}
+
 async function renderCollectionDetail(ctx, name) {
 	if (!ctx.store.can("collection.view")) {
 		denyAccess(ctx, "You do not have permission to view collections.");
@@ -314,27 +331,10 @@ async function renderCollectionDetail(ctx, name) {
 	}
 	ctx.setActiveNav("collections");
 	ctx.pageTitle.textContent = ctx.i18n.t("panel.collections");
-	ctx.setBreadcrumbs([
-		{ label: "Collections", href: "/collections" },
-		{ label: name },
-	]);
-	// Load collection data and available locales in parallel
-	await Promise.all([ctx.store.loadCollection(name), ctx.store.loadLocales()]);
-	const collection = ctx.store.get("currentCollection") || {};
-	// eslint-disable-next-line @typescript-eslint/no-unused-vars
-	const _entries = ctx.store.get("entries") || [];
-	// eslint-disable-next-line @typescript-eslint/no-unused-vars
-	const _blueprint = ctx.store.get("collectionBlueprint") || {};
-	// reset bulk selection state
-	ctx.store.set("selectedEntries", [], { silent: true });
-	const locales = ctx.store.get("availableLocales") || [];
-	let html = collectionDetailHeaderHtml(ctx, name, collection, locales);
-	html += entryTableHtml(ctx, name, locales);
-	// bulk action bar placeholder
-	html += '<div class="bulk-entry-actions" id="bulk-entry-actions"></div>';
-	ctx.safeRender(ctx.contentArea, html);
-	ctx.hideLoading();
-	ctx.updateBulkActionBar();
+	ctx.setBreadcrumbs([{ label: "Collections", href: "/collections" }, { label: name }]);
+	const collectionLoaded = await loadCollectionDetail(ctx, name);
+	if (!collectionLoaded) return;
+	renderCollectionEntries(ctx, name);
 }
 
 // The three-level trail the four below-list routes each built inline.

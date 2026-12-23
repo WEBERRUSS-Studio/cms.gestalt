@@ -36,10 +36,19 @@ Object.assign(Store.prototype, {
 				this.update({ currentPage: res.data, loading: false });
 				return res.data;
 			}
-			this.update({ error: res.message, loading: false });
+			const notFound = res.status === 404 || res.message === "page not found.";
+			this.update({
+				currentPage: null,
+				error: notFound ? null : res.message,
+				loading: false,
+			});
 			return null;
 		} catch (err) {
-			this.update({ error: err.message, loading: false });
+			this.update({
+				currentPage: null,
+				error: err.status === 404 ? null : err.message,
+				loading: false,
+			});
 			return null;
 		}
 	},
