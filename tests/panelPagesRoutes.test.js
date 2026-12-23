@@ -275,6 +275,29 @@ describe("pages route group module", () => {
 		expect(html).not.toContain('data-action="deletePage"');
 	});
 
+	test("/pages list without page.edit: titles are text and edit actions are hidden", async () => {
+		const { registrations, ctx } = captureHandlers({
+			perms: ["page.view", "page.create"],
+		});
+		await findRoute(registrations, "/pages").handler();
+		const html = ctx.safeRender.mock.calls[0][1];
+		expect(html).toContain("Welcome");
+		expect(html).toContain('class="page-title-text"');
+		expect(html).not.toContain('class="page-title-link"');
+		expect(html).not.toContain('data-params=\'{"url":"/pages/home"}\'');
+		expect(html).toContain('data-params=\'{"url":"/pages/create"}\'');
+	});
+
+	test("/pages list without page.create: create is hidden and edit remains", async () => {
+		const { registrations, ctx } = captureHandlers({
+			perms: ["page.view", "page.edit"],
+		});
+		await findRoute(registrations, "/pages").handler();
+		const html = ctx.safeRender.mock.calls[0][1];
+		expect(html).not.toContain('data-params=\'{"url":"/pages/create"}\'');
+		expect(html).toContain('data-params=\'{"url":"/pages/home"}\'');
+	});
+
 	test("/pages list empty: the info alert instead of the table", async () => {
 		const { registrations, ctx, storeState } = captureHandlers();
 		storeState.pages = [];

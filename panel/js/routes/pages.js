@@ -168,15 +168,21 @@ export function register(router, ctx) {
 					.filter(([, info]) => info?.exists)
 					.map(([code]) => code);
 				const href = `/pages/${encodeURIComponent(page.slug)}`;
-					const effective = page.effectiveTemplate || page.template || "default";
-					const drift = Boolean(page.template) && page.template !== effective;
+				const titleCell = store.can("page.edit")
+					? `<td><a href="#${href}" class="page-title-link">${escapeHtml(title)}</a></td>`
+					: `<td><span class="page-title-text">${escapeHtml(title)}</span></td>`;
+				const editButton = store.can("page.edit")
+					? `<button class="btn btn-sm btn-outline" data-action="router.navigate" data-params='{"url":"${href}"}'>${escapeHtml(i18n.t("action.edit"))}</button>`
+					: "";
+				const effective = page.effectiveTemplate || page.template || "default";
+				const drift = Boolean(page.template) && page.template !== effective;
 				return `
                         <tr>
-                            <td><a href="#${href}" class="page-title-link">${escapeHtml(title)}</a></td>
+                            ${titleCell}
                             <td title="${drift ? escapeHtml(i18n.t("page.effective_template_tip", { field: page.template, effective })) : ""}">${escapeHtml(effective)}${drift ? '<span class="template-drift">·</span>' : ""}</td>
                             <td>${escapeHtml(locales.join(", ") || page.locale || "—")}</td>
                             <td class="text-right">
-                                <button class="btn btn-sm btn-outline" data-action="router.navigate" data-params='{"url":"${href}"}'>${escapeHtml(i18n.t("action.edit"))}</button>
+                                ${editButton}
                                 ${store.can("page.delete") ? `<button class="btn btn-sm btn-danger" data-action="deletePage" data-params='{"raw":"${encodeURIComponent(page.slug)}"}' title="${escapeHtml(i18n.t("page.delete"))}">${icon("trash-2", 14)}</button>` : ""}
                             </td>
                         </tr>`;
@@ -203,7 +209,7 @@ export function register(router, ctx) {
 			`
                 <div class="page-list-header">
                     <h3>${escapeHtml(i18n.t("heading.all_pages", { count: pages.length }))}</h3>
-                    <button class="btn btn-primary" data-action="router.navigate" data-params='{"url":"/pages/create"}'>${escapeHtml(i18n.t("page.create_page"))}</button>
+                    ${store.can("page.create") ? `<button class="btn btn-primary" data-action="router.navigate" data-params='{"url":"/pages/create"}'>${escapeHtml(i18n.t("page.create_page"))}</button>` : ""}
                 </div>
                 ${
 																pages.length === 0

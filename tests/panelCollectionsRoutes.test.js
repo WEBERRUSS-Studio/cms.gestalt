@@ -37,9 +37,11 @@ const path = require("path");
 
 const MODULE_PATH = path.join(__dirname, "..", "panel", "js", "routes", "collections.js");
 const DETAIL_MODULE_PATH = path.join(__dirname, "..", "panel", "js", "routes", "collectionLoadStates.js");
+const PERMISSIONS_MODULE_PATH = path.join(__dirname, "..", "panel", "js", "routes", "entryListPermissions.js");
 const source = fs.readFileSync(MODULE_PATH, "utf8");
 const detailSource = fs.readFileSync(DETAIL_MODULE_PATH, "utf8");
-const moduleSource = [detailSource, source]
+const permissionsSource = fs.readFileSync(PERMISSIONS_MODULE_PATH, "utf8");
+const moduleSource = [detailSource, permissionsSource, source]
 	.join("\n")
 	.replace(/^import\s+.*$/gm, "")
 	.replace(/^export\s+/gm, "");
@@ -71,6 +73,7 @@ const ENTRIES = [
 ];
 
 function buildCtx(overrides = {}) {
+	const perms = new Set(overrides.perms || ALL_PERMS);
 	const storeState = {
 		collections: COLLECTIONS,
 		currentCollection: { name: "news", isGlobals: false },
@@ -88,7 +91,7 @@ function buildCtx(overrides = {}) {
 		...(overrides.storeState || {}),
 	};
 	const store = {
-		can: jest.fn((perm) => (overrides.denied ? false : ALL_PERMS.includes(perm))),
+		can: jest.fn((perm) => (overrides.denied ? false : perms.has(perm))),
 		isManaged: jest.fn(() => overrides.managed === true),
 		get: jest.fn((key) => storeState[key]),
 		set: jest.fn(),
@@ -227,6 +230,49 @@ describe("collections route group module", () => {
 		expect(html).toContain('data-action="router.navigate"');
 		expect(ctx.updateBulkActionBar).toHaveBeenCalled();
 		expect(ctx.hideLoading).toHaveBeenCalled();
+	});
+
+	test("/collections/:name read-only: titles are text and mutation/selection controls are hidden", async () => {
+		const { registrations, ctx } = captureHandlers({
+			perms: ["collection.view", "entry.view"],
+		});
+		await findRoute(registrations, "/collections/:name").handler({ name: "news" });
+		const html = ctx.safeRender.mock.calls[0][1];
+		expect(html).toContain("Hello");
+		expect(html).toContain('class="page-title-text"');
+		expect(html).not.toContain('class="page-title-link"');
+		expect(html).not.toContain('class="entry-checkbox"');
+		expect(html).not.toContain('id="select-all-entries"');
+		expect(html).not.toContain('data-action="deleteEntry"');
+		expect(html).not.toContain('data-action="duplicateEntry"');
+		expect(html).not.toContain("collection.new_entry");
+	});
+
+	test("/collections/:name autor: edit/create actions and selection remain without delete", async () => {
+		const { registrations, ctx } = captureHandlers({
+			perms: ["collection.view", "entry.view", "entry.edit", "entry.create"],
+		});
+		await findRoute(registrations, "/collections/:name").handler({ name: "news" });
+		const html = ctx.safeRender.mock.calls[0][1];
+		expect(html).toContain('class="page-title-link"');
+		expect(html).toContain('class="entry-checkbox"');
+		expect(html).toContain('id="select-all-entries"');
+		expect(html).toContain('data-action="duplicateEntry"');
+		expect(html).toContain("collection.new_entry");
+		expect(html).not.toContain('data-action="deleteEntry"');
+	});
+
+	test("/collections/:name read-only empty: the empty state has no create or selection controls", async () => {
+		const { registrations, ctx, storeState } = captureHandlers({
+			perms: ["collection.view", "entry.view"],
+			storeState: { entries: [], error: null },
+		});
+		await findRoute(registrations, "/collections/:name").handler({ name: "news" });
+		const html = ctx.safeRender.mock.calls[0][1];
+		expect(html).toContain("collection.no_entries");
+		expect(html).not.toContain("collection.new_entry");
+		expect(html).not.toContain('class="entry-checkbox"');
+		expect(html).not.toContain('id="select-all-entries"');
 	});
 
 	test("/collections/:name load failure: error and retry, no empty state or mutation actions", async () => {

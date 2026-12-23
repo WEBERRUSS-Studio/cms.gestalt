@@ -201,6 +201,26 @@ describe("sortEntries — evaluated for real", () => {
 		expect(tbody.innerHTML).not.toContain("t:action.delete");
 	});
 
+	test("read-only sorting renders titles as text and no selection controls", () => {
+		store.can.mockImplementation((perm) => !["entry.edit", "entry.delete"].includes(perm));
+		store.get.mockReturnValue([entries[0]]);
+		window.sortEntries("news", "title-asc");
+		expect(tbody.innerHTML).toContain('class="page-title-text"');
+		expect(tbody.innerHTML).not.toContain("page-title-link");
+		expect(tbody.innerHTML).not.toContain("entry-checkbox");
+		expect(tbody.innerHTML).not.toContain("t:action.edit");
+		expect(tbody.innerHTML).not.toContain('data-action="deleteEntry"');
+	});
+
+	test("sorting keeps selection for roles with a bulk permission", () => {
+		store.can.mockImplementation((perm) => ["entry.edit", "entry.delete"].includes(perm));
+		store.get.mockReturnValue([entries[0]]);
+		window.sortEntries("news", "title-asc");
+		expect(tbody.innerHTML).toContain('class="entry-checkbox"');
+		expect(tbody.innerHTML).toContain('data-action-change="entryCheckboxChanged"');
+		expect(tbody.innerHTML).toContain('class="page-title-link"');
+	});
+
 	test("a missing title falls back to the slug, then Untitled", () => {
 		store.get.mockReturnValue([{ slug: "slug-only" }, {}]);
 		window.sortEntries("news", "title-asc");

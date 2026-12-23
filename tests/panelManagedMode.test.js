@@ -50,7 +50,11 @@ const collectionsRegister = (() => {
 		path.join(PANEL_JS, "routes", "collectionLoadStates.js"),
 		"utf8",
 	);
-	const moduleSource = [detailSource, source]
+	const permissionsSource = fs.readFileSync(
+		path.join(PANEL_JS, "routes", "entryListPermissions.js"),
+		"utf8",
+	);
+	const moduleSource = [detailSource, permissionsSource, source]
 		.join("\n")
 		.replace(/^import\s+.*$/gm, "")
 		.replace(/^export\s+/gm, "");

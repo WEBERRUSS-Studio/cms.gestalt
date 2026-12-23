@@ -259,7 +259,9 @@ panel/js/components/blueprintFieldCrud.js::showFieldTypeSelector 50
 panel/js/components/utilities.js::showToast 63
 # 2026-12-12 +1 line: QUALITY-52 wave B — the modal-close button carries a name.
 panel/js/components/userTokenActions.js::showTokenResultModal 33
-panel/js/components/entrySort.js::sortEntries 68
+# 2026-12-23 +9 lines: PANELUI-24 — permission-aware title and selection
+# rendering in sorted rows; measured, corrected here per the ratchet's rule.
+panel/js/components/entrySort.js::sortEntries 77
 # 2026-12-16 +3 lines: PANELUI-14 — the folder-rename buttons read the
 # catalog (action.save / action.cancel); measured, corrected here per the
 # ratchet's rule.
@@ -372,7 +374,9 @@ panel/js/routes/extensions.js::register 152
 # thumbnail became buttons (the divs had no keyboard entry).
 panel/js/routes/files.js::register 273
 panel/js/routes/globals.js::register 75
-panel/js/routes/pages.js::register 123
+# 2026-12-23 +6 lines: PANELUI-24 — permission-gated list actions and titles;
+# measured, corrected here per the ratchet's rule.
+panel/js/routes/pages.js::register 129
 panel/js/routes/site.js::register 80
 panel/js/routes/trash.js::register 95
 panel/js/routes/updates.js::register 55
