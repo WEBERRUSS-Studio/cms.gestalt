@@ -40,9 +40,13 @@
 			return 0;
 		});
 
-		// Re-render table with sorted entries
+		// Re-render table with sorted entries using the same permission gates as
+		// the collection route's initial table.
 		const tbody = document.getElementById("entries-tbody");
 		if (tbody) {
+			const canEdit = store.can("entry.edit");
+			const canDelete = store.can("entry.delete");
+			const canSelect = canEdit || canDelete;
 			let html = "";
 			if (sorted.length === 0) {
 				html =
@@ -53,11 +57,16 @@
 					const date = entry.date || "";
 					const status = entry.status || "draft";
 					const entryId = entry.base_id || entry.slug || entry.id || "";
+					const titleHtml = canEdit
+						? `<a href="#/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(entryId)}" class="page-title-link">${escapeHtml(title)}</a>`
+						: `<span class="page-title-text">${escapeHtml(title)}</span>`;
+					const selectionHtml = canSelect
+						? `<td><input type="checkbox" class="entry-checkbox" data-entry-id="${escapeHtml(entryId)}" data-action-change="entryCheckboxChanged" data-params='{"raw":"${escapeHtml(entryId)}"}' aria-label="${escapeHtml(i18n.t("bulk.select_entry", { id: entryId }))}"></td>`
+						: "";
 					html += `
                         <tr>
-                            <td>
-                                <a href="#/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(entryId)}" class="page-title-link">${escapeHtml(title)}</a>
-                            </td>
+                            ${selectionHtml}
+                            <td>${titleHtml}</td>
                             <td>${escapeHtml(date)}</td>
                             <td><span class="entry-status ${escapeHtml(status)}">${escapeHtml(status)}</span>${
 								status === "scheduled" && entry.fields?.publish_at
@@ -68,8 +77,8 @@
 							}</td>
                             <td>
                                 <div class="page-actions">
-                                    ${store.can("entry.edit") ? `<a href="#/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">${escapeHtml(i18n.t("action.edit"))}</a>` : ""}
-                                    ${store.can("entry.delete") ? `<button class="btn btn-sm btn-danger" data-action="deleteEntry" data-params='{"collectionName":"${escapeHtml(collectionName)}","entryId":"${escapeHtml(entryId)}"}'>${escapeHtml(i18n.t("action.delete"))}</button>` : ""}
+                                    ${canEdit ? `<a href="#/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">${escapeHtml(i18n.t("action.edit"))}</a>` : ""}
+                                    ${canDelete ? `<button class="btn btn-sm btn-danger" data-action="deleteEntry" data-params='{"collectionName":"${escapeHtml(collectionName)}","entryId":"${escapeHtml(entryId)}"}'>${escapeHtml(i18n.t("action.delete"))}</button>` : ""}
                                 </div>
                             </td>
                         </tr>`;

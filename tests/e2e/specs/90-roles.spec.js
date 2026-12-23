@@ -26,6 +26,47 @@ const NAV_MATRIX = {
 	mitarbeiter: ["pages", "collections"],
 };
 
+const LIST_CONTROL_MATRIX = {
+	admin: {
+		pageCreate: true,
+		pageEdit: true,
+		pageTitle: true,
+		entryCreate: true,
+		entryEdit: true,
+		entrySelect: true,
+		entryDelete: true,
+		entryDuplicate: true,
+	},
+	autor: {
+		pageCreate: false,
+		pageEdit: true,
+		pageTitle: true,
+		entryCreate: true,
+		entryEdit: true,
+		entrySelect: true,
+		entryDelete: false,
+		entryDuplicate: true,
+	},
+	mitarbeiter: {
+		pageCreate: false,
+		pageEdit: false,
+		pageTitle: false,
+		entryCreate: false,
+		entryEdit: false,
+		entrySelect: false,
+		entryDelete: false,
+		entryDuplicate: false,
+	},
+};
+
+async function expectControl(locator, visible) {
+	if (visible) {
+		await expect(locator.first()).toBeVisible();
+	} else {
+		await expect(locator).toHaveCount(0);
+	}
+}
+
 /** Routes that require a specific permission. */
 const ROUTE_MATRIX = [
 	{ route: "#/users", permission: "user.manage", allowed: ["admin"] },
@@ -69,6 +110,52 @@ for (const role of PANEL_ROLES) {
 				await context.close();
 			});
 		}
+	});
+}
+
+for (const role of Object.keys(LIST_CONTROL_MATRIX)) {
+	test(`list controls follow route permissions for ${role}`, async ({ browser, probe }) => {
+		const { context, page } = await panel.openAs(browser, role);
+		probe.attach(page);
+		const allowed = LIST_CONTROL_MATRIX[role];
+
+		await panel.goto(page, "#/pages");
+		await expect(page.locator(".page-table tbody tr").first()).toBeVisible();
+		await expectControl(page.locator(".page-list-header .btn-primary"), allowed.pageCreate);
+		await expectControl(page.locator(".page-table tbody .btn-outline"), allowed.pageEdit);
+		await expectControl(page.locator(".page-table .page-title-link"), allowed.pageTitle);
+		if (!allowed.pageTitle) {
+			await expect(page.locator(".page-table .page-title-text").first()).toBeVisible();
+		}
+
+		await panel.goto(page, "#/collections/news");
+		await expect(page.locator(".entry-table tbody tr").first()).toBeVisible();
+		await expectControl(page.locator('a[href="#/collections/news/entries/new"]'), allowed.entryCreate);
+		await expectControl(page.locator(".entry-table a.btn-outline"), allowed.entryEdit);
+		await expectControl(page.locator(".entry-checkbox, #select-all-entries"), allowed.entrySelect);
+		await expectControl(page.locator('[data-action="deleteEntry"]'), allowed.entryDelete);
+		await expectControl(page.locator('[data-action="duplicateEntry"]'), allowed.entryDuplicate);
+		if (!allowed.entryEdit) {
+			await expect(page.locator(".entry-table .page-title-text").first()).toBeVisible();
+		}
+
+		await page.selectOption("#entry-sort-select", "title-asc");
+		await expectControl(page.locator(".entry-table .page-title-link"), allowed.entryEdit);
+		await expectControl(page.locator(".entry-checkbox"), allowed.entrySelect);
+		if (!allowed.entryEdit) {
+			await expect(page.locator(".entry-table .page-title-text").first()).toBeVisible();
+		}
+
+		const deniedRoutes = {
+			autor: ["#/pages/create"],
+			mitarbeiter: ["#/pages/missing", "#/collections/news/entries/missing"],
+		}[role] || [];
+		for (const route of deniedRoutes) {
+			await panel.goto(page, route);
+			await expect(page.locator("#content-area")).toContainText(/access denied|permission/i);
+		}
+
+		await context.close();
 	});
 }
 

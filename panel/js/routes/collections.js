@@ -35,6 +35,7 @@
  * the real seam, register(router, ctx).
  */
 import { loadCollectionDetail } from "./collectionLoadStates.js";
+import { canSelectEntries, entrySelectionCellHtml, entrySelectionHeaderHtml, entryTitleHtml } from "./entryListPermissions.js";
 
 // Moved with the two entry handlers that own it (old app.js:3712).
 let _slugManuallyEdited = false;
@@ -192,8 +193,6 @@ function translationBadgeHtml(ctx, name, entry, locale) {
 	return `<span class="translation-badge ${badgeClass}" title="${escapeHtml(statusText)}" data-action="switchEntryLocale" data-params='{"collectionName":"${escapeHtml(name)}","entryId":"${escapeHtml(entry.base_id || entry.slug || entry.id || "")}","targetLocale":"${locale.code}"}'>${indicator}</span>`;
 }
 
-// The old renderEntriesTable arrow (QUALITY-64 split: one row each, the
-// actions cell carried by its own renderer).
 function entryRowActionsHtml(ctx, name, entryId) {
 	const { store, i18n, escapeHtml, icon } = ctx;
 	return `
@@ -213,7 +212,7 @@ function entryRowActionsHtml(ctx, name, entryId) {
 }
 
 function entryRowHtml(ctx, name, locales, entry) {
-	const { store, i18n, escapeHtml, icon, imagePreviewSrc } = ctx;
+	const { i18n, escapeHtml, imagePreviewSrc } = ctx;
 	const title = entry.title || entry.slug || "Untitled";
 	const date = entry.date || "";
 	const status = entry.status || "draft";
@@ -224,9 +223,9 @@ function entryRowHtml(ctx, name, locales, entry) {
 		: "";
 	return `
                     <tr>
-                        <td><input type="checkbox" class="entry-checkbox" data-entry-id="${escapeHtml(entryId)}" data-action-change="entryCheckboxChanged" data-params='{"raw":"${escapeHtml(entryId)}"}' aria-label="${escapeHtml(i18n.t("bulk.select_entry", { id: entryId }))}"></td>
+                        ${entrySelectionCellHtml(ctx, entryId)}
                         <td>
-                            ${thumbHtml}<a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="page-title-link">${escapeHtml(title)}</a>
+                            ${thumbHtml}${entryTitleHtml(ctx, name, entryId, title)}
                         </td>
                         <td>${escapeHtml(date)}</td>
                         <td><span class="entry-status ${escapeHtml(status)}">${escapeHtml(status)}</span>${
@@ -244,7 +243,7 @@ function entryRowHtml(ctx, name, locales, entry) {
 function entryTableBodyHtml(ctx, name, locales) {
 	const { store, i18n, escapeHtml } = ctx;
 	const entriesList = store.get("entries") || [];
-	const colspan = 5 + (locales.length > 1 ? 1 : 0);
+	const colspan = (canSelectEntries(store) ? 5 : 4) + (locales.length > 1 ? 1 : 0);
 	if (entriesList.length === 0) {
 		return `<tr><td colspan="${colspan}" class="text-center">${escapeHtml(i18n.t("collection.no_entries"))}</td></tr>`;
 	}
@@ -293,7 +292,7 @@ function entryTableHtml(ctx, name, locales) {
             <table class="entry-table">
                 <thead>
                     <tr>
-                        <th style="width:36px;"><input type="checkbox" id="select-all-entries" data-action-change="selectAllEntriesChanged" aria-label="${escapeHtml(i18n.t("bulk.select_all"))}"></th>
+                        ${entrySelectionHeaderHtml(ctx)}
                         <th>${escapeHtml(i18n.t("table.title"))}</th>
                         <th>${escapeHtml(i18n.t("table.date"))}</th>
                         <th>${escapeHtml(i18n.t("table.status"))}</th>

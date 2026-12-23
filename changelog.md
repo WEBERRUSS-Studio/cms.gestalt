@@ -184,6 +184,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **Core mechanics no longer name the content domain — the boundary-test allow-list is empty** (PILLAR-08, Groups B+C).
 
 ### Fixed
+- **Panel list controls now follow route permissions: unauthorized Create/Edit/selection actions are hidden and read-only titles render as text** (PANELUI-24; issue #668).
 - **Session expiry now opens the login screen and restores only a validated panel route after sign-in; unsaved editor input requires explicit discard confirmation** (PANELUI-19; issue #654).
 - **The shipped front door is the single `00.landing` page again: the obsolete home/about static pages and their navigation links are removed** (DES-18; issue #646).
 - **Tag invalidation now preserves concurrent cache keys: tag-index updates and empty-index cleanup share a stable lock, so a later flush cannot lose a concurrent addition** (QUALITY-115; issue #644).
