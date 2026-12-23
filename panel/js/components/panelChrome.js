@@ -11,7 +11,8 @@
  * The export seam: init() stays in app.js and calls the three init-time
  * helpers through window.PanelChrome (the GODFILE-14/PR-B/C shape — the
  * module's one new global row, pre-declared in issue #111). toggleSidebar
- * needs no seam: registerAction is the registry.
+ * needs no new seam: registerAction is the registry, and the existing dialog
+ * trap is resolved through window at call time.
  *
  * The fixtures (#global-search, #locale-switcher, .sidebar,
  * #sidebar-overlay) are static markup in panel/index.php — the module's
@@ -294,27 +295,53 @@
 
 	// ── Mobile Sidebar Toggle ────────────────────────────────
 
-	const toggleSidebar = () => {
+	let sidebarTrapRelease = null;
+	let sidebarReturnFocus = null;
+
+	const toggleSidebar = (el) => {
 		const sidebar = document.querySelector(".sidebar");
 		const overlay = document.getElementById("sidebar-overlay");
 		if (!sidebar) return;
 
-		const isOpen = sidebar.classList.toggle("open");
-		if (overlay) {
-			overlay.style.display = isOpen ? "block" : "none";
+		if (sidebar.classList.contains("open")) {
+			closeSidebar();
+			return;
 		}
-		// Trap focus / prevent body scroll when open on mobile
-		document.body.style.overflow = isOpen ? "hidden" : "";
+
+		sidebar.classList.add("open");
+		if (overlay) overlay.style.display = "block";
+		document.body.style.overflow = "hidden";
+		sidebarReturnFocus =
+			el || document.getElementById("hamburger-btn") || document.activeElement;
+		const firstControl = sidebar.querySelector(
+			'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])',
+		);
+		firstControl?.focus();
+		if (typeof window.trapDialogFocus === "function") {
+			sidebarTrapRelease = window.trapDialogFocus(
+				sidebar,
+				closeSidebar,
+				() => sidebar.classList.contains("open"),
+			);
+		}
 	};
 	registerAction("toggleSidebar", toggleSidebar);
 
 	function closeSidebar() {
 		const sidebar = document.querySelector(".sidebar");
 		const overlay = document.getElementById("sidebar-overlay");
-		if (sidebar && sidebar.classList.contains("open")) {
-			sidebar.classList.remove("open");
-			if (overlay) overlay.style.display = "none";
-			document.body.style.overflow = "";
+		const wasOpen = sidebar?.classList.contains("open");
+		if (!wasOpen && !sidebarTrapRelease && !sidebarReturnFocus) return;
+		sidebar?.classList.remove("open");
+		if (overlay) overlay.style.display = "none";
+		document.body.style.overflow = "";
+		if (sidebarTrapRelease) {
+			sidebarTrapRelease();
+			sidebarTrapRelease = null;
+		}
+		if (sidebarReturnFocus) {
+			sidebarReturnFocus.focus();
+			sidebarReturnFocus = null;
 		}
 	}
 
