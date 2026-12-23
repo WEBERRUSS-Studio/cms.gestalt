@@ -476,6 +476,45 @@ describe("the operations module", () => {
 		);
 	});
 
+	test("updateField: the keyboard Update button keeps its place after the config rerender", () => {
+		buildEditorDom();
+		setState([{ name: "title", type: "text", label: "Title" }]);
+		const main = document.getElementById("blueprint-editor-main");
+		main.innerHTML = window.renderFieldConfigPanel(
+			window.blueprintState.fields[0],
+			0,
+		);
+		document.getElementById("blueprint-field-list").innerHTML =
+			window.renderFieldList();
+		const before = main.querySelector('[data-action="updateField"]');
+		before.focus();
+		const params = before.dataset.params;
+
+		registered.updateField("0");
+
+		const after = main.querySelector('[data-action="updateField"]');
+		expect(after).not.toBe(before);
+		expect(after.dataset.params).toBe(params);
+		expect(document.activeElement).toBe(after);
+	});
+
+	test("updateField: a config rerender does not pull focus from another control", () => {
+		buildEditorDom();
+		setState([{ name: "title", type: "text", label: "Title" }]);
+		const main = document.getElementById("blueprint-editor-main");
+		main.innerHTML = window.renderFieldConfigPanel(
+			window.blueprintState.fields[0],
+			0,
+		);
+		const other = document.createElement("button");
+		document.body.append(other);
+		other.focus();
+
+		registered.updateField("0");
+
+		expect(document.activeElement).toBe(other);
+	});
+
 	test("removeField: the confirm refusal aborts; the success removes, adjusts and re-renders", async () => {
 		buildEditorDom();
 		setState([

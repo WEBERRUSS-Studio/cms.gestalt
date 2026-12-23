@@ -215,6 +215,55 @@ describe("the init wiring — observed through saveEntry", () => {
 		expect(window.hideLoading).toHaveBeenCalled();
 	});
 
+	test("a successful existing-entry save restores focus to its Save button", async () => {
+		const form = buildForm();
+		const save = document.createElement("button");
+		save.id = "save-entry-btn";
+		document.body.prepend(save);
+		save.focus();
+		setSaveInProgress
+			.mockImplementationOnce((inProgress) => {
+				if (inProgress) save.blur();
+				save.disabled = inProgress;
+			})
+			.mockImplementationOnce((inProgress) => {
+				save.disabled = inProgress;
+			});
+
+		await window.saveEntry("news", "e1");
+
+		expect(global.store.updateEntry).toHaveBeenCalledWith("news", "e1", {
+			title: "T",
+		});
+		expect(document.activeElement).toBe(save);
+		expect(form.isConnected).toBe(true);
+	});
+
+	test("a successful existing-entry save does not pull focus back from another control", async () => {
+		buildForm();
+		const save = document.createElement("button");
+		save.id = "save-entry-btn";
+		const other = document.createElement("button");
+		other.id = "other-control";
+		document.body.prepend(save, other);
+		save.focus();
+		let finishUpdate;
+		global.store.updateEntry.mockImplementation(
+			() =>
+				new Promise((resolve) => {
+					finishUpdate = resolve;
+				}),
+		);
+
+		const pending = window.saveEntry("news", "e1");
+		expect(global.store.updateEntry).toHaveBeenCalled();
+		other.focus();
+		finishUpdate({ success: true });
+		await pending;
+
+		expect(document.activeElement).toBe(other);
+	});
+
 	test("the debounce refuses a second save while one runs", async () => {
 		buildForm();
 		storeState.saveInProgress = true;

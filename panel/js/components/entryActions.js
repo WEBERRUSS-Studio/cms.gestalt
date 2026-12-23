@@ -387,6 +387,23 @@
 		});
 	}
 
+	/**
+	 * Restore only the focus that the save button itself lost. If the user
+	 * moved to another control while the request ran, or navigated away, the
+	 * current focus and route win.
+	 */
+	function restoreEntrySaveFocus(form, saveButton, shouldRestore, succeeded) {
+		if (!shouldRestore || !succeeded || !form.isConnected) return;
+		const currentButton = document.getElementById("save-entry-btn");
+		if (!currentButton) return;
+		if (
+			document.activeElement === document.body ||
+			document.activeElement === saveButton
+		) {
+			currentButton.focus();
+		}
+	}
+
 	window.saveEntry = async (collectionName, entryId) => {
 		// Debounce: prevent double-submission. Reads the store, not the underscore
 		// global this slice removed: the bare read used to work only because the
@@ -474,6 +491,11 @@
 		// the save-in-progress window closes — the overwrite retry re-enters
 		// saveEntry, and its debounce guard reads exactly this flag.
 		let conflictResult = null;
+		const saveButton = document.getElementById("save-entry-btn");
+		const shouldRestoreFocus = Boolean(
+			entryId && saveButton && document.activeElement === saveButton,
+		);
+		let updateSucceeded = false;
 
 		setSaveInProgress(true);
 		showLoading();
@@ -486,6 +508,7 @@
 			}
 
 			if (result?.success) {
+				updateSucceeded = Boolean(entryId);
 				markClean();
 				const currentLocale = store.get("currentLocale") || "en";
 				const defaultLocale = store.get("defaultLocale") || "en";
@@ -540,6 +563,12 @@
 		} finally {
 			setSaveInProgress(false);
 			hideLoading();
+			restoreEntrySaveFocus(
+				form,
+				saveButton,
+				shouldRestoreFocus,
+				updateSucceeded,
+			);
 		}
 
 		if (conflictResult) {

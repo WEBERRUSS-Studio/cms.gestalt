@@ -227,7 +227,10 @@ panel/js/components/blueprintSavePreview.js::saveBlueprint 63
 # 2026-12-16 +3 lines: PANELUI-14 — the save toasts read the catalog
 # (toast.entry_updated / toast.entry_created / toast.translation_saved);
 # measured, corrected here per the ratchet's rule.
-panel/js/components/entryActions.js::saveEntry 159
+# 2026-12-23 +12 lines: PANELUI-23 — the existing entry's focused Save
+# button gets a success-only focus restore; the helper also guards against
+# a later focus move or route change. Measured, corrected here per the ratchet.
+panel/js/components/entryActions.js::saveEntry 171
 # 2026-12-12 +3 lines: QUALITY-52 wave A — the structure-aware payload note.
 # 2026-12-12 — GODFILE-22 stage 4 (issue #183): the Page Actions region moved
 # to components/pageActions.js; the two rows re-path into the module (counts
@@ -269,7 +272,10 @@ panel/js/components/bulkOperations.js::updateBulkActionBar 38
 # bulkOperations.js (5 rows); the measurements are unchanged (verbatim).
 # 2026-12-12 +8 lines: QUALITY-52 wave A — the delegated index is normalised
 # (the string index made the duplicate check compare the field against itself).
-panel/js/components/blueprintFieldCrud.js::updateField 116
+# 2026-12-23 +12 lines: PANELUI-23 — restore the same config Update button
+# only when it owned focus before the rerender. Measured, corrected here per
+# the ratchet's rule.
+panel/js/components/blueprintFieldCrud.js::updateField 128
 panel/js/components/utilities.js::updateToastLiveRegion 36
 panel/js/components/collectionWizard.js::updateWizardUI 97
 panel/js/components/entryActions.js::validateForm 154
