@@ -428,6 +428,57 @@ YAML);
         $this->assertStringContainsString('"success":true', $second);
     }
 
+    public function testLegacyPageWriteInitializesMissingIdentityAndRefreshesClaim(): void
+    {
+        file_put_contents(
+            $this->pageDir . '/index.md',
+            "---\ntitle: Legacy home\nsubtitle: Original subtitle\n---\n"
+        );
+        $claim = $this->pageClaim();
+
+        $out = $this->spawn('api/pages/update.php', [
+            '_slug' => 'home',
+            'title' => 'Legacy home updated',
+            'template' => 'default',
+            'version' => $claim['token'],
+            'field_versions' => $claim['fields'],
+        ]);
+        $body = $this->jsonBody($out);
+
+        $this->assertNotNull($body, $out);
+        $this->assertTrue($body['success'] ?? false, 'the legacy page save must succeed: ' . $out);
+        $bytes = (string) file_get_contents($this->pageDir . '/index.md');
+        $this->assertMatchesRegularExpression('/^___id:\\s*[0-9a-f]{32}$/m', $bytes);
+        $this->assertNotSame($claim['token'], $body['data']['version'] ?? null, 'the success response refreshes the claim');
+        $this->assertArrayHasKey('___id', $body['data']['field_versions'] ?? []);
+    }
+
+    public function testLegacyPageConcurrentTitleConflictDoesNotReportIdentityConflict(): void
+    {
+        file_put_contents(
+            $this->pageDir . '/index.md',
+            "---\ntitle: Original home\nsubtitle: Original subtitle\n---\n"
+        );
+        $claim = $this->pageClaim();
+        $writerB = "---\ntitle: Home from B\nsubtitle: Original subtitle\n---\n";
+        file_put_contents($this->pageDir . '/index.md', $writerB);
+
+        $out = $this->spawn('api/pages/update.php', [
+            '_slug' => 'home',
+            'title' => 'Home from A',
+            'template' => 'default',
+            'version' => $claim['token'],
+            'field_versions' => $claim['fields'],
+        ]);
+        $body = $this->jsonBody($out);
+
+        $this->assertNotNull($body, $out);
+        $this->assertFalse($body['success'] ?? true);
+        $this->assertSame(['title'], $body['conflict_fields'] ?? null, 'the identity is not a user-field conflict');
+        $this->assertSame($writerB, file_get_contents($this->pageDir . '/index.md'), 'the 409 writes nothing');
+        $this->assertSame(0, $this->revisionCount(), 'the 409 records no revision');
+    }
+
     // --- harness -----------------------------------------------------------
 
     /**
