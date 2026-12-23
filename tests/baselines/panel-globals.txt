@@ -368,3 +368,7 @@ renderManagedBlueprintReadonly 1 cross-file
 # (routes/collections.js, components/entrySort.js) resolve it bare at call
 # time — the imagePreviewSrc seam carries the same shape.
 formatPanelDateTime 1 seam
+# 2026-12-23 — PANELUI-27 (issue #658): the reusable dynamic modal helper is
+# a classic-script export seam. Callers resolve window.showModal at call time;
+# the existing confirmation and conflict dialog helpers are unchanged.
+showModal 1 seam

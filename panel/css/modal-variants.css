@@ -1,0 +1,52 @@
+/* PANELUI-27 — centered short decisions and full-height content drawers. */
+.modal-center-overlay {
+	align-items: center;
+	justify-content: center;
+}
+
+.modal-center {
+	width: 90%;
+	max-width: 500px;
+	max-height: 90vh;
+}
+
+.modal-drawer-overlay {
+	align-items: stretch;
+	justify-content: flex-end;
+}
+
+.modal-drawer {
+	display: flex;
+	flex-direction: column;
+	width: 560px;
+	max-width: 560px;
+	height: 100vh;
+	max-height: 100vh;
+	margin: 0;
+	border-radius: 0;
+	overflow: hidden;
+}
+
+.modal-drawer .modal-header {
+	flex: 0 0 auto;
+}
+
+.modal-drawer .modal-body {
+	flex: 1 1 auto;
+	overflow-y: auto;
+}
+
+@media (max-width: 768px) {
+	.modal-drawer {
+		width: 100vw;
+		max-width: 100vw;
+		height: 100vh;
+		max-height: 100vh;
+		margin: 0;
+		overflow-y: hidden;
+	}
+
+	.modal-drawer .modal-body {
+		overflow-y: auto;
+	}
+}
