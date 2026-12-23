@@ -199,7 +199,7 @@ Object.assign(Store.prototype, {
 		}
 	},
 
-	async updateEntry(collectionName, entryId, data) {
+	async updateEntry(collectionName, entryId, data, options = {}) {
 		this.update({ loading: true, error: null });
 
 		try {
@@ -213,12 +213,16 @@ Object.assign(Store.prototype, {
 			// script) rides it without knowing about it. A record loaded
 			// before this contract carries no claim; the endpoint's 400 sends
 			// the editor to reload.
-			this._versionClaimPayload(payload, this.state.currentEntry);
+			this._versionClaimPayload(
+				payload,
+				this._entryForUpdate(entryId, options.claimFromList === true),
+			);
 			const res = await api.updateEntry(collectionName, entryId, payload);
 			if (res.success) {
 				// The save moved the token on disk; the next save must claim
 				// the NEW state or it conflicts with its own writer.
-				this._refreshVersionClaim("currentEntry", res.data && res.data.data);
+				const fresh = res.data && res.data.data;
+				this.refreshEntryClaim(entryId, fresh, options.claimFromList === true);
 				// PB-1: Invalidate cache on save
 				const currentLocale = this.state.currentLocale;
 				const collectionCache = this._entryCache.get(collectionName);

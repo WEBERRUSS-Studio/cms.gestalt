@@ -78,6 +78,8 @@ window.store.set = jest.fn((key, value) => {
 window.store.can = jest.fn(() => true);
 window.store.deleteFile = jest.fn(async () => ({ success: true }));
 window.store.updateEntry = jest.fn(async () => ({ success: true }));
+window.store.refreshEntryClaim = jest.fn();
+window.SaveConflict = { handle: jest.fn(async () => "keep") };
 
 // The content-area must exist BEFORE fileArea.js loads — the IIFE resolves
 // it at load time (the collectionActions.js pattern).
@@ -111,6 +113,8 @@ beforeEach(() => {
 	window.store.can = jest.fn(() => true);
 	window.store.deleteFile = jest.fn(async () => ({ success: true }));
 	window.store.updateEntry = jest.fn(async () => ({ success: true }));
+	window.store.refreshEntryClaim = jest.fn();
+	window.SaveConflict = { handle: jest.fn(async () => "keep") };
 });
 
 describe("the seam — registrations, publications, the regions gone", () => {
@@ -350,14 +354,88 @@ describe("bulkOperations — the selection flow against a real DOM", () => {
 		window.toggleEntrySelection("e2", true);
 		await registered.bulkPublishEntries();
 		expect(window.store.updateEntry).toHaveBeenCalledTimes(2);
-		expect(window.store.updateEntry).toHaveBeenCalledWith("news", "e1", {
-			status: "published",
-		});
+		expect(window.store.updateEntry).toHaveBeenNthCalledWith(
+			1,
+			"news",
+			"e1",
+			{ status: "published" },
+			{ claimFromList: true },
+		);
+		expect(window.store.updateEntry).toHaveBeenNthCalledWith(
+			2,
+			"news",
+			"e2",
+			{ status: "published" },
+			{ claimFromList: true },
+		);
 		expect(window.showToast).toHaveBeenCalledWith(
 			"2 entry(ies) published.",
 			"success",
 		);
 		expect(global.router.refresh).toHaveBeenCalled();
+	});
+
+	test("a stale bulk record uses the conflict choice and names the record", async () => {
+		makeBars();
+		window.location.hash = "#/collections/news/entries";
+		window.toggleEntrySelection("e1", true);
+		window.toggleEntrySelection("e2", true);
+		const conflict = {
+			fields: ["status"],
+			current: { status: "scheduled" },
+			version: "fresh",
+			field_versions: { status: "fresh-field" },
+		};
+		window.store.updateEntry
+			.mockResolvedValueOnce({ success: false, conflict })
+			.mockResolvedValueOnce({ success: true });
+
+		await registered.bulkPublishEntries();
+
+		expect(window.SaveConflict.handle).toHaveBeenCalledWith(
+			conflict,
+			expect.objectContaining({ kind: "entry" }),
+		);
+		expect(
+			window.showToast.mock.calls.some(([message]) => message.includes("e1")),
+		).toBe(true);
+	});
+
+	test("overwrite refreshes the stale record claim and retries its status", async () => {
+		makeBars();
+		window.location.hash = "#/collections/news/entries";
+		window.toggleEntrySelection("e1", true);
+		const conflict = {
+			fields: ["status"],
+			current: { status: "scheduled" },
+			version: "fresh",
+			field_versions: { status: "fresh-field" },
+		};
+		let first = true;
+		window.store.updateEntry.mockImplementation(async () => {
+			if (first) {
+				first = false;
+				return { success: false, conflict };
+			}
+			return { success: true };
+		});
+		window.SaveConflict.handle = jest.fn(async (received, ctx) => {
+			expect(received).toBe(conflict);
+			await ctx.refreshClaim(conflict);
+			await ctx.retry();
+			return "overwrite";
+		});
+
+		await registered.bulkPublishEntries();
+
+		expect(window.store.refreshEntryClaim).toHaveBeenCalledWith("e1", conflict);
+		expect(window.store.updateEntry).toHaveBeenCalledTimes(2);
+		expect(window.store.updateEntry).toHaveBeenLastCalledWith(
+			"news",
+			"e1",
+			{ status: "published" },
+			{ claimFromList: true },
+		);
 	});
 
 	test("bulkDeleteEntries confirms the count and deletes", async () => {

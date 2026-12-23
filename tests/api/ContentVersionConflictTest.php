@@ -57,8 +57,13 @@ final class ContentVersionConflictTest extends TestCase
             . "      type: text\n"
             . "    body:\n"
             . "      type: markdown\n"
+            . "    status:\n"
+            . "      type: select\n"
+            . "      options:\n"
+            . "        draft: Draft\n"
+            . "        published: Published\n"
         );
-        file_put_contents($this->entryFile, "---\ntitle: Original title\nbody: Original body\n___id: stable-id\n---\n");
+        file_put_contents($this->entryFile, "---\ntitle: Original title\nbody: Original body\nstatus: draft\n___id: stable-id\n---\n");
 
         file_put_contents($this->pageDir . '/_fields.yml', <<<YAML
 fields:
@@ -154,7 +159,7 @@ YAML);
         $claim = $this->entryClaim();
         file_put_contents(
             $this->entryFile,
-            "---\ntitle: Original title\nbody: Body from B\n___id: stable-id\n---\n"
+            "---\ntitle: Original title\nbody: Body from B\nstatus: draft\n___id: stable-id\n---\n"
         );
 
         $out = $this->spawn('api/entries/update.php', [
@@ -203,6 +208,41 @@ YAML);
         $secondBody = $this->jsonBody($second);
         $this->assertTrue($secondBody['success'] ?? false, 'a claim from the last save must not self-conflict: ' . $second);
         $this->assertStringContainsString('title: Second save', (string) file_get_contents($this->entryFile));
+    }
+
+    public function testCollectionListClaimsDriveTwoIndependentStatusWrites(): void
+    {
+        $secondFile = dirname($this->entryFile) . '/second.md';
+        file_put_contents(
+            $secondFile,
+            "---\ntitle: Second title\nbody: Second body\nstatus: draft\n___id: second-id\n---\n"
+        );
+
+        $listed = $this->jsonBody($this->spawn('api/collections/show.php', [
+            'name' => $this->collectionName,
+        ]));
+        $entries = $listed['data']['entries'] ?? [];
+        $this->assertCount(2, $entries, 'both records must come from the list read door');
+
+        foreach ($entries as $entry) {
+            $this->assertNotEmpty($entry['version'] ?? null);
+            $this->assertIsArray($entry['field_versions'] ?? null);
+            $updated = $this->jsonBody($this->spawn('api/entries/update.php', [
+                'collection' => $this->collectionName,
+                'entryId' => $entry['base_id'] ?? $entry['id'],
+                'status' => 'published',
+                'version' => $entry['version'],
+                'field_versions' => $entry['field_versions'],
+            ]));
+            $this->assertTrue($updated['success'] ?? false, 'the list claim must write its own record');
+        }
+
+        $after = $this->jsonBody($this->spawn('api/collections/show.php', [
+            'name' => $this->collectionName,
+        ]));
+        foreach ($after['data']['entries'] ?? [] as $entry) {
+            $this->assertSame('published', $entry['status'] ?? $entry['fields']['status'] ?? null);
+        }
     }
 
     public function testEntryRenameOntoAnOccupiedSlugIsA409AndWritesNothing(): void
@@ -351,7 +391,7 @@ YAML);
     {
         file_put_contents(
             $this->entryFile,
-            "---\ntitle: {$title}\nbody: Original body\n___id: stable-id\n---\n"
+            "---\ntitle: {$title}\nbody: Original body\nstatus: draft\n___id: stable-id\n---\n"
         );
     }
 

@@ -159,6 +159,48 @@ class Store {
 		return payload;
 	}
 
+	/** The list row and the editor use different id aliases for one record. */
+	_entryMatches(record, entryId) {
+		if (!record) return false;
+		return [record.id, record.base_id, record.slug, record._slug].includes(entryId);
+	}
+
+	/** Editor saves keep currentEntry; bulk saves explicitly use the list row. */
+	_entryForUpdate(entryId, claimFromList = false) {
+		if (!claimFromList) return this.state.currentEntry;
+		return (
+			(this.state.entries || []).find((entry) =>
+				this._entryMatches(entry, entryId),
+			) || null
+		);
+	}
+
+	/**
+	 * Refresh the claim on the record that was actually written. Editor saves
+	 * pass false and keep their original currentEntry-only refresh.
+	 */
+	refreshEntryClaim(entryId, fresh, claimFromList = true) {
+		if (!fresh || !fresh.version) return;
+		if (!claimFromList) {
+			this._refreshVersionClaim("currentEntry", fresh);
+			return;
+		}
+		const claim = { version: fresh.version, field_versions: fresh.field_versions };
+		let changed = false;
+		const entries = (this.state.entries || []).map((entry) => {
+			if (!this._entryMatches(entry, entryId)) return entry;
+			changed = true;
+			return { ...entry, ...claim };
+		});
+		const current = this.state.currentEntry;
+		const currentEntry = this._entryMatches(current, entryId)
+			? { ...current, ...claim }
+			: current;
+		if (changed || currentEntry !== current) {
+			this.update({ entries, currentEntry });
+		}
+	}
+
 	/**
 	 * Decision 0063 — the success response carries the fresh pair computed
 	 * from disk; the next save must claim THAT state or it conflicts with its

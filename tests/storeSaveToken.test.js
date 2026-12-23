@@ -16,8 +16,12 @@ const { Store } = require("../panel/js/store.js");
 
 const TOKEN_A = "a".repeat(64);
 const TOKEN_B = "b".repeat(64);
+const TOKEN_C = "c".repeat(64);
+const TOKEN_D = "d".repeat(64);
 const FV_A = { title: "f".repeat(64) };
 const FV_B = { title: "e".repeat(64) };
+const FV_C = { title: "d".repeat(64) };
+const FV_D = { title: "c".repeat(64) };
 
 function apiStub() {
 	return new Proxy(
@@ -93,6 +97,84 @@ describe("the entry save carries the version claim (updateEntry)", () => {
 		await store.updateEntry("news", "e1", { title: "y" });
 
 		expect(store.get("currentEntry").version).toBe(TOKEN_A);
+	});
+});
+
+describe("bulk entry updates use the selected record's claim", () => {
+	let store;
+	let api;
+
+	beforeEach(() => {
+		global.cms_permissions = [];
+		api = apiStub();
+		global.api = api;
+		store = new Store();
+		store.update({
+			currentLocale: "de",
+			currentEntry: { id: "other", version: TOKEN_D, field_versions: FV_D },
+			entries: [
+				{ id: "2026-01-01.e1", base_id: "e1", version: TOKEN_A, field_versions: FV_A },
+				{ id: "e2", version: TOKEN_C, field_versions: FV_C },
+			],
+		});
+		jest.spyOn(store, "loadCollection").mockResolvedValue(null);
+	});
+
+	test("each selected record supplies its own version pair", async () => {
+		api.updateEntry = jest.fn(async () => ({ success: true, data: { data: {} } }));
+
+		await store.updateEntry("news", "e1", { status: "published" }, { claimFromList: true });
+		await store.updateEntry("news", "e2", { status: "draft" }, { claimFromList: true });
+
+		expect(api.updateEntry.mock.calls[0][2]).toMatchObject({
+			status: "published",
+			version: TOKEN_A,
+			field_versions: FV_A,
+		});
+		expect(api.updateEntry.mock.calls[1][2]).toMatchObject({
+			status: "draft",
+			version: TOKEN_C,
+			field_versions: FV_C,
+		});
+	});
+
+	test("a successful write refreshes only that record for the next save", async () => {
+		api.updateEntry = jest
+			.fn()
+			.mockResolvedValueOnce({
+				success: true,
+				data: { data: { version: TOKEN_B, field_versions: FV_B } },
+			})
+			.mockResolvedValueOnce({ success: true, data: { data: {} } });
+
+		await store.updateEntry("news", "e1", { status: "published" }, { claimFromList: true });
+
+		expect(store.get("entries")[0].version).toBe(TOKEN_B);
+		expect(store.get("entries")[0].field_versions).toEqual(FV_B);
+		expect(store.get("entries")[1].version).toBe(TOKEN_C);
+		expect(store.get("currentEntry").version).toBe(TOKEN_D);
+
+		await store.updateEntry("news", "e1", { status: "draft" }, { claimFromList: true });
+		expect(api.updateEntry.mock.calls[1][2]).toMatchObject({
+			version: TOKEN_B,
+			field_versions: FV_B,
+		});
+	});
+
+	test("only a bulk save prefers the list claim over a stale editor record", async () => {
+		store.update({
+			currentEntry: { id: "e1", version: TOKEN_D, field_versions: FV_D },
+		});
+		api.updateEntry = jest.fn(async () => ({ success: true, data: { data: {} } }));
+
+		await store.updateEntry("news", "e1", { title: "editor save" });
+		await store.updateEntry("news", "e1", { status: "published" }, { claimFromList: true });
+
+		expect(api.updateEntry.mock.calls[0][2].version).toBe(TOKEN_D);
+		expect(api.updateEntry.mock.calls[1][2]).toMatchObject({
+			version: TOKEN_A,
+			field_versions: FV_A,
+		});
 	});
 });
 

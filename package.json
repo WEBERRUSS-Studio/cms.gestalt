@@ -23,5 +23,8 @@
     "@playwright/test": "^1.63.0",
     "jest": "^30.4.2",
     "jest-environment-jsdom": "^30.5.2"
+  },
+  "overrides": {
+    "parse5": "8.1.1"
   }
 }
