@@ -337,7 +337,9 @@ describe("the validation trio (publications)", () => {
 			title: { type: "text", label: "Title", required: true },
 			subtitle: { type: "text", label: "Subtitle" },
 		});
-		expect(errors).toEqual({ title: "Title is required." });
+		// The spec's i18n mock returns keys; the real en/de interpolation is
+		// covered by panelWorkflowCatalog.test.js.
+		expect(errors).toEqual({ title: "validation.required" });
 	});
 
 	test("validateForm: the email shape decides, a valid address passes", () => {
