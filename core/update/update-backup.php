@@ -90,27 +90,47 @@ class UpdateBackup
             }
         }
 
-        // Backup config
-        $configFile = $baseDir . DIRECTORY_SEPARATOR . 'site' . DIRECTORY_SEPARATOR . 'config.php';
-        if (is_file($configFile)) {
-            $targetConfigDir = $backupPath . DIRECTORY_SEPARATOR . 'site';
-            if (!is_dir($targetConfigDir)) {
-                @mkdir($targetConfigDir, 0755, true);
-            }
-            copy($configFile, $targetConfigDir . DIRECTORY_SEPARATOR . 'config.php');
-        }
-
-        // Backup version file
-        $versionFile = $baseDir . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'version.php';
-        if (is_file($versionFile)) {
-            $targetCoreDir = $backupPath . DIRECTORY_SEPARATOR . 'core';
-            if (!is_dir($targetCoreDir)) {
-                @mkdir($targetCoreDir, 0755, true);
-            }
-            copy($versionFile, $targetCoreDir . DIRECTORY_SEPARATOR . 'version.php');
-        }
+        // The single files a swap rewrites outside the directories above:
+        // the config, the version marker, and — since SEC-13 — the root files
+        // a release also swaps. A rollback must restore the WHOLE swap: a
+        // failure after the root swap used to put old directories back under
+        // new root files, a version mix nobody chose. (What deliberately
+        // stays out: user content under content/ and uploads/, and the
+        // markdown docs a release may also carry — the posture is recorded
+        // with the decision that closed the finding.)
+        $this->copyNamedFiles($baseDir, $backupPath, [
+            'site' . DIRECTORY_SEPARATOR . 'config.php',
+            'core' . DIRECTORY_SEPARATOR . 'version.php',
+            'index.php',
+            '.htaccess',
+            'nginx.conf',
+            'composer.json',
+        ]);
 
         return is_dir($backupPath) ? $backupPath : false;
+    }
+
+    /**
+     * Copy the named install-relative files into the backup, creating parent
+     * directories as needed. Absent files are skipped — a backup of an
+     * install without, say, nginx.conf is still a complete backup of it.
+     *
+     * @param list<string> $relativePaths
+     */
+    private function copyNamedFiles(string $baseDir, string $backupPath, array $relativePaths): void
+    {
+        foreach ($relativePaths as $relative) {
+            $source = $baseDir . DIRECTORY_SEPARATOR . $relative;
+            if (!is_file($source)) {
+                continue;
+            }
+            $target = $backupPath . DIRECTORY_SEPARATOR . $relative;
+            $targetDir = dirname($target);
+            if (!is_dir($targetDir)) {
+                @mkdir($targetDir, 0755, true);
+            }
+            copy($source, $target);
+        }
     }
 
     /**
@@ -136,6 +156,18 @@ class UpdateBackup
             if (is_dir($sourceDir)) {
                 $this->copyDirectory($sourceDir, $targetDir);
             }
+        }
+
+        // SEC-13: the single files the backup took at its root (the release
+        // swaps them too) come back the same way. The backup directory is the
+        // source of truth — whatever it carries at the top level is what a
+        // complete restore puts back, so the restore can never lag the scope.
+        foreach ((array) scandir($backupPath) as $entry) {
+            $source = $backupPath . DIRECTORY_SEPARATOR . $entry;
+            if ($entry === '.' || $entry === '..' || !is_file($source)) {
+                continue;
+            }
+            copy($source, $baseDir . DIRECTORY_SEPARATOR . $entry);
         }
 
         // Clear cache

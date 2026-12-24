@@ -247,6 +247,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **(Docs) The public documents no longer contradict the tree or each other.** A consistency audit of `README.md`, `project.md`, `SYSTEM.md`, `CONTRIBUTING.md`, `RELEASE_PLAN.md`. (QUALITY-37)
 
 ### Security
+- **The update staging hardens at all three local seams — the hash sidecar is required (unprovable integrity refuses), the staging directory name comes from a CSPRNG with exclusive creation, and root files a release swaps join the backup so rollback restores the whole swap, never a version mix** (SEC-13; issue #492).
 
 - **Webhook destinations can no longer point the server at itself — obfuscated IP literals (decimal/octal/hex) are refused at the door, hostnames resolve-then-check at the create AND the dispatch door (fail-closed), and the wiring door moved from `file.edit` to `admin`** (SEC-11; issue #467).
 - **The ordinary log path strips CR/LF too — `Log::write` rides the alarm channel's escape: a submitted identity carrying a break (the failed-login first character) can no longer forge a monthly-log line, the payload stays visible as its escape; JSON-escaped context pinned safe** (SEC-14, #452)
