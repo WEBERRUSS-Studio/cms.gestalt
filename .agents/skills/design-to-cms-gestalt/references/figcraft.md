@@ -8,7 +8,8 @@ source-agnostic — this file is what differs.
 > **Verified against:** measurements from 2026-11 (design-side read discipline and
 > binding mechanics), the to-code passes of the same month (font metrics,
 > export→diff, verification) and a 2026-12-25 pass on a 23-board panel design file
-> (page inventory, binding-coverage audit, render delivery). **Tool behaviour moves
+> (page inventory, binding-coverage audit, render delivery, icon-artwork
+> placement claims). **Tool behaviour moves
 > with app updates:** when a rule below contradicts the current `list_commands`/schema
 > output, re-measure and update this line — do not trust the file blindly. The tool
 > namespace is discovered (`search` over the connected MCP tools), never hardcoded:
@@ -111,6 +112,40 @@ source-agnostic — this file is what differs.
   server answered" is not verification.
 - **An export-only pass does not save:** the app exports the current unsaved state;
   a dirty document is not a reason to persist edits that are not yours.
+
+## Icon artwork & placement claims (measured 2026-12-25)
+
+- **A placement claim from a canvas view must be checked against layer renders
+  before you mutate anything.** A reported cut-off icon did not reproduce in any
+  export or single-layer render at several scales; the view that showed it was a
+  viewport artefact. Exports render the truth: reproduce the claim in a render
+  first, and ask which view showed it.
+- **Stray top-level layers carrying artwork names are the signature of a botched
+  placement.** Measured on one page: 27 top-level children = 23 boards + 4 stray
+  icon vectors floating above a board, centred over an empty icon slot. The
+  inventory's stray count (previous section) catches them before extraction
+  mistakes them for content.
+- **Icon layers are component instances inside a layout wrapper.** An icon-slot
+  frame holds one instance of an icon component wrapping a single vector path;
+  the slot frame is a wrapper, not artwork. Stroke-only artwork reads as no-fill:
+  a filled icon inside a stroke-only language is suspect — a programmatic create
+  pass left a default fill, not design intent.
+- **A shaved icon edge can be mis-centred artwork under a clipping slot, not an
+  extraction target.** Measured on one menu column: 12 icon component mains (clip
+  on) carried their single path vector offset up to ~4.7 px from centre, so the
+  centre-aligned stroke protruded and the slot clip cut it while every geometry
+  field still read healthy. Detection: worst-side overflow of (path bbox +
+  stroke weight / 2) against the instance box; positive = clipped. Measure that
+  overflow before extracting icon geometry — a clipped stroke is a design defect
+  to report, not a value to copy.
+- **Vertex and segment counts are no proof that a path renders whole.** One icon
+  path reporting 32 vertices over 20 segments exported as fragments (a blob plus
+  disconnected ticks). Render before trusting geometry fields.
+- **The reviewed view is the exported render, not the app canvas.** In-document
+  screenshots of dark strokes on a transparent background are black-on-black, and
+  transparent frames as render root show misleading interiors; crop-zoom the
+  exported board (3–6×, nearest) — the view operators review — before claiming an
+  icon is or is not cut off.
 
 ## Bindings — the rules that hold
 
