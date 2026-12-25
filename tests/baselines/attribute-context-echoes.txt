@@ -58,7 +58,6 @@ extensions/default-design/components/essay-section-head.php [class] $bodyClass ?
 extensions/default-design/components/head.php [dir] $isRtl ? 'rtl' : 'ltr'
 extensions/default-design/components/header.php [class] isActiveNav($path, $navUri, $basePath) ? 'active' : ''
 extensions/default-design/templates/events.php [class] $i === 0 ? ' collection-card--featured' : ''
-extensions/default-design/templates/landing.php [class] $rowKey === $lastKey ? ' landing-table-row-last' : ''
 extensions/default-design/templates/news.php [class] $i === 0 ? ' collection-card--featured' : ''
 extensions/default-design/templates/portfolio.php [class] $i === 0 ? ' collection-card--featured' : ''
 extensions/default-design/components/entry-pagination.php [aria-label] __('pagination-newer')

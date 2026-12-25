@@ -104,6 +104,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **The starter design's commerce demo surface leaves with it — three product templates, the dead `/product`+`/products` footer links, the header nav entry, two back links, eight commerce translation keys and three orphaned CSS rules go; the design ships 13 templates** (issue #388).
 
 ### Changed
+- **The landing page is rebuilt against the measured design source — the board's section order, copy and geometry become the shipped defaults, the panel mockup renders the board's clipped state, and a CTA with no URL stays stripped until an operator sets one** (DES-19; issue #682).
 - **Limiter and HTTP-layer MCP refusals answer the ONE envelope — `errors` rides beside `rate_limit`/`retryAfter`, MCP 429 carries its headers, JSON-RPC keeps its normed envelope, and a source gate keeps the family closed** (PRD-06; issues #578, #616).
 - **Ratchet prose names the ledger files as the carriers of their counts, the five guide stamps are re-taken at this revision, and quoted counts found never to have measured true are retired from prose** (QUALITY-87; issue #486).
 - **The editor-facing docs catch the shipped features: the user guide now explains the scheduled badge and the presence banner / Take over, features.md gains the presence row, and the field-type and extension inventories are re-counted (19 types, eight packages)** (QUALITY-86; issue #484).
