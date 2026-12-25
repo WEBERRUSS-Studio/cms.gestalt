@@ -6,12 +6,13 @@ which traps turn a measured value into a wrong render. The pipeline itself
 source-agnostic — this file is what differs.
 
 > **Verified against:** measurements from 2026-11 (design-side read discipline and
-> binding mechanics) and the to-code passes of the same month (font metrics,
-> export→diff, verification). **Tool behaviour moves with app updates:** when a
-> rule below contradicts the current `list_commands`/schema output, re-measure and
-> update this line — do not trust the file blindly. The tool namespace is
-> discovered (`search` over the connected MCP tools), never hardcoded: the server
-> id has changed before.
+> binding mechanics), the to-code passes of the same month (font metrics,
+> export→diff, verification) and a 2026-12-25 pass on a 23-board panel design file
+> (page inventory, binding-coverage audit, render delivery). **Tool behaviour moves
+> with app updates:** when a rule below contradicts the current `list_commands`/schema
+> output, re-measure and update this line — do not trust the file blindly. The tool
+> namespace is discovered (`search` over the connected MCP tools), never hardcoded:
+> the server id has changed before.
 
 ## Read discipline — project, never dump
 
@@ -89,6 +90,28 @@ source-agnostic — this file is what differs.
   breakpoint typography is whatever the mobile text node reports, and the token
   override list in the media query is exactly that set.
 
+## Page inventory & render delivery (measured 2026-12-25)
+
+- **Count boards from the live tree, never from a previous claim or an existing
+  delivery index.** A page's top level carries everything on it — boards plus
+  anything else: measured 27 top-level children on one screens page = 23 screen
+  boards + 4 loose icon vectors. Three different board counts had been circulating
+  for that page (a claim of 24, a stale index listing 22, the tree saying 23);
+  only the walk is the count. A full walk needed `depth: 64` and an 8 MiB byte cap
+  for 3,875 nodes — budget the cap before the walk, and check the walked node count
+  against the tree's own child counts.
+- **Board PNG exports:** one file per board, validated by file magic + dimensions
+  (measured: 23 files, all 1440×900), written inside the app's permitted project
+  folder — export targets outside it are refused (`automation path rejected: … is
+  outside the folders that may be written: …`).
+- **The delivery set** is per-board PNGs + contact sheet + an index listing every
+  board; back up the previous set before overwriting anything.
+- **Verify the delivery, do not assume it:** file count at the target, SHA-256 of
+  every delivered file equal to its export's, index listing every board. "The
+  server answered" is not verification.
+- **An export-only pass does not save:** the app exports the current unsaved state;
+  a dirty document is not a reason to persist edits that are not yours.
+
 ## Bindings — the rules that hold
 
 - Number variables bind as **pixels**: a bound `0.9` at `lineHeight` means 0.9 px.
@@ -109,6 +132,21 @@ source-agnostic — this file is what differs.
   bind by id — name resolution is the fragile leg.
 - Re-running a paint sweep is idempotent and cheap; after a crash, re-run and let
   already-bound slots read as skipped.
+- **`variable.suggest` is a candidate finder, not a coverage metric** — it suggests
+  for every literal value, zero-valued properties included (measured: 10,643
+  suggestions on one 23-board page; a `gap: 0` proposed as an unrelated offset
+  variable; 7,623 of 35,238 matches merely "nearest"). Coverage is a walk: read
+  `boundVariables` against the literal carriers (`fills`, `strokes`,
+  `cornerRadius`, the `layout` object, the typography fields) and count bound vs
+  literal per category and per board. Measured baseline on that page: 33 % of nodes
+  carried ≥ 1 binding; fills 53 %, strokes 18 %, corner radius 46 %, gap 11 %,
+  padding 7 % bound. Report per board — the average hides where the literals are.
+- **Node-level literal typography is not a missing-variable verdict when text
+  styles exist.** One file carried 20 text styles (17 bound to variables) while its
+  page's 1,127 text nodes reported no style assignment — every node read direct
+  values. The styles may be genuinely unapplied, or the read does not surface the
+  assignment on those nodes: measure which before calling typography unwired, and
+  report the gap — never a verdict from one unread path.
 
 ## Chrome the design does not model
 
