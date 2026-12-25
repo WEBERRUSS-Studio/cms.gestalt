@@ -8,7 +8,8 @@ source-agnostic — this file is what differs.
 > **Verified against:** measurements from 2026-11 (design-side read discipline and
 > binding mechanics), the to-code passes of the same month (font metrics,
 > export→diff, verification) and a 2026-12-25 pass on a 23-board panel design file
-> (page inventory, binding-coverage audit, render delivery). **Tool behaviour moves
+> (page inventory, binding-coverage audit, render delivery, icon-artwork
+> placement claims). **Tool behaviour moves
 > with app updates:** when a rule below contradicts the current `list_commands`/schema
 > output, re-measure and update this line — do not trust the file blindly. The tool
 > namespace is discovered (`search` over the connected MCP tools), never hardcoded:
@@ -111,6 +112,24 @@ source-agnostic — this file is what differs.
   server answered" is not verification.
 - **An export-only pass does not save:** the app exports the current unsaved state;
   a dirty document is not a reason to persist edits that are not yours.
+
+## Icon artwork & placement claims (measured 2026-12-25)
+
+- **A placement claim from a canvas view must be checked against layer renders
+  before you mutate anything.** A reported cut-off icon did not reproduce in any
+  export or single-layer render at several scales; the view that showed it was a
+  viewport artefact. Exports render the truth: reproduce the claim in a render
+  first, and ask which view showed it.
+- **Stray top-level layers carrying artwork names are the signature of a botched
+  placement.** Measured on one page: 27 top-level children = 23 boards + 4 stray
+  icon vectors floating above a board, centred over an empty icon slot. The
+  inventory's stray count (previous section) catches them before extraction
+  mistakes them for content.
+- **Icon layers are component instances inside a layout wrapper.** An icon-slot
+  frame holds one instance of an icon component wrapping a single vector path;
+  the slot frame is a wrapper, not artwork. Stroke-only artwork reads as no-fill:
+  a filled icon inside a stroke-only language is suspect — a programmatic create
+  pass left a default fill, not design intent.
 
 ## Bindings — the rules that hold
 
