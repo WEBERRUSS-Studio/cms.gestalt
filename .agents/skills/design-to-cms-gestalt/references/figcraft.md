@@ -130,6 +130,22 @@ source-agnostic — this file is what differs.
   the slot frame is a wrapper, not artwork. Stroke-only artwork reads as no-fill:
   a filled icon inside a stroke-only language is suspect — a programmatic create
   pass left a default fill, not design intent.
+- **A shaved icon edge can be mis-centred artwork under a clipping slot, not an
+  extraction target.** Measured on one menu column: 12 icon component mains (clip
+  on) carried their single path vector offset up to ~4.7 px from centre, so the
+  centre-aligned stroke protruded and the slot clip cut it while every geometry
+  field still read healthy. Detection: worst-side overflow of (path bbox +
+  stroke weight / 2) against the instance box; positive = clipped. Measure that
+  overflow before extracting icon geometry — a clipped stroke is a design defect
+  to report, not a value to copy.
+- **Vertex and segment counts are no proof that a path renders whole.** One icon
+  path reporting 32 vertices over 20 segments exported as fragments (a blob plus
+  disconnected ticks). Render before trusting geometry fields.
+- **The reviewed view is the exported render, not the app canvas.** In-document
+  screenshots of dark strokes on a transparent background are black-on-black, and
+  transparent frames as render root show misleading interiors; crop-zoom the
+  exported board (3–6×, nearest) — the view operators review — before claiming an
+  icon is or is not cut off.
 
 ## Bindings — the rules that hold
 
