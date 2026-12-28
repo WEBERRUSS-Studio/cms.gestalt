@@ -107,9 +107,10 @@ describe("/trash route module", () => {
 		expect(ctx.pageTitle.textContent).toBe("page.access_denied");
 		expect(ctx.safeText).toHaveBeenCalledWith(
 			ctx.contentArea,
-			"You do not have permission to access the trash.",
+			"trash.access_denied",
 			"text-center",
 		);
+		expect(ctx.i18n.t).toHaveBeenCalledWith("trash.access_denied");
 		expect(ctx.store.loadTrash).not.toHaveBeenCalled();
 		expect(ctx.setActiveNav).not.toHaveBeenCalled();
 		expect(ctx.store.set).not.toHaveBeenCalled();

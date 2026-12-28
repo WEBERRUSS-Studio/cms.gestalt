@@ -52,6 +52,8 @@ describe("the leak wave — named sites wired, ad-hoc literals gone", () => {
 		const src = read("js/routes/trash.js");
 		expect(src).toContain('i18n.t("trash.count"');
 		expect(src).toContain('i18n.t("trash.empty_button")');
+		expect(src).toContain('i18n.t("trash.access_denied")');
+		expect(src).not.toContain("You do not have permission to access the trash.");
 		expect(src).not.toContain("item(s)");
 		expect(src).not.toContain(">Empty Trash<");
 	});
@@ -175,6 +177,7 @@ describe("the wave's keys — the catalog carries them in both languages", () =>
 		"confirm.delete_entry",
 		"trash.count",
 		"trash.empty_button",
+		"trash.access_denied",
 		"trash.deleted_at",
 		"trash.deleted_by",
 		"action.restore",
@@ -245,5 +248,18 @@ describe("the wave's keys — the catalog carries them in both languages", () =>
 		expect(
 			render("toast.empty_trash_partial", { deleted: 1, total: 3, failed: 2 }),
 		).toBe("1 von 3 Eintrag(e) gelöscht — 2 verbleiben.");
+	});
+
+	test("the trash access denial renders in both locales without a raw key", () => {
+		const { I18n } = require("../panel/js/i18n.js");
+		const render = (locale) => {
+			const translator = new I18n();
+			translator.locale = locale;
+			translator.translations = { en, de };
+			return translator.t("trash.access_denied");
+		};
+
+		expect(render("en")).toBe("You do not have permission to access the trash.");
+		expect(render("de")).toBe("Du hast keine Berechtigung, auf den Papierkorb zuzugreifen.");
 	});
 });
