@@ -14,7 +14,7 @@ nav_items: |-
   ]
 nav_cta_label: Donate
 nav_cta_url: ""
-hero_eyebrow: PHP 8.2+ · FLAT-FILE · HUMAN-LED
+hero_eyebrow: PHP 8.3+ · FLAT-FILE · HUMAN-LED
 hero_title: |-
   Built for people.
   Governed by standards.
@@ -80,7 +80,7 @@ grid_stats: |-
 stack_eyebrow: the stack
 stack_rows: |-
   [
-      {"component": "Runtime", "detail": "PHP 8.2+ (Strict Types, PSR-12)"},
+      {"component": "Runtime", "detail": "PHP 8.3+ (Strict Types, PSR-12)"},
       {"component": "Frontend", "detail": "Pure PHP / CSS / Vanilla JavaScript"},
       {"component": "Content", "detail": "Flat Files (Markdown & YAML) · Blueprint-driven"},
       {"component": "Working Model", "detail": "Human-led · Client-ready · Agent-assisted"}
