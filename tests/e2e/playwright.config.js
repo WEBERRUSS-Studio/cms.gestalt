@@ -24,7 +24,11 @@ module.exports = defineConfig({
 	outputDir: process.env.E2E_OUTPUT_DIR || "./.e2e-artifacts",
 
 	reporter: process.env.CI
-		? [["github"], ["dot"]]
+		? [
+				["github"],
+				["dot"],
+				["html", { outputFolder: "../.e2e/playwright-report", open: "never" }],
+			]
 		: [
 				["list"],
 				["html", { outputFolder: "../.e2e/playwright-report", open: "never" }],
