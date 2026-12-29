@@ -53,28 +53,9 @@ fields:
     type: text
     label: Secondary-Button (URL)
 
-  _loop:
-    type: section
-    label: Continuous Loop
-  loop_eyebrow:
-    type: text
-    label: Eyebrow
-  loop_title:
-    type: textarea
-    label: Headline (Zeilenumbrüche wie im Design)
-  loop_lead:
-    type: textarea
-    label: Lead
-  loop_cards:
-    type: structure
-    label: Karten (Titel + Text)
-    fields:
-      title: { type: text, label: Titel }
-      text:  { type: text, label: Text }
-
   _client:
     type: section
-    label: Client Empowerment
+    label: Client-Ready
   client_eyebrow:
     type: text
     label: Eyebrow
@@ -91,26 +72,19 @@ fields:
       title: { type: text, label: Titel }
       text:  { type: text, label: Text }
 
-  _core:
+  _loop:
     type: section
-    label: Core Infrastructure
-  core_eyebrow:
+    label: Design ↔ Code
+  loop_eyebrow:
     type: text
     label: Eyebrow
-  core_title:
-    type: text
-    label: Headline
-  core_text:
+  loop_title:
     type: textarea
-    label: Text
-  core_note:
-    type: text
-    label: Schluss-Zeile
-
-  _features:
-    type: section
-    label: Feature-Karten
-  feature_cards:
+    label: Headline
+  loop_lead:
+    type: textarea
+    label: Lead
+  loop_cards:
     type: structure
     label: Karten (Titel + Text)
     fields:
@@ -119,38 +93,70 @@ fields:
 
   _agentic:
     type: section
-    label: Agentic Orchestration
+    label: Agentic Co-Pilot
   agentic_eyebrow:
     type: text
     label: Eyebrow
   agentic_title:
-    type: text
-    label: Headline
-  agentic_p1:
     type: textarea
-    label: Absatz 1
-  agentic_p2:
+    label: Headline (Zeilenumbrüche wie im Design)
+  agentic_lead:
     type: textarea
-    label: Absatz 2
+    label: Lead
   agentic_cta_label:
     type: text
     label: Button (Label)
   agentic_cta_url:
     type: text
     label: Button (URL)
+  agentic_principles:
+    type: structure
+    label: Prinzip-Karten (Titel + Text)
+    fields:
+      title: { type: text, label: Titel }
+      text:  { type: text, label: Text }
 
-  _ext:
+  _core:
     type: section
-    label: Modularity
-  ext_eyebrow:
+    label: The Skeleton
+  core_eyebrow:
     type: text
     label: Eyebrow
-  ext_title:
+  core_title:
     type: text
     label: Headline
-  ext_text:
+  core_text:
     type: textarea
-    label: Text
+    label: Lead
+  core_pillars:
+    type: structure
+    label: Pillar-Karten (Titel + Text)
+    fields:
+      title: { type: text, label: Titel }
+      text:  { type: text, label: Text }
+
+  _features:
+    type: section
+    label: Low Latency
+  features_eyebrow:
+    type: text
+    label: Eyebrow
+  features_title:
+    type: textarea
+    label: Headline
+  features_closing:
+    type: textarea
+    label: Schluss-Absatz
+
+  _grid:
+    type: section
+    label: Latency-Stats
+  grid_stats:
+    type: structure
+    label: Stats (Titel + Text)
+    fields:
+      title: { type: text, label: Titel }
+      text:  { type: text, label: Text }
 
   _stack:
     type: section
