@@ -9,7 +9,7 @@ source-agnostic — this file is what differs.
 > binding mechanics), the to-code passes of the same month (font metrics,
 > export→diff, verification) and a 2026-12-25 pass on a 23-board panel design file
 > (page inventory, binding-coverage audit, render delivery, icon-artwork
-> placement claims, icon-audit-closure reads). **Tool behaviour moves
+> placement claims, icon-audit-closure reads, icon-provenance reads). **Tool behaviour moves
 > with app updates:** when a rule below contradicts the current `list_commands`/schema
 > output, re-measure and update this line — do not trust the file blindly. The tool
 > namespace is discovered (`search` over the connected MCP tools), never hardcoded:
@@ -166,6 +166,16 @@ source-agnostic — this file is what differs.
   nearest). If the new set is byte-identical to the previous delivery, the
   delivery refresh changes nothing: no backup/copy/verify cycle, and the
   changed-tiles statement is "0 of N".
+- **The icon library a file appears to use is not necessarily native.** The design
+  tool ships built-in icon libraries (queryable at runtime, downloading
+  user-gated); an icon set in a file matching a popular open-source set may be
+  imported geometry. Read the component's vector paths as the glyph source of
+  truth — do not infer the set from a library-adjacent name.
+- **Icon artwork lives inside component mains, their variants and instance
+  chains, not in loose frames.** The same icon layer resolves from a component
+  set's variant mains (each variant carries its own copy of the child) and from
+  instance override chains; an inventory that walks only loose top-level frames
+  under-counts. Walk instances and mains.
 
 ## Bindings — the rules that hold
 
