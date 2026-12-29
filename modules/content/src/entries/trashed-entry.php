@@ -458,14 +458,7 @@ class TrashedEntry
             foreach (scandir($collectionTrashDir) as $metadataFile) {
                 if (str_ends_with($metadataFile, '.trash.json')) {
                     $metadataPath = $collectionTrashDir . '/' . $metadataFile;
-                    $raw = @file_get_contents($metadataPath);
-                    if ($raw === false) {
-                        continue;
-                    }
-                    $data = json_decode($raw, true);
-                    if (!$data || !isset($data['filename'])) {
-                        continue;
-                    }
+                    $data = self::readMetadata($metadataPath);
 
                     // Verify both metadata and content file integrity
                     $basename = basename($metadataFile, '.trash.json');
@@ -500,19 +493,39 @@ class TrashedEntry
         $trashBase = CONTENT_TRASH_DIR;
         $metadataPath = $trashBase . '/' . $collectionName . '/' . basename($filename) . '.trash.json';
 
-        if (!file_exists($metadataPath)) {
+        if (!file_exists($metadataPath) && !is_link($metadataPath)) {
             return null;
         }
 
+        return self::fromArray(self::readMetadata($metadataPath));
+    }
+
+    /**
+     * Read and validate one metadata record before it can be presented as a
+     * trashed entry. Broken records are errors, not evidence of an empty trash.
+     *
+     * @return array<string, mixed>
+     */
+    private static function readMetadata(string $metadataPath): array
+    {
         $raw = @file_get_contents($metadataPath);
         if ($raw === false) {
             throw new \RuntimeException('Cannot read trash metadata file: ' . $metadataPath);
         }
-        $data = json_decode($raw, true);
-        if (!$data || !isset($data['filename'])) {
-            return null;
+
+        try {
+            $data = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $error) {
+            throw new \RuntimeException('Cannot decode trash metadata file: ' . $metadataPath, 0, $error);
         }
 
-        return self::fromArray($data);
+        if (!is_array($data)) {
+            throw new \RuntimeException('Trash metadata must be a JSON object: ' . $metadataPath);
+        }
+        if (!isset($data['filename']) || !is_string($data['filename']) || $data['filename'] === '') {
+            throw new \RuntimeException('Trash metadata is missing filename: ' . $metadataPath);
+        }
+
+        return $data;
     }
 }

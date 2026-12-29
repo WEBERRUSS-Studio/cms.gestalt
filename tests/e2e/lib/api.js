@@ -32,19 +32,33 @@ function makeApi(ctx) {
 			return { res, status: res.status(), body: await json(res) };
 		},
 		async post(url, data, options = {}) {
-			const headers = { ...(options.headers || {}) };
-			if (!options.noCsrf) {
-				headers["X-CSRF-Token"] = options.token ?? (await ctx.csrfToken());
-			}
-			const res = await ctx.post(url, { data, headers });
-			return { res, status: res.status(), body: await json(res) };
+			return mutate(ctx, "post", url, data, options);
 		},
 		async del(url, data, options = {}) {
-			const headers = { "X-CSRF-Token": options.token ?? (await ctx.csrfToken()) };
-			const res = await ctx.delete(url, { data, headers });
-			return { res, status: res.status(), body: await json(res) };
+			return mutate(ctx, "delete", url, data, options);
 		},
 	};
+}
+
+/** Send a mutation, recovering one automatically fetched token after a 419. */
+async function mutate(ctx, method, url, data, options) {
+	const headers = { ...(options.headers || {}) };
+	const automaticCsrf = !options.noCsrf && options.token === undefined;
+	if (!options.noCsrf) {
+		headers["X-CSRF-Token"] = options.token ?? (await ctx.csrfToken());
+	}
+
+	let res = await ctx[method](url, { data, headers });
+	if (automaticCsrf && res.status() === 419) {
+		const issued = res.headers?.get("X-CSRF-Token") || "";
+		const retryHeaders = {
+			...headers,
+			"X-CSRF-Token": issued || (await ctx.csrfToken()),
+		};
+		res = await ctx[method](url, { data, headers: retryHeaders });
+	}
+
+	return { res, status: res.status(), body: await json(res) };
 }
 
 async function json(res) {
