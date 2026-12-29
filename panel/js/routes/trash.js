@@ -43,7 +43,7 @@ export function register(router, ctx) {
 			pageTitle.textContent = i18n.t("page.access_denied");
 			safeText(
 				contentArea,
-				"You do not have permission to access the trash.",
+				i18n.t("trash.access_denied"),
 				"text-center",
 			);
 			return;
