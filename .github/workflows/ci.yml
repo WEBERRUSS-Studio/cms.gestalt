@@ -237,6 +237,8 @@ jobs:
           path: |
             tests/e2e/.e2e-artifacts/
             tests/.e2e/playwright-report/
+          if-no-files-found: error
+          include-hidden-files: true
           retention-days: 7
 
   secret-scan:

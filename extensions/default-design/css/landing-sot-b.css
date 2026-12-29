@@ -1,27 +1,103 @@
-/* ---- Core (padding-top 40, kein Rahmen) ---- */
+/* ---- Agentic (copy 560 + principles fill 736, gap 8) ---- */
+.landing-agentic-copy {
+	width: var(--ld-col-agentic);
+	max-width: 100%;
+	display: flex;
+	flex-direction: column;
+	gap: 12px; /* Board: title-Ende 2378 -> body 2390 -> cta 2490 */
+}
+.landing-agentic-copy .landing-eyebrow {
+	/* Board: eyebrow→h2 = 12 — das Flex-Gap trägt ihn; keine eigene Margin
+	   (mb 12 + gap 12 ergäbe 24). */
+	margin-bottom: 0;
+}
+.landing-agentic-copy .landing-h2 {
+	margin-bottom: 0;
+}
+.landing-agentic-copy .landing-cta-row {
+	margin-top: 0;
+}
+.landing-principles {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 8px; /* Board: 2332 -> 2340 */
+}
+.landing-principle {
+	border: 1px solid var(--ld-ink);
+	border-radius: 12px;
+	padding: 16px 12px;
+	background: var(--ld-bg);
+	box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.2);
+}
+
+/* ---- Core (pad 40/32/64/32; Board: eyebrow mb8, h2 mb24, lead mb24,
+   Pillars — keine uniforme Flex-Gaps) ---- */
 .landing section.landing-core {
 	padding: 40px var(--ld-gutter) 64px;
+	display: flex;
+	flex-direction: column;
+}
+.landing-core .landing-h2 {
+	margin-bottom: 24px; /* Board: head-Ende 2712 -> row 2736 */
 }
 .landing-core-copy {
 	width: 549px;
 	max-width: 100%;
-	margin-top: 24px; /* Board: head-Ende 2267 -> row 2291 */
+	margin-bottom: 24px; /* Board: lead-Ende 2802 -> pillars 2826 */
 }
-.landing-core-copy .landing-lead + .landing-lead {
-	margin-top: 16px; /* Board: t2-Ende 2379 -> t3 2395 */
+.landing-pillars {
+	display: flex;
+	gap: 24px; /* Board: 358-334 */
+	/* Board: jede Karte ihre eigene Höhe (extensions 112, rest 94) —
+	   kein Stretch auf die höchste. */
+	align-items: flex-start;
+}
+.landing-pillar {
+	flex: 1;
+	min-width: 0;
+	border: 1px solid var(--ld-ink);
+	border-radius: 12px;
+	padding: 16px 12px;
+	background: var(--ld-bg);
+	box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.2);
 }
 
-/* ---- Features (4 Karten 326, bottom-aligned texts) ---- */
-.landing section.landing-features {
-	padding: 24px var(--ld-gutter);
+/* ---- Features (head 400 + body fill, bottom-aligned, closing 640) ---- */
+.landing-features-inner {
+	display: flex;
+	gap: 48px; /* Board: head-Ende 3185 -> body 480er-Spalte */
+	align-items: flex-end; /* Board crossAlign max: beide enden 3185 */
+}
+.landing-features-head {
+	flex: 0 0 var(--ld-col-features-head);
+	max-width: 100%;
+}
+.landing-features-head .landing-h2 {
+	margin-bottom: 0;
+}
+.landing-features-body {
+	flex: 1;
+	min-width: 0;
+}
+.landing-features-body .landing-lead {
+	width: var(--ld-col-features-body);
+	max-width: 100%;
+}
+
+/* ---- Features-Grid (4 Stats 326, row pad 24/0, Border top+bottom) ---- */
+.landing section.landing-features-grid {
+	padding: 0 var(--ld-gutter);
 	border-top: 1px solid var(--ld-line);
 	border-bottom: 1px solid var(--ld-line);
 }
-.landing-features-row {
+.landing-features-grid-row {
 	display: flex;
 	gap: 24px; /* Board: 382-358 */
+	padding: 24px 0; /* Board: row pad[24,0,24,0] */
 }
-.landing-feature {
+.landing-stat {
 	flex: 1;
 	min-width: 0;
 	min-height: 118px;
@@ -30,62 +106,17 @@
 	padding: 16px 12px;
 	display: flex;
 	flex-direction: column;
+	justify-content: space-between; /* Board: texts bottom-aligned */
 	background: var(--ld-bg);
-}
-.landing-feature .landing-card-text {
-	margin-top: auto;
-	padding-top: 12px;
+	box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.2);
 }
 
-/* ---- Agentic (copy 560, eyebrow-gap 12, padding-bottom 140 wie gemessen) ---- */
-.landing-agentic-copy {
-	width: var(--ld-col-agentic);
-	max-width: 100%;
-}
-.landing-agentic-copy .landing-eyebrow {
-	margin-bottom: 12px; /* Board: t0-Ende 2732 -> t1 2744 */
-}
-.landing-agentic-copy .landing-lead + .landing-lead {
-	margin-top: 16px;
-}
-.landing-agentic-copy .landing-lead:first-of-type {
-	margin-top: 12px; /* Board: t1-Ende 2790 -> body 2802 */
-}
-.landing-agentic-copy .landing-cta-row {
-	margin-top: 12px; /* Board: t3-Ende 3016 -> cta-row 3028 */
-}
-.landing section.landing-agentic {
-	padding-top: 77px; /* Board: copy-Start 2727 = Sektions-Start 2649 + 1 + 77 */
-	padding-bottom: 140px; /* Board: copy-Ende 3062 -> Sektions-Ende 3202 */
-}
-
-/* ---- Extensibility (#F5F5F5, head 400 + body 640 bottom-aligned) ---- */
-.landing section.landing-ext {
-	background: var(--ld-mute);
-}
-.landing-ext-inner {
-	display: flex;
-	gap: 48px; /* Board: head-Ende 432 -> body 480 */
-	align-items: flex-end; /* Board: beide enden 3385 */
-}
-.landing-ext-head {
-	flex: 0 0 var(--ld-col-ext-head);
-	max-width: 100%;
-}
-.landing-ext-head .landing-h2 {
-	margin-bottom: 0;
-}
-.landing-ext-body {
-	flex: 0 0 var(--ld-col-ext-body);
-	max-width: 100%;
-}
-
-/* ---- Stack (table 859, rows 35, letzte 53 wie gemessen) ---- */
+/* ---- Stack (table 859 links, rows mit Border-bottom inkl. der letzten) ---- */
 .landing section.landing-stack {
 	background: var(--ld-mute);
 }
 .landing-stack .landing-eyebrow {
-	margin-bottom: 24px; /* Board: t0-Ende 3532 -> table 3556 */
+	margin-bottom: 24px; /* Board: t0-Ende 3500 -> table 3524 */
 }
 .landing-table {
 	width: var(--ld-table-w);
@@ -94,22 +125,16 @@
 	border-radius: 8px;
 	background: var(--ld-bg);
 	overflow: hidden;
+	box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.15);
 }
 .landing-table-row {
-	display: flex;
+	display: grid;
+	grid-template-columns: 1fr 1fr; /* Board: 2 x 400.5 + gap 24 + pad 32 */
+	column-gap: 24px;
 	border-bottom: 1px solid var(--ld-line);
 }
 .landing-table-row:last-child {
-	border-bottom: 0;
-}
-.landing-table-row > :first-child {
-	flex: 0 0 441px; /* Board: Spalte 2 startet rel 441 */
-	padding: 0 16px;
-	max-width: 100%;
-}
-.landing-table-row > :last-child {
-	flex: 1;
-	min-width: 0;
+	border-bottom: 1px solid var(--ld-line); /* Board: letzte Row behält ihre Linie (y3710) */
 }
 .landing-table-head {
 	background: var(--ld-mute);
@@ -119,27 +144,26 @@
 	font-weight: 700;
 	text-transform: uppercase;
 }
-.landing-table-head > :first-child,
-.landing-table-head > :last-child {
+.landing-table-head > span {
 	padding-top: 8px; /* Board: head-row 28h = 8 + 11 + 8 + Border 1 */
 	padding-bottom: 8px;
 }
 .landing-table-cell {
+	font-weight: 400;
 	font-size: 14px;
-	line-height: 130%;
-	letter-spacing: -0.5px;
-	padding: 8px 16px; /* Board: row 35h = 8 + 18.2 + 8 + Border 1 */
-}
-.landing-table-row-last .landing-table-cell {
-	min-height: 53px; /* Board: letzte Row 53h (wie gemessen) */
-	display: flex;
-	align-items: center;
+	line-height: var(--ld-card-lh); /* Board: Zellen-Box 18px (Row 35 = 8+18+8+1) */
+	letter-spacing: var(--ld-card-ls);
+	padding: 8px 16px; /* Board: row 35h = 8 + 18 + 8 + Border 1 */
 }
 
 /* ---- CTA (schwarz, copy 640, actions rechts zentriert) ---- */
 .landing section.landing-cta {
 	background: var(--ld-ink);
 	color: var(--ld-bg);
+	/* Board-Frame 226 (SOT-Tabelle §1); die Textknoten summieren 225.4 —
+	   FigCraft rundet seine eigene Box auf. Gleiches Muster wie der Hero
+	   (Board-Framenhöhe als min-height). */
+	min-height: 226px;
 }
 .landing-cta-inner {
 	display: flex;
@@ -156,10 +180,10 @@
 	font-size: 11px;
 	line-height: 11px;
 	letter-spacing: 0.33px;
-	margin-bottom: 8px; /* Board: t0-Ende 3953 -> t1 3961 */
+	margin-bottom: 8px; /* Board: t0-Ende 3851 -> t1 3859 */
 }
 .landing-cta-copy .landing-h2-s {
-	margin-bottom: 16px; /* Board: t1-Ende 4001 -> t2 4017 */
+	margin-bottom: 16px; /* Board: t1-Ende 3899 -> t2 3915 */
 }
 .landing-cta-copy .landing-lead {
 	font-weight: 300;
@@ -177,7 +201,7 @@
 	color: var(--ld-ink);
 }
 
-/* ---- Footer (61h, row 12h zentriert) ---- */
+/* ---- Footer (61h, row 12h zentriert; Separatoren wie Board-Text) ---- */
 .landing-footer {
 	border-top: 1px solid var(--ld-line);
 	background: var(--ld-bg);
@@ -200,13 +224,18 @@
 }
 .landing-footer-links {
 	display: flex;
-	gap: 8px;
 	white-space: nowrap;
 }
+/* Board: ein Text-Run "Documentation  ·  Plugins  ·  Changelog  ·  License" —
+   der Separator hängt am folgenden Link (2 Leerzeichen je Seite, 12px MM). */
+.landing-footer-links a:not(:first-child)::before {
+	content: "·";
+	margin: 0 7px;
+}
 
-/* ---- Responsive: Mobile-Board (390) — Tokens aus design/tokens.from-figcraft.css
-   [data-space/type=mobile]: section-y 40, section-x 20, display 32/32,
-   lead 14/22, heading-l 22/28. Detail-Messung folgt im Verifikations-Schritt. ---- */
+/* ---- Responsive: Mobile — das Board trägt KEIN passendes Mobile-Frame für
+   diesen SOT (die /size=mobile-Varianten gehören zu einer anderen Iteration,
+   Befund M4); media-query-Pfad skaliert die Desktop-Werte. ---- */
 @media (max-width: 900px) {
 	.landing {
 		--ld-gutter: 20px;
@@ -231,23 +260,26 @@
 		padding-top: 40px;
 		padding-bottom: 40px;
 	}
-	.landing section.landing-agentic {
-		padding-top: 40px;
+	.landing section.landing-client {
+		padding-bottom: 40px;
 	}
 	.landing-split,
-	.landing-ext-inner,
+	.landing-features-inner,
 	.landing-cta-inner {
 		flex-direction: column;
 		align-items: stretch;
 		gap: 32px;
 	}
 	.landing-split-head,
-	.landing-ext-head,
+	.landing-features-head,
 	.landing-cta-copy,
 	.landing-hero-copy,
 	.landing-agentic-copy {
 		flex-basis: auto;
 		width: 100%;
+	}
+	.landing-loop .landing-h2 {
+		width: auto;
 	}
 	.landing-loop-grid {
 		padding-left: 0;
@@ -256,7 +288,8 @@
 		width: 100%;
 	}
 	.landing-benefits,
-	.landing-features-row {
+	.landing-features-grid-row,
+	.landing-pillars {
 		flex-direction: column;
 	}
 	.landing-hero {
@@ -270,11 +303,8 @@
 	.landing-mock-sidebar {
 		display: none;
 	}
-	.landing-table-row > :first-child {
-		flex-basis: 40%;
-	}
-	.landing-agentic {
-		padding-bottom: 40px;
+	.landing-table-row {
+		grid-template-columns: 40% 1fr;
 	}
 	.landing-footer-row {
 		height: auto;
