@@ -491,6 +491,28 @@ final class ContentBundleEndpointsTest extends TestCase
         );
     }
 
+    // QUALITY-124: broken trash metadata is an error response, not an empty
+    // listing or a missing-entry 404. The non-debug body must not leak the
+    // metadata path carried by the model exception.
+    public function testTrashReadsReportInvalidMetadataAsAnError(): void
+    {
+        $this->write($this->dir . '/content/trash/news/hello.trash.json', '{not valid json');
+
+        $listing = $this->spawn('api/trash/index.php', 'GET', ['collection' => 'news']);
+        $this->assertSame(500, $listing['status'], json_encode($listing['body']));
+        $this->assertFalse($listing['body']['success']);
+        $this->assertSame('An internal error occurred.', $listing['body']['message']);
+        $this->assertNull($listing['body']['error']);
+        $this->assertStringNotContainsString('hello.trash.json', json_encode($listing['body']));
+
+        $show = $this->spawn('api/trash/show.php', 'GET', ['collection' => 'news', 'slug' => 'hello']);
+        $this->assertSame(500, $show['status'], json_encode($show['body']));
+        $this->assertFalse($show['body']['success']);
+        $this->assertSame('Failed to retrieve trashed entry.', $show['body']['message']);
+        $this->assertNull($show['body']['error']);
+        $this->assertStringNotContainsString('hello.trash.json', json_encode($show['body']));
+    }
+
     // ========================
     // Harness
     // ========================
