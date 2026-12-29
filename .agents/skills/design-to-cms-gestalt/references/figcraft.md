@@ -9,7 +9,7 @@ source-agnostic — this file is what differs.
 > binding mechanics), the to-code passes of the same month (font metrics,
 > export→diff, verification) and a 2026-12-25 pass on a 23-board panel design file
 > (page inventory, binding-coverage audit, render delivery, icon-artwork
-> placement claims). **Tool behaviour moves
+> placement claims, icon-audit-closure reads). **Tool behaviour moves
 > with app updates:** when a rule below contradicts the current `list_commands`/schema
 > output, re-measure and update this line — do not trust the file blindly. The tool
 > namespace is discovered (`search` over the connected MCP tools), never hardcoded:
@@ -146,6 +146,26 @@ source-agnostic — this file is what differs.
   transparent frames as render root show misleading interiors; crop-zoom the
   exported board (3–6×, nearest) — the view operators review — before claiming an
   icon is or is not cut off.
+- **Hidden layers render nothing — check visibility before a geometry shave
+  counts as a defect.** Measured: 12 action-icon instances under a nested clip
+  (28 box → 14 inner clip frame → off-centre path) measured worst-side overflow
+  of +1.4 to +1.9 px, yet every one was `visible: false`; re-centring their
+  component mains changed 23/23 board exports by zero bytes. Geometry sweeps
+  must filter on visibility; nested clips need the measurement per level; a
+  component-main fix propagates to instances (re-measure, don't assume).
+- **Degenerate bounds are not a broken render.** Five loose vectors reporting
+  width-0 / height-0 boxes rendered a complete glyph in the export; the bbox
+  field can lie (per-vector sub-bounds). Pixels are truth.
+- **A reduced node-read field list can silently drop children.** Walks requesting
+  name + bounds came back childless; the same call including type and child
+  count returned the tree. When walking, always request type and child count.
+- **Close an icon audit with a per-board sweep, and treat a byte-identical
+  export set as a no-op refresh.** Inventory icon-named layers per board, filter
+  visibility, measure worst-side overflow per nesting level against the nearest
+  clip box, pixel-crop every unique visible glyph from a fresh export (4–10×,
+  nearest). If the new set is byte-identical to the previous delivery, the
+  delivery refresh changes nothing: no backup/copy/verify cycle, and the
+  changed-tiles statement is "0 of N".
 
 ## Bindings — the rules that hold
 
