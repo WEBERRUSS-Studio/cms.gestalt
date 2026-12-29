@@ -113,7 +113,7 @@ if ($gridStats === []) {
 $stackRows = $landingItems('stack_rows');
 if ($stackRows === []) {
     $stackRows = [
-        ['component' => 'Runtime', 'detail' => 'PHP 8.2+ (Strict Types, PSR-12)'],
+        ['component' => 'Runtime', 'detail' => 'PHP 8.3+ (Strict Types, PSR-12)'],
         ['component' => 'Frontend', 'detail' => 'Pure PHP / CSS / Vanilla JavaScript'],
         ['component' => 'Content', 'detail' => 'Flat Files (Markdown & YAML) · Blueprint-driven'],
         ['component' => 'Working Model', 'detail' => 'Human-led · Client-ready · Agent-assisted'],
@@ -163,7 +163,7 @@ $landingBr = static fn (string $text): string => nl2br(e($text));
     // the nav, so activating the link moves the focus start past the nav. ?>
     <section class="landing-hero" id="main-content">
         <div class="landing-hero-copy">
-            <p class="landing-eyebrow"><?= e($landingField('hero_eyebrow', 'PHP 8.2+ · FLAT-FILE · HUMAN-LED')) ?></p>
+            <p class="landing-eyebrow"><?= e($landingField('hero_eyebrow', 'PHP 8.3+ · FLAT-FILE · HUMAN-LED')) ?></p>
             <h1 class="landing-h1"><?= $landingBr($landingField('hero_title', "Built for people.\nGoverned by standards.")) ?></h1>
             <p class="landing-lead"><?= e($landingField('hero_lead', 'cms.gestalt places the human at the center of web orchestration. Content stays editable, designs stay faithful, and agents extend the system — all on a foundation with low latency and no hidden layers.')) ?></p>
             <div class="landing-cta-row">

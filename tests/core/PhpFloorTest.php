@@ -134,6 +134,33 @@ final class PhpFloorTest extends TestCase
         }
     }
 
+    public function testTheLandingCopyPromisesTheComposerFloor(): void
+    {
+        [$major, $minor] = $this->composerFloor();
+        $paths = [
+            'extensions/default-design/templates/landing.php',
+            'content/00.landing/index.md',
+        ];
+
+        foreach ($paths as $path) {
+            $copy = (string) file_get_contents(BASE_PATH . '/' . $path);
+            preg_match_all('/PHP (\d+)\.(\d+)\+/', $copy, $hits, PREG_SET_ORDER);
+
+            $this->assertNotSame(
+                [],
+                $hits,
+                "{$path} states no PHP floor — composer requires {$major}.{$minor}+"
+            );
+            foreach ($hits as $hit) {
+                $this->assertSame(
+                    [$major, $minor],
+                    [(int) $hit[1], (int) $hit[2]],
+                    "{$path} promises PHP {$hit[1]}.{$hit[2]}+ while composer requires {$major}.{$minor}+"
+                );
+            }
+        }
+    }
+
     public function testTheFloorIsNotWiderThanWhatIsMeasured(): void
     {
         // A floor below the oldest version anything executes is a promise nobody
