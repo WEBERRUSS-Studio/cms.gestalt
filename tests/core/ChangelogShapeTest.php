@@ -35,7 +35,7 @@ final class ChangelogShapeTest extends TestCase
      * (v1.3). All are legitimate anchors for "where the detail lives".
      */
     private const REFERENCE =
-        '/(?:QUALITY|ARCH|OPR|UPDATE|FORMAT|PANELUI|GODFILE|MGD|EXIT|DEC|TASK|PILLAR|RELEASE)'
+        '/(?:QUALITY|ARCH|OPR|UPDATE|FORMAT|PANELUI|GODFILE|MGD|EXIT|DEC|TASK|PILLAR|RELEASE|REL)'
         . '-\d+'
         . '|Decisions? \d{4}'
         . '|#\d+'

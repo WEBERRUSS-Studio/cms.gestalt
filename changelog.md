@@ -9,6 +9,7 @@ The full technical history lives in Git history and the version history in the c
 The first public release is planned as `0.1.0`; it is not published yet, so this section stays `[Unreleased]` until the publish act.
 
 ### Added
+- **Generated deployment trees for new installations** — `bin/build-release.sh --deployment-dir dist/public` writes the complete tree beside the release ZIP; live content and runtime state must never be overwritten by a wholesale artifact upload (REL-11).
 - **Search results now show whether each entry is published, draft, or scheduled, so panel authors can distinguish their hits at a glance** (EDT-11; issue #620).
 - **The manifest sweep: every shipped extension's website is `https://weberruss.studio` or absent, and the author field carries the studio — the identity surface answers one way, pinned against drift** (PRD-05; issue #470).
 - **The product identity lands in one README paragraph: product `cms.gestalt`, Composer package `gestalt/cms` (kept — a package name is an ecosystem identifier, not the market name), npm `cms.gestalt` (private, dev tooling), studio `weberruss.studio`, update platform `releases.weberruss.studio`** (PRD-05; issue #470).
