@@ -33,13 +33,17 @@
 #
 # Usage:
 #   bash bin/build-release.sh [output-dir]
+#   bash bin/build-release.sh --deployment-dir
 #   bash bin/build-release.sh --deployment-dir DIR [output-dir]
+#
+# --deployment-dir without DIR uses dist/public/.
 #
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 OUT_DIR="$APP_DIR/dist"
-DEPLOY_DIR=""
+DEPLOY_DIR="$APP_DIR/dist/public"
+DEPLOY_MODE=0
 DEPLOY_PATH=""
 OUT_PATH=""
 DEPLOY_STAGE=""
@@ -47,6 +51,7 @@ DEPLOY_BACKUP=""
 
 usage() {
     echo "Usage: bash bin/build-release.sh [output-dir]" >&2
+    echo "       bash bin/build-release.sh --deployment-dir" >&2
     echo "       bash bin/build-release.sh --deployment-dir DIR [output-dir]" >&2
 }
 
@@ -119,10 +124,15 @@ cleanup() {
 }
 
 if [ "${1:-}" = "--deployment-dir" ]; then
-    [ "$#" -ge 2 ] || { usage; exit 2; }
-    DEPLOY_DIR="$2"
-    shift 2
+    DEPLOY_MODE=1
+    if [ "$#" -ge 2 ] && [[ "$2" != -* ]]; then
+        DEPLOY_DIR="$2"
+        shift 2
+    else
+        shift
+    fi
 elif [[ "${1:-}" == --deployment-dir=* ]]; then
+    DEPLOY_MODE=1
     DEPLOY_DIR="${1#*=}"
     shift
 fi
@@ -143,7 +153,7 @@ CONTROL="$(mktemp -d)"
 # The ZIP archives every file in STAGE; bookkeeping stays outside the payload.
 trap cleanup EXIT
 
-if [ -n "$DEPLOY_DIR" ]; then
+if [ "$DEPLOY_MODE" -eq 1 ]; then
     OUT_PATH="$(realpath -m -- "$OUT_DIR")"
     validate_deployment_path "$DEPLOY_DIR"
     if [ "$DEPLOY_PATH" = "$OUT_PATH" ] || [[ "$OUT_PATH" == "$DEPLOY_PATH"/* ]]; then
@@ -232,7 +242,7 @@ mkdir -p "$STAGE/content/revisions" "$STAGE/content/trash" "$STAGE/content/colle
 
 # A deployment tree must be self-contained: never copy a link to the builder's
 # filesystem into an artifact that another installation will receive.
-if [ -n "$DEPLOY_DIR" ]; then
+if [ "$DEPLOY_MODE" -eq 1 ]; then
     STAGE_SYMLINKS="$(find "$STAGE" -type l -print)"
     [ -z "$STAGE_SYMLINKS" ] || deployment_error "release stage contains a symlink: $STAGE_SYMLINKS"
 fi
@@ -303,7 +313,7 @@ installDeploymentTree() {
     fi
 }
 
-if [ -n "$DEPLOY_DIR" ]; then
+if [ "$DEPLOY_MODE" -eq 1 ]; then
     installDeploymentTree
 fi
 
@@ -314,6 +324,6 @@ rm -f "$ZIP"
 
 echo "Release: $ZIP ($(du -h "$ZIP" | cut -f1))"
 echo "SHA-256: $(sha256sum "$ZIP" | cut -d' ' -f1)"
-if [ -n "$DEPLOY_DIR" ]; then
+if [ "$DEPLOY_MODE" -eq 1 ]; then
     echo "Deployment: $DEPLOY_PATH"
 fi

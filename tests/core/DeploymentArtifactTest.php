@@ -89,12 +89,28 @@ final class DeploymentArtifactTest extends TestCase
         $this->assertDirectoryDoesNotExist($this->deployment);
     }
 
+    public function testDeploymentDirWithoutValueUsesDistPublic(): void
+    {
+        [$exit, $output] = $this->build(['--deployment-dir']);
+        $this->assertSame(0, $exit, $output);
+        $this->assertFileExists($this->deployment . '/index.php');
+        $this->assertNotSame([], glob($this->clone . '/dist/gestalt-*.zip') ?: []);
+    }
+
     public function testDeploymentModeRefusesTheSourceTreeAsOutput(): void
     {
         [$exit, $output] = $this->buildWithDeployment($this->clone . '/core');
         $this->assertNotSame(0, $exit, $output);
         $this->assertStringContainsString('unsafe deployment output', $output);
         $this->assertFileExists($this->clone . '/core/autoloader.php');
+    }
+
+    public function testDeploymentModeRefusesAnEmptyOutputOption(): void
+    {
+        [$exit, $output] = $this->build(['--deployment-dir=']);
+        $this->assertNotSame(0, $exit, $output);
+        $this->assertStringContainsString('deployment output path is empty', $output);
+        $this->assertSame([], glob($this->out . '/gestalt-*.zip') ?: []);
     }
 
     public function testDeploymentModeRefusesSymlinkTraversal(): void

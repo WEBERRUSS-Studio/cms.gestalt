@@ -142,14 +142,16 @@ From a clean source checkout, build the ZIP and the generated installation tree
 from the same validated stage:
 
 ```
-bash bin/build-release.sh --deployment-dir dist/public
+bash bin/build-release.sh --deployment-dir
 ```
 
 The ZIP is written to `dist/`; the complete installation payload is written to
 `dist/public/`. `dist/` is gitignored build output: do not edit or commit it.
-The deployment directory must be a descendant of `dist/`; an existing generated
-tree is replaced only after the new tree has been staged. The default
-`bin/build-release.sh [output-dir]` invocation still produces only the ZIP.
+`--deployment-dir` without a value uses `dist/public/`; an explicit `DIR` can
+still be supplied. Without the option, `bash bin/build-release.sh [output-dir]`
+still produces only the ZIP. The deployment directory must be a descendant of
+`dist/`; an existing generated tree is replaced only after the new tree has been
+staged.
 
 For a **new installation**, extract `dist/public/` into the intended webroot and
 configure the shipped Apache or nginx rules. For an **existing installation**,
