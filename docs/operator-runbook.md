@@ -142,7 +142,7 @@ From a clean source checkout, build the ZIP and the generated installation tree
 from the same validated stage:
 
 ```
-bin/build-release.sh --deployment-dir dist/public
+bash bin/build-release.sh --deployment-dir dist/public
 ```
 
 The ZIP is written to `dist/`; the complete installation payload is written to

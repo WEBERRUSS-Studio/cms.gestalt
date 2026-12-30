@@ -32,8 +32,8 @@
 # this host, and 90 more under content/).
 #
 # Usage:
-#   bin/build-release.sh [output-dir]
-#   bin/build-release.sh --deployment-dir DIR [output-dir]
+#   bash bin/build-release.sh [output-dir]
+#   bash bin/build-release.sh --deployment-dir DIR [output-dir]
 #
 set -euo pipefail
 
@@ -46,8 +46,8 @@ DEPLOY_STAGE=""
 DEPLOY_BACKUP=""
 
 usage() {
-    echo "Usage: bin/build-release.sh [output-dir]" >&2
-    echo "       bin/build-release.sh --deployment-dir DIR [output-dir]" >&2
+    echo "Usage: bash bin/build-release.sh [output-dir]" >&2
+    echo "       bash bin/build-release.sh --deployment-dir DIR [output-dir]" >&2
 }
 
 deployment_error() {
