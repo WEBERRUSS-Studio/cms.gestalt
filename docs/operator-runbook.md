@@ -136,6 +136,37 @@ php cli/gestalt ext:deactivate SLUG  # deactivate
 php cli/gestalt ext:remove SLUG      # remove
 ```
 
+## Generated deployment artifact
+
+From a clean source checkout, build the ZIP and the generated installation tree
+from the same validated stage:
+
+```
+bash bin/build-release.sh --deployment-dir
+```
+
+The ZIP is written to `dist/`; the complete installation payload is written to
+`dist/public/`. `dist/` is gitignored build output: do not edit or commit it.
+`--deployment-dir` without a value uses `dist/public/`; an explicit `DIR` can
+still be supplied. Without the option, `bash bin/build-release.sh [output-dir]`
+still produces only the ZIP. The deployment directory must be a descendant of
+`dist/`; an existing generated tree is replaced only after the new tree has been
+staged.
+
+For a **new installation**, extract `dist/public/` into the intended webroot and
+configure the shipped Apache or nginx rules. For an **existing installation**,
+never extract the whole artifact over it or use an unrestricted `rsync --delete`.
+Deploy only approved release/code paths and preserve `content/`, `uploads/`,
+site configuration, managed/trust flags, extension runtime state, tokens,
+caches, logs, and backups. A ZIP upload alone is not an existing-installation
+update mechanism.
+
+Back up first, verify on staging, and run the frontend/panel/API smoke checks
+plus `bin/check-public-paths.sh` on a real Apache or nginx server. Keep the
+previous artifact for rollback; rollback restores code without deleting live
+content. Site-specific overlays and intentional content migrations are separate
+operations.
+
 ## Update
 
 Managed mode gates the mutating update endpoints: the panel's update door

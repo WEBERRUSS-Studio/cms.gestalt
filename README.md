@@ -246,10 +246,18 @@ at `releases.weberruss.studio`.
 
 ## Installation
 
-1. **Deploy the files** into a web-server directory:
+1. **Build and deploy the generated artifact** from a clean source checkout:
    ```bash
-   git clone <repo-url> <your-web-root>/your-site
+   bash bin/build-release.sh --deployment-dir
    ```
+   `--deployment-dir` without a value uses `dist/public/`; without the option,
+   the build remains ZIP-only. For a **new installation**, upload and extract
+   `dist/public/` into the intended
+   web-server directory. The source checkout is development input, not the
+   deployment payload. `dist/` is generated, gitignored output: do not edit or
+   commit it. For an **existing installation**, do not extract the complete
+   artifact over it; follow the non-destructive procedure in
+   [Generated deployment artifact](docs/operator-runbook.md#generated-deployment-artifact).
 2. **Create and set permissions** for the writable directories: `content/` and `uploads/`
    ship in the tree; create `.backups/` and `.cache/` first with
    `mkdir -p .backups .cache`, then include all four when you set permissions.
