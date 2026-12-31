@@ -10,25 +10,23 @@ namespace gestalt;
  * The last gate before a downloaded release ZIP is applied to a live
  * installation. Two independent proofs must hold, in this order:
  *
- * 1. The bytes are the bytes the platform described — SHA-256 over the file,
- *    compared against the digest the platform reported for that artifact.
+ * 1. The bytes are the bytes the signed release metadata described — SHA-256
+ *    over the file, compared against the digest that metadata reported.
  * 2. The digest was published by a key this installation trusts — the
- *    platform's Ed25519 signature, verified against a key pinned in the code.
+ *    metadata's Ed25519 signature, verified against a key pinned in the code.
  *
- * The signed message is the ASCII **hex digest**, not the ZIP itself. That is
- * the platform's contract (publishing/sign.php signs `hash_file()` output), and
- * it is why a mismatch between the two digests below is fatal rather than
- * curious: the signature attests to one specific digest string.
+ * The signed message is the ASCII **hex digest**, not the ZIP itself. The
+ * release publisher signs `hash_file()` output, and a mismatch between the two
+ * digests below is fatal: the signature attests to one specific digest string.
  *
  * There is no permissive path. A missing digest, an unknown key id, an absent
  * signature or a missing sodium extension all end the same way: refused.
- * (`.agents/decisions/0032-update-channel-is-the-release-platform.md`)
  */
 class ArtifactVerifier
 {
     /**
      * @param string             $zipPath        the downloaded package
-     * @param string|null        $expectedSha256 hex digest as reported by the platform
+     * @param string|null        $expectedSha256 hex digest as reported by the signed release metadata
      * @param array|null         $signature      {key_id: string, signature: base64}
      * @param array<string,string> $trustedKeys  pinned key_id => base64 public key
      * @return array{valid: bool, message: string, sha256: string|null}
@@ -51,7 +49,7 @@ class ArtifactVerifier
 
         if (!self::isHexDigest($expectedSha256)) {
             return self::fail(
-                'The update platform reported no usable SHA-256 digest — update refused.',
+                'The release metadata reported no usable SHA-256 digest — update refused.',
                 $actual
             );
         }

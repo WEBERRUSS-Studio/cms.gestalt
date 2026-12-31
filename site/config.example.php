@@ -121,15 +121,16 @@ return [
         'channel' => 'stable',
 
         // Optional overrides (defaults come from core/version.php:
-        // CMS_UPDATE_PLATFORM_URL / CMS_UPDATE_PRODUCT_SLUG / CMS_UPDATE_TRUSTED_KEYS):
-        // 'platform_url' => 'https://releases.weberruss.studio',
-        // 'product'      => 'cms-gestalt',
-        // 'trusted_keys' => ['ws-2026-05' => 'base64-ed25519-public-key'],
+        // CMS_UPDATE_GITHUB_API_URL / CMS_UPDATE_GITHUB_REPOSITORY /
+        // CMS_UPDATE_TRUSTED_KEYS):
+        // 'github_api_url'      => 'https://api.github.com',
+        // 'github_repository'   => 'owner/repository',
+        // 'trusted_keys'        => ['ws-2026-05' => 'base64-ed25519-public-key'],
         //
-        // A license key makes the platform authorize this installation per
-        // license (private releases, entitlement channels). Public releases
-        // need none — without a key the check and the download run anonymously.
-        // 'license_key'  => 'wls_…',
+        // Public GitHub releases need no credential. For a private repository,
+        // optionally set an API token here; it is sent only to the configured
+        // API origin and is never forwarded to asset CDN redirects.
+        // 'github_token' => 'github-token',
     ],
 
     'security' => [

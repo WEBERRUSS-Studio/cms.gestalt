@@ -34,38 +34,36 @@ if (!defined('CMS_RELEASE_DATE')) {
     define('CMS_RELEASE_DATE', '2026-11-25');
 }
 
-if (!defined('CMS_UPDATE_PLATFORM_URL')) {
-    // The release platform this CMS checks for updates. Override per
-    // installation with config `update.platform_url` (staging, tests).
-    // Contract: agents/API.md in the releases.gestalt repository.
-    define('CMS_UPDATE_PLATFORM_URL', 'https://releases.weberruss.studio');
+if (!defined('CMS_UPDATE_GITHUB_API_URL')) {
+    // GitHub Releases API root. Override per installation with config
+    // `update.github_api_url` (staging, tests); remote plain HTTP is refused.
+    define('CMS_UPDATE_GITHUB_API_URL', 'https://api.github.com');
 }
 
-if (!defined('CMS_UPDATE_PRODUCT_SLUG')) {
-    // The product this installation asks about on that platform.
-    // Override with config `update.product`.
-    define('CMS_UPDATE_PRODUCT_SLUG', 'cms-gestalt');
+if (!defined('CMS_UPDATE_GITHUB_REPOSITORY')) {
+    // Repository whose published releases and assets this installation reads.
+    // Override with config `update.github_repository`.
+    define('CMS_UPDATE_GITHUB_REPOSITORY', 'WEBERRUSS-Studio/cms.gestalt');
 }
 
 if (!defined('CMS_UPDATE_TRUSTED_KEYS')) {
     // The trust anchor of the self-updater: key_id => base64 ed25519 public key.
     //
-    // An update package is applied only when its SHA-256 matches what the
-    // platform reported AND the platform's signature over that hex digest
+    // An update package is applied only when its SHA-256 matches the signed
+    // release metadata AND the metadata's signature over that hex digest
     // verifies with a key listed here (`key_id` selects the entry).
-    // `GET /api/v1/keys` is never consulted — the host that serves the bytes
-    // must not also be the one that decides which key is trustworthy.
+    // GitHub's asset host is never consulted to decide which key is trustworthy.
     //
     // EMPTY MEANS NO UPDATE IS EVER APPLIED. That is deliberate: a missing
     // anchor fails closed, it does not fall back to trusting the download
-    // (.agents/decisions/0007 and 0032). Populate it when the product's first
+    // (decision 0098). Populate it when the product's first
     // release is published:
     //
     //   1. generate a key pair — bin/generate-update-keys.php
-    //  2. register its public half on the platform (admin → Signing keys,
-    //     id `ws-YYYY-NN`) so the pipeline can sign artifacts with it;
-    //  3. keep the secret half ONLY as a CI secret of this repository, and
-    //     pin the public half here:
+    //   2. use its key id (`ws-YYYY-NN`) as UPDATE_SIGNING_KEY_ID so the
+    //      release pipeline can sign artifacts with it;
+    //   3. keep the secret half ONLY as a CI secret of this repository, and
+    //      pin the public half here:
     //
     //   define('CMS_UPDATE_TRUSTED_KEYS', ['ws-2026-05' => '<base64 public key>']);
     //

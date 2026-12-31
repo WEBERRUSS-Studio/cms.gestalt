@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace gestalt\tests\core\update;
 
-use gestalt\PlatformClient;
+use gestalt\GitHubReleasesClient;
 use gestalt\tests\TestCase;
 use gestalt\UpdateChannel;
 
@@ -33,7 +33,7 @@ class UpdateChannelTest extends TestCase
 
         return new UpdateChannel(
             $client,
-            'cms-gestalt',
+            'owner/repo',
             $currentVersion,
             $channel,
             $environment ?? ['php' => self::PHP]
@@ -91,6 +91,16 @@ class UpdateChannelTest extends TestCase
         $this->assertFalse($stable['update_available'], 'stable is current at 0.2.0');
         $this->assertTrue($beta['update_available'], 'beta sees 0.3.0-beta.1');
         $this->assertSame('0.3.0-beta.1', $beta['latest_version']);
+    }
+
+    public function testBetaAlsoSeesStableReleases(): void
+    {
+        $result = $this->channel('0.1.0', 'beta', [
+            $this->release('0.2.0', 'stable'),
+        ])->check();
+
+        $this->assertSame('0.2.0', $result['latest_version']);
+        $this->assertTrue($result['update_available']);
     }
 
     public function testHigherReleaseOfAnotherChannelIsNeverOffered(): void
@@ -190,6 +200,24 @@ class UpdateChannelTest extends TestCase
         $this->assertNull($result['latest_version']);
     }
 
+    public function testMalformedRequirementsAreNotOffered(): void
+    {
+        $result = $this->channel('0.1.0', 'stable', [
+            $this->release('0.2.0', 'stable', ['minimum_requirements' => 'php >=8.1']),
+        ])->check();
+
+        $this->assertNull($result['latest_version']);
+    }
+
+    public function testBlankRequirementIsNotOffered(): void
+    {
+        $result = $this->channel('0.1.0', 'stable', [
+            $this->release('0.2.0', 'stable', ['minimum_requirements' => ['php' => '   ']]),
+        ])->check();
+
+        $this->assertNull($result['latest_version']);
+    }
+
     public function testArtifactFieldsComeFromTheMainArtifact(): void
     {
         $result = $this->channel('0.1.0', 'stable', [
@@ -232,7 +260,7 @@ class UpdateChannelTest extends TestCase
     {
         $channel = new UpdateChannel(
             new FailingClient(),
-            'cms-gestalt',
+            'owner/repo',
             '0.1.0',
             'stable',
             ['php' => self::PHP]
@@ -264,29 +292,29 @@ class UpdateChannelTest extends TestCase
  * A platform that answers from memory. Subclassing the real client keeps the
  * production request/response parsing in the picture for everything else.
  */
-final class CachedClient extends PlatformClient
+final class CachedClient extends GitHubReleasesClient
 {
     /** @param array<int, array<string, mixed>> $releases */
     public function __construct(private readonly array $releases)
     {
-        parent::__construct('https://releases.invalid', null, 'gestalt/test');
+        parent::__construct('https://api.github.com', 'owner/repo', null, 'gestalt/test');
     }
 
-    public function publishedReleases(string $productSlug, int $limit = 50): array
+    public function publishedReleases(string $repository = '', int $limit = 50): array
     {
         return ['ok' => true, 'status' => 200, 'releases' => $this->releases, 'error' => null];
     }
 }
 
 /** A platform that does not answer. */
-final class FailingClient extends PlatformClient
+final class FailingClient extends GitHubReleasesClient
 {
     public function __construct()
     {
-        parent::__construct('https://releases.invalid', null, 'gestalt/test');
+        parent::__construct('https://api.github.com', 'owner/repo', null, 'gestalt/test');
     }
 
-    public function publishedReleases(string $productSlug, int $limit = 50): array
+    public function publishedReleases(string $repository = '', int $limit = 50): array
     {
         return [
             'ok' => false,

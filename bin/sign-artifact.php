@@ -4,24 +4,23 @@
 declare(strict_types=1);
 
 /**
- * gestalt — sign a release artifact the way the release platform stores it.
+ * gestalt — sign a release artifact for a GitHub Releases metadata asset.
  *
  * Usage: php bin/sign-artifact.php <secret-key-file> <artifact> [key-id]
  *
  *   secret-key-file  Secret key from bin/generate-update-keys.php (base64, chmod 600)
  *   artifact         The release ZIP to sign
- *   key-id           Identifier registered on the platform (default: $UPDATE_SIGNING_KEY_ID)
+ *   key-id           Identifier pinned in CMS_UPDATE_TRUSTED_KEYS (default: $UPDATE_SIGNING_KEY_ID)
  *
  * Prints one line of JSON on stdout:
  *   {"key_id":"ws-2026-05","sha256":"<hex>","signature":"<base64>"}
  *
- * The signed message is the artifact's hex SHA-256 — the platform's contract
- * (releases.gestalt `publishing/sign.php`), and the exact message
+ * The signed message is the artifact's hex SHA-256 — the exact message
  * gestalt\ArtifactVerifier verifies. Signing the ZIP bytes instead would
  * produce a signature that every installation refuses.
  *
- * Nothing about this writes to the platform; bin/publish-release.sh uploads
- * what this prints.
+ * Nothing about this writes to GitHub; bin/publish-release.sh combines this
+ * output with the release version and requirements in the `.sig.json` asset.
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -44,7 +43,7 @@ if (!function_exists('sodium_crypto_sign_detached')) {
 
 if (!is_string($keyId) || $keyId === '') {
     fwrite(STDERR, "No key id: pass it as the third argument or set UPDATE_SIGNING_KEY_ID.\n");
-    fwrite(STDERR, "The id must be the one registered on the release platform, otherwise every\n");
+    fwrite(STDERR, "The id must match the key pinned in every installation, otherwise every\n");
     fwrite(STDERR, "installation refuses the package: it selects the pinned key by id.\n");
     exit(1);
 }

@@ -365,6 +365,21 @@ class ManifestValidatorKindTest extends TestCase
         $this->assertFalse($result['valid']);
     }
 
+    public function testUpdateManifestUsesSemVerPrecedenceForTheCurrentVersion(): void
+    {
+        $stablePromotion = ManifestValidator::validateUpdateManifest(
+            ['version' => '1.0.0'],
+            '1.0.0-beta.1'
+        );
+        $preReleaseDowngrade = ManifestValidator::validateUpdateManifest(
+            ['version' => '1.0.0-beta.1'],
+            '1.0.0'
+        );
+
+        $this->assertTrue($stablePromotion['valid'], implode('|', $stablePromotion['errors']));
+        $this->assertFalse($preReleaseDowngrade['valid']);
+    }
+
     // ========================
     // Fixtures
     // ========================

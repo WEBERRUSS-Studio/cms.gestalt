@@ -21,7 +21,7 @@ use ReflectionProperty;
  *
  * The offline world is pinned per test, the QUALITY-26 lesson: site/config.php
  * is gitignored, so the ambient config is not this file's to inherit. The pin
- * makes `update.platform_url` empty — PlatformClient::fromConfig() then throws
+ * makes `update.github_api_url` empty — GitHubReleasesClient::fromConfig() then throws
  * before any socket is opened (measured: the missing-URL throw is the first
  * thing it does), so every path that reaches the platform fails fast and
  * deterministically, and every path that does NOT reach it is provable by the
@@ -44,7 +44,7 @@ class UpdateCheckBehaviourTest extends TestCase
 
         $this->savedConfig = $this->readAppConfig();
         $this->writeAppConfig(array_merge($this->savedConfig, [
-            'update' => ['enabled' => false, 'platform_url' => ''],
+            'update' => ['enabled' => false, 'github_api_url' => ''],
         ]));
 
         cache()->forget(self::CHANNEL_KEY);
@@ -63,7 +63,7 @@ class UpdateCheckBehaviourTest extends TestCase
     {
         // Seed the short-TTL channel cache as fresh. A checkForUpdates() that
         // answers from it never reaches the platform — and with the pinned
-        // empty platform_url ANY reach would answer success=false, so the
+        // empty github_api_url ANY reach would answer success=false, so the
         // payload below proves the fresh path end to end.
         $checkedAt = date('c');
         cache()->set(self::CHANNEL_KEY, [

@@ -8,7 +8,7 @@ namespace gestalt;
  * gestalt - Update Channel
  *
  * Answers one question: which release of this CMS may **this** installation
- * move to, according to the release platform?
+ * move to, according to GitHub Releases?
  *
  * The channel is a property of the release, assigned when the release is
  * published (tag `v1.3.0` → `stable`, `v1.3.0-beta.1` → `beta`) and read here
@@ -16,17 +16,15 @@ namespace gestalt;
  * meant to see the next version early. An installation never promotes itself
  * between channels; it only chooses which list to read.
  *
- * A candidate must clear three filters before it is offered, in the same order
- * the platform applies them (agents/features/F07-update-check.md there):
+ * A candidate must clear three filters before it is offered:
  *
- *   published + this channel → requirements met by this environment → newer
+ *   published + this channel (Beta also reads stable) → requirements met → newer
  *
  * "Requirements met" fails closed: a requirement this environment cannot
  * answer, or a constraint this parser cannot read, drops the candidate. The
  * alternative — installing a release that needs a newer PHP — is a broken site.
- *
- * `.agents/decisions/0032-update-channel-is-the-release-platform.md`
  */
+
 class UpdateChannel
 {
     /** Channels an installation may select. The platform knows more; they are not ours to offer. */
@@ -35,8 +33,8 @@ class UpdateChannel
     public const DEFAULT_CHANNEL = 'stable';
 
     public function __construct(
-        private readonly PlatformClient $client,
-        private readonly string $product,
+        private readonly GitHubReleasesClient $client,
+        private readonly string $repository,
         private readonly string $currentVersion,
         private readonly string $channel,
         private readonly array $environment = []
@@ -48,16 +46,16 @@ class UpdateChannel
      */
     public static function fromConfig(): self
     {
-        $product = config(
-            'update.product',
-            defined('CMS_UPDATE_PRODUCT_SLUG') ? constant('CMS_UPDATE_PRODUCT_SLUG') : 'cms-gestalt'
+        $repository = config(
+            'update.github_repository',
+            defined('CMS_UPDATE_GITHUB_REPOSITORY') ? constant('CMS_UPDATE_GITHUB_REPOSITORY') : 'WEBERRUSS-Studio/cms.gestalt'
         );
 
         $version = defined('GESTALT_VERSION') ? GESTALT_VERSION : '0.0.0';
 
         return new self(
-            PlatformClient::fromConfig(),
-            (string) $product,
+            GitHubReleasesClient::fromConfig(),
+            (string) $repository,
             (string) $version,
             self::configuredChannel(),
             ['php' => PHP_VERSION]
@@ -88,7 +86,7 @@ class UpdateChannel
     public function check(): array
     {
         $result = $this->blank();
-        $response = $this->client->publishedReleases($this->product);
+        $response = $this->client->publishedReleases($this->repository);
 
         if (!$response['ok']) {
             $result['error'] = $response['error'];
@@ -172,18 +170,23 @@ class UpdateChannel
             return false;
         }
 
-        // A release with no channel is not in the list this installation reads.
-        if (($release['channel'] ?? null) !== $this->channel) {
+        // Beta includes stable releases as well as pre-releases; stable does
+        // not include either pre-releases or any other channel.
+        $releaseChannel = $release['channel'] ?? null;
+        $channelMatches = $releaseChannel === $this->channel
+            || ($this->channel === 'beta' && $releaseChannel === 'stable');
+        if (!$channelMatches) {
             return false;
         }
 
         $requirements = $release['minimum_requirements'] ?? [];
-
-        if (is_array($requirements)) {
-            foreach ($requirements as $key => $constraint) {
-                if (!$this->requirementSatisfied((string) $key, (string) $constraint)) {
-                    return false;
-                }
+        if (!is_array($requirements)) {
+            return false;
+        }
+        foreach ($requirements as $key => $constraint) {
+            if (!is_string($constraint)
+                || !$this->requirementSatisfied((string) $key, $constraint)) {
+                return false;
             }
         }
 
@@ -209,7 +212,8 @@ class UpdateChannel
     }
 
     /**
-     * The main artifact: the first one uploaded, which is the platform's own rule.
+     * The main artifact: the first one supplied by the channel. The GitHub
+     * client reduces a release to its one canonical package.
      *
      * @param array<string, mixed> $release
      * @return array<string, mixed>|null
@@ -234,8 +238,8 @@ class UpdateChannel
      *
      * Unknown keys and unreadable constraints refuse the candidate: the
      * platform documents that a requirement this environment cannot answer is
-     * not a free pass (F07 there), and an update that runs on a PHP the release
-     * does not support is a site that answers 500.
+     * not a free pass, and an update that runs on a PHP the release does not
+     * support is a site that answers 500.
      */
     private function requirementSatisfied(string $key, string $constraint): bool
     {
@@ -245,7 +249,11 @@ class UpdateChannel
             return false;
         }
 
-        foreach (preg_split('/[,\s]+/', trim($constraint), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $part) {
+        $parts = preg_split('/[,\s]+/', trim($constraint), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if ($parts === []) {
+            return false;
+        }
+        foreach ($parts as $part) {
             if (!VersionComparator::satisfies((string) $installed, self::normalize($part))) {
                 return false;
             }
@@ -255,7 +263,7 @@ class UpdateChannel
     }
 
     /**
-     * Pad a bare constraint version to three segments: the platform writes
+     * Pad a bare constraint version to three segments: release metadata writes
      * ">=8.1", VersionComparator compares three-segment tuples.
      *
      * Exactly one constraint part arrives here (requirementSatisfied splits the

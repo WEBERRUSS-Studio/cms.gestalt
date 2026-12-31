@@ -19,7 +19,7 @@ use ReflectionProperty;
  * the check side.
  *
  * The offline world is pinned per test, the QUALITY-26 lesson: an empty
- * `update.platform_url` makes PlatformClient::fromConfig() throw before any
+ * `update.github_api_url` makes GitHubReleasesClient::fromConfig() throw before any
  * socket is opened, so a path that reaches the platform fails fast and a
  * path that does not is provable by its payload.
  */
@@ -37,7 +37,7 @@ class UpdateCheckerTest extends TestCase
 
         $this->savedConfig = $this->readAppConfig();
         $this->writeAppConfig(array_merge($this->savedConfig, [
-            'update' => ['enabled' => false, 'platform_url' => ''],
+            'update' => ['enabled' => false, 'github_api_url' => ''],
         ]));
 
         cache()->forget(self::CHANNEL_KEY);

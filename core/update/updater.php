@@ -106,12 +106,12 @@ class Updater
     }
 
     /**
-     * Ask the release platform which release this installation's channel offers.
+     * Ask the GitHub Releases which release this installation's channel offers.
      * The check side lives in UpdateChecker (QUALITY-08 split #6); the name
      * stays — every update call site reads through here.
      *
      * The answer is cached for CACHE_TTL: the panel checks on every open, and
-     * the platform rate-limits per caller.
+     * GitHub rate-limits per caller.
      *
      * @return array{
      *     success: bool,

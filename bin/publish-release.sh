@@ -1,37 +1,36 @@
 #!/usr/bin/env bash
 #
-# gestalt release publisher — build, sign, publish to the release platform.
+# gestalt release publisher — build, sign, publish to GitHub Releases.
 #
 # Usage:
 #   bin/publish-release.sh [--channel stable|beta] [--notes-file FILE] [--dry-run]
 #
-# The version comes from core/version.php, the channel from that version: a
-# pre-release (0.2.0-beta.1) is published to `beta`, anything else to `stable`.
-# Which channel a release belongs to is decided here, once, at publish time —
-# an installation only chooses which channels it reads (.agents/decisions/0032).
+# The version comes from core/version.php. A SemVer pre-release is a beta
+# release; any other version is stable. The channel is fixed by the tag.
 #
 # Required environment:
-#   RELEASE_PLATFORM_TOKEN   CI credential (`wic_…`) for the publish API
-#   UPDATE_SIGNING_KEY_FILE  path to the ed25519 secret key  ─┐ exactly one of
-#   UPDATE_SIGNING_KEY       the secret key itself (base64)  ─┘ these two
-#   UPDATE_SIGNING_KEY_ID    key id registered on the platform (ws-YYYY-NN)
+#   GITHUB_TOKEN or GH_TOKEN   token with contents:write for the repository
+#   GITHUB_REPOSITORY          owner/repository (default: WEBERRUSS-Studio/cms.gestalt)
+#   UPDATE_SIGNING_KEY_FILE    path to the ed25519 secret key  ─┐ exactly one of
+#   UPDATE_SIGNING_KEY         the secret key itself (base64)  ─┘ these two
+#   UPDATE_SIGNING_KEY_ID      key id pinned in CMS_UPDATE_TRUSTED_KEYS
 #
 # Optional environment:
-#   RELEASE_PLATFORM_URL     default https://releases.weberruss.studio
-#   UPDATE_PRODUCT           default cms-gestalt
-#   GITHUB_RUN_URL           recorded as immutable provenance on the release
+#   GITHUB_API_URL             default https://api.github.com
+#   GITHUB_RUN_URL             recorded in the release notes as provenance
 #
-# The secret key never lands in this repository and never in the artifact. It
-# exists as a CI secret and, for a manual publish, as a file outside the
-# webroot (bin/generate-update-keys.php).
+# The release contains two assets: gestalt-<version>.zip and its sibling
+# gestalt-<version>.zip.sig.json. The metadata carries the digest, key id,
+# Ed25519 signature and minimum requirements. The secret key never enters the
+# repository or either asset.
 #
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PLATFORM="${RELEASE_PLATFORM_URL:-https://releases.weberruss.studio}"
-PRODUCT="${UPDATE_PRODUCT:-cms-gestalt}"
-API="$PLATFORM/api/v1"
-TOKEN="${RELEASE_PLATFORM_TOKEN:-}"
+REPOSITORY="${GITHUB_REPOSITORY:-WEBERRUSS-Studio/cms.gestalt}"
+API="${GITHUB_API_URL:-https://api.github.com}"
+API="${API%/}"
+TOKEN="${GITHUB_TOKEN:-${GH_TOKEN:-}}"
 KEY_ID="${UPDATE_SIGNING_KEY_ID:-}"
 DRY_RUN=false
 CHANNEL_OVERRIDE=""
@@ -50,16 +49,20 @@ done
 
 fail() { echo "publish aborted: $*" >&2; exit 1; }
 
-[ -n "$TOKEN" ] || fail "RELEASE_PLATFORM_TOKEN is not set — the publish API answers only to a CI credential (wic_…)"
-[ -n "$KEY_ID" ] || fail "UPDATE_SIGNING_KEY_ID is not set — the platform key id must match the key pinned in every installation"
+[[ "$REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] \
+    || fail "GITHUB_REPOSITORY must be owner/repository"
+[ -n "$TOKEN" ] || fail "GITHUB_TOKEN (or GH_TOKEN) is not set — GitHub requires contents:write"
+[ -n "$KEY_ID" ] || fail "UPDATE_SIGNING_KEY_ID is not set — use the key id pinned in every installation"
 
 # The secret arrives either as a file or as an env value; either way it ends up
-# in a 600 file. Only a file THIS script created is deleted on the way out — a
-# key the operator passed by path outlives the run (measured on the first
-# rehearsal: the old trap unlinked the operator's real key file at exit).
+# in a 600 file. Only a file THIS script created is deleted on the way out.
 KEY_FILE=""
 KEY_FILE_OURS=false
-cleanup() { [ "$KEY_FILE_OURS" = true ] && rm -f "$KEY_FILE"; }
+cleanup() {
+    if [ "$KEY_FILE_OURS" = true ]; then
+        rm -f "$KEY_FILE"
+    fi
+}
 trap cleanup EXIT
 
 if [ -n "${UPDATE_SIGNING_KEY_FILE:-}" ]; then
@@ -70,30 +73,30 @@ elif [ -n "${UPDATE_SIGNING_KEY:-}" ]; then
     chmod 600 "$KEY_FILE"
     printf '%s' "$UPDATE_SIGNING_KEY" > "$KEY_FILE"
 else
-    fail "neither UPDATE_SIGNING_KEY_FILE nor UPDATE_SIGNING_KEY is set — an unsigned artifact is refused by the platform and by every installation"
+    fail "neither UPDATE_SIGNING_KEY_FILE nor UPDATE_SIGNING_KEY is set — an unsigned artifact is refused"
 fi
 [ -r "$KEY_FILE" ] || fail "cannot read the signing key: $KEY_FILE"
 
-# Fail before the build, not after it: a wrong key file is the most likely
-# mistake in this script and the cheapest one to catch.
 KEY_BYTES="$(php -r 'echo strlen((string) base64_decode(trim((string) file_get_contents($argv[1])), true));' "$KEY_FILE")"
 [ "$KEY_BYTES" = "64" ] || fail "$KEY_FILE is not a base64 ed25519 secret key (64 bytes after decoding) — bin/generate-update-keys.php"
 
 # ── 1. What are we publishing ───────────────────────────────────────────
 VERSION="$(php -r "require '$APP_DIR/core/version.php'; echo GESTALT_VERSION;")"
 PHP_MIN="$(sed -n 's/.*"php": *">=\([0-9.]*\)".*/\1/p' "$APP_DIR/composer.json" | head -1)"
-PHP_MIN="${PHP_MIN:-8.1}"
+PHP_MIN="${PHP_MIN:-8.3}"
 
 case "$VERSION" in
     *-*) CHANNEL="beta" ;;
     *)   CHANNEL="stable" ;;
 esac
-[ -n "$CHANNEL_OVERRIDE" ] && CHANNEL="$CHANNEL_OVERRIDE"
-
+if [ -n "$CHANNEL_OVERRIDE" ] && [ "$CHANNEL_OVERRIDE" != "$CHANNEL" ]; then
+    fail "channel is fixed by the version tag ($CHANNEL), not by --channel"
+fi
 case "$CHANNEL" in
     stable|beta) ;;
     *) fail "channel must be stable or beta, got '$CHANNEL'" ;;
 esac
+[ "$CHANNEL" = "beta" ] && PRERELEASE=true || PRERELEASE=false
 
 # ── 2. Notes: the changelog section for this version ────────────────────
 notes_from_changelog() {
@@ -117,46 +120,64 @@ else
     NOTES="$(notes_from_changelog)"
 fi
 
-# ── 3. Build and sign ──────────────────────────────────────────────────
+# ── 3. Build, sign, and write the metadata asset ────────────────────────
 BUILD_DIR="$(mktemp -d)"
-trap 'cleanup; rm -rf "$BUILD_DIR"' EXIT
+RESP_BODY=""
+trap 'cleanup; rm -rf "$BUILD_DIR"; [ -z "$RESP_BODY" ] || rm -f "$RESP_BODY"' EXIT
 bash "$APP_DIR/bin/build-release.sh" "$BUILD_DIR" > /dev/null
 
 ZIP="$(find "$BUILD_DIR" -maxdepth 1 -name 'gestalt-*.zip' | head -1)"
 [ -n "$ZIP" ] || fail "bin/build-release.sh produced no ZIP"
 FILENAME="$(basename "$ZIP")"
+METADATA="$BUILD_DIR/$FILENAME.sig.json"
 
 SIGNED="$(php "$APP_DIR/bin/sign-artifact.php" "$KEY_FILE" "$ZIP" "$KEY_ID")"
 SHA256="$(printf '%s' "$SIGNED" | php -r 'echo json_decode(stream_get_contents(STDIN), true)["sha256"] ?? "";')"
 [ -n "$SHA256" ] || fail "signing produced no digest"
 
-echo "cms-gestalt $VERSION → $CHANNEL on $PLATFORM"
+php -r '
+    $signed = json_decode(stream_get_contents(STDIN), true);
+    $metadata = [
+        "format" => 1,
+        "version" => $argv[1],
+        "artifact" => $argv[2],
+        "sha256" => $signed["sha256"],
+        "key_id" => $signed["key_id"],
+        "signature" => $signed["signature"],
+        "minimum_requirements" => ["php" => ">=" . $argv[3]],
+    ];
+    file_put_contents($argv[4], json_encode($metadata, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n");
+' "$VERSION" "$FILENAME" "$PHP_MIN" "$METADATA" < <(printf '%s' "$SIGNED")
+[ -s "$METADATA" ] || fail "signing produced no metadata asset"
+
+echo "cms-gestalt $VERSION → $CHANNEL on GitHub $REPOSITORY"
 echo "  artifact: $FILENAME ($(du -h "$ZIP" | cut -f1))"
+echo "  metadata: $(basename "$METADATA")"
 echo "  sha256:   $SHA256"
 echo "  key:      $KEY_ID"
 echo "  notes:    $(printf '%s' "$NOTES" | head -c 120 | tr '\n' ' ')…"
 
 if [ "$DRY_RUN" = true ]; then
-    echo "dry run: nothing was sent"
+    echo "dry run: no tag, release, or upload was created"
     exit 0
 fi
 
-# ── 4. The product exists? (created on first publish, 409 afterwards) ───
+# ── 4. GitHub API helpers ───────────────────────────────────────────────
 http() { # <method> <path> [json-body]
     local method="$1" path="$2" body="${3:-}"
     if [ -n "$body" ]; then
-        curl -sS -o "$RESP_BODY" -w '%{http_code}' -X "$method" "$API$path" \
-            -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+        curl -sS -o "$RESP_BODY" -w '%{http_code}' -X "$method" "$API/repos/$REPOSITORY$path" \
+            -H "Authorization: Bearer $TOKEN" -H 'Accept: application/vnd.github+json' \
+            -H 'X-GitHub-Api-Version: 2022-11-28' -H 'Content-Type: application/json' \
             --data "$body"
     else
-        curl -sS -o "$RESP_BODY" -w '%{http_code}' -X "$method" "$API$path" \
-            -H "Authorization: Bearer $TOKEN"
+        curl -sS -o "$RESP_BODY" -w '%{http_code}' -X "$method" "$API/repos/$REPOSITORY$path" \
+            -H "Authorization: Bearer $TOKEN" -H 'Accept: application/vnd.github+json' \
+            -H 'X-GitHub-Api-Version: 2022-11-28'
     fi
 }
 
-# json <dotted path> — read the last response body, e.g. `json data status`.
-# (The private-era single-key version answered "Array" for any nested path —
-# measured on the first rehearsal run.)
+# json <dotted path> — read a scalar from the last response body.
 json() {
     php -r '
         $d = json_decode(file_get_contents($argv[1]), true);
@@ -164,95 +185,80 @@ json() {
             if (!is_array($d) || !array_key_exists($key, $d)) { echo ""; exit; }
             $d = $d[$key];
         }
-        echo is_string($d) || is_numeric($d) ? (string) $d : "";' "$RESP_BODY" "$1"; }
+        if (is_bool($d)) { echo $d ? "true" : "false"; }
+        elseif (is_string($d) || is_numeric($d)) { echo (string) $d; }' "$RESP_BODY" "$1";
+}
 
 RESP_BODY="$(mktemp)"
-
-PRODUCT_CODE="$(http GET "/publish/products/$PRODUCT")"
-if [ "$PRODUCT_CODE" != "200" ]; then
-    PRODUCT_CODE="$(http POST "/publish/products" "$(php -r '
-        echo json_encode([
-            "slug" => $argv[1],
-            "name" => "cms.gestalt",
-            "description" => "Flat-file CMS — Markdown content, no database",
-            "platform" => "generic",
-            "type" => "application",
-        ]);' "$PRODUCT")")"
-    case "$PRODUCT_CODE" in
-        201|409) ;;  # created, or created by an earlier run
-        *) fail "product could not be created (HTTP $PRODUCT_CODE): $(head -c 300 "$RESP_BODY")" ;;
-    esac
-fi
-
-# ── 5. Draft release ───────────────────────────────────────────────────
-PROVENANCE_TAG="v$VERSION"
+TAG="v$VERSION"
 PROVENANCE_COMMIT="$(git -C "$APP_DIR" rev-parse HEAD)"
 PROVENANCE_RUN="${GITHUB_RUN_URL:-}"
 
-RELEASE_BODY="$(php -r '
-    $notes = stream_get_contents(STDIN);
-    echo json_encode(array_filter([
-        "version" => $argv[1],
-        "channel" => $argv[2],
-        "access_key" => "public",
-        "release_notes" => trim($notes) !== "" ? trim($notes) : null,
-        "minimum_requirements" => ["php" => ">=" . $argv[3]],
-        "source_tag" => $argv[4],
-        "source_commit" => $argv[5],
-        "source_run_url" => ($argv[6] ?? "") !== "" ? $argv[6] : null,
-    ], static fn($v) => $v !== null));' "$VERSION" "$CHANNEL" "$PHP_MIN" "$PROVENANCE_TAG" "$PROVENANCE_COMMIT" "$PROVENANCE_RUN" < <(printf '%s' "$NOTES"))"
+# A tag may be reused only when it already points at this exact commit. A
+# published release is immutable; only a draft may be completed by a retry.
+TAG_COMMIT="$(git -C "$APP_DIR" rev-parse "refs/tags/$TAG^{}" 2>/dev/null || true)"
+if [ -n "$TAG_COMMIT" ]; then
+    [ "$TAG_COMMIT" = "$PROVENANCE_COMMIT" ] || fail "tag $TAG already points at a different commit"
+else
+    git -C "$APP_DIR" tag "$TAG" "$PROVENANCE_COMMIT"
+fi
 
-RELEASE_CODE="$(http POST "/publish/products/$PRODUCT/releases" "$RELEASE_BODY")"
+EXISTING_CODE="$(http GET "/releases/tags/$TAG")"
+if [ "$EXISTING_CODE" = "200" ]; then
+    RELEASE_ID="$(json id)"
+    DRAFT="$(json draft)"
+    [ -n "$RELEASE_ID" ] || fail "GitHub did not name the existing release"
+    [ "$DRAFT" = "true" ] || fail "release $TAG is already published — bump the version instead"
+elif [ "$EXISTING_CODE" = "404" ]; then
+    RELEASE_BODY="$(php -r '
+        $notes = stream_get_contents(STDIN);
+        $body = trim($notes);
+        if ($argv[5] !== "") {
+            $body .= ($body === "" ? "" : "\n\n") . "Source run: " . $argv[5];
+        }
+        echo json_encode([
+            "tag_name" => $argv[1],
+            "target_commitish" => $argv[2],
+            "name" => "cms.gestalt " . $argv[3],
+            "body" => $body,
+            "draft" => true,
+            "prerelease" => $argv[4] === "true",
+        ], JSON_UNESCAPED_SLASHES);' "$TAG" "$PROVENANCE_COMMIT" "$VERSION" "$PRERELEASE" "$PROVENANCE_RUN" < <(printf '%s' "$NOTES"))"
+    CREATE_CODE="$(http POST "/releases" "$RELEASE_BODY")"
+    [ "$CREATE_CODE" = "201" ] || fail "release could not be created (HTTP $CREATE_CODE): $(head -c 300 "$RESP_BODY")"
+    RELEASE_ID="$(json id)"
+else
+    fail "release lookup failed (HTTP $EXISTING_CODE): $(head -c 300 "$RESP_BODY")"
+fi
+[ -n "$RELEASE_ID" ] || fail "GitHub did not name the draft release"
 
-case "$RELEASE_CODE" in
-    201) RELEASE_ID="$(json data.id)" ;;
-    409)
-        # This version is already on the platform — never silently publish twice.
-        RELEASE_ID="$(php -r '
-            $d = json_decode(file_get_contents($argv[1]), true);
-            echo $d["data"]["id"] ?? "";' "$RESP_BODY")"
-        if [ -z "$RELEASE_ID" ]; then
-            # The 409 body names the conflict, not the release — ask the product.
-            http GET "/publish/products/$PRODUCT" >/dev/null
-            RELEASE_ID="$(php -r '
-                $d = json_decode(file_get_contents($argv[1]), true);
-                foreach ($d["data"]["releases"] ?? [] as $r) {
-                    if (($r["version"] ?? null) === $argv[2]) { echo $r["id"]; break; }
-                }' "$RESP_BODY" "$VERSION")"
-        fi
-        [ -n "$RELEASE_ID" ] || fail "version $VERSION already exists but its release id could not be read"
-        http GET "/publish/releases/$RELEASE_ID" >/dev/null
-        STATUS="$(json data.status)"
-        [ "$STATUS" = "draft" ] || fail "release $RELEASE_ID is '$STATUS' — a published release is immutable, bump the version instead"
-        ;;
-    *) fail "release could not be created (HTTP $RELEASE_CODE): $(head -c 300 "$RESP_BODY")" ;;
-esac
+# ── 5. Upload both assets to the draft ──────────────────────────────────
+upload() { # <asset-name> <file> <content-type>
+    local name="$1" file="$2" content_type="$3" encoded
+    encoded="$(php -r 'echo rawurlencode($argv[1]);' "$name")"
+    curl -sS -o "$RESP_BODY" -w '%{http_code}' -X POST \
+        "$API/repos/$REPOSITORY/releases/$RELEASE_ID/assets?name=$encoded" \
+        -H "Authorization: Bearer $TOKEN" -H 'Accept: application/vnd.github+json' \
+        -H 'X-GitHub-Api-Version: 2022-11-28' -H "Content-Type: $content_type" \
+        --data-binary "@$file"
+}
 
-[ -n "$RELEASE_ID" ] || fail "the platform did not name the release it created"
-
-# ── 6. Upload the artifact (the platform re-hashes and re-verifies) ─────
-SIGNATURE_JSON="$(php -r '$d=json_decode(stream_get_contents(STDIN),true); echo json_encode(["key_id"=>$d["key_id"],"signature"=>$d["signature"]]);' < <(printf '%s' "$SIGNED"))"
-
-UPLOAD_CODE="$(curl -sS -o "$RESP_BODY" -w '%{http_code}' -X PUT "$API/publish/releases/$RELEASE_ID/artifacts" \
-    -H "Authorization: Bearer $TOKEN" \
-    -F "file=@$ZIP;filename=$FILENAME" \
-    -F "sha256=$SHA256" \
-    -F "signature=$SIGNATURE_JSON")"
-
+UPLOAD_CODE="$(upload "$FILENAME" "$ZIP" 'application/zip')"
 case "$UPLOAD_CODE" in
     200|201) ;;
-    *) fail "artifact upload refused (HTTP $UPLOAD_CODE): $(head -c 300 "$RESP_BODY")" ;;
+    *) fail "ZIP upload refused (HTTP $UPLOAD_CODE): $(head -c 300 "$RESP_BODY")" ;;
+esac
+METADATA_UPLOAD_CODE="$(upload "$(basename "$METADATA")" "$METADATA" 'application/json')"
+case "$METADATA_UPLOAD_CODE" in
+    200|201) ;;
+    *) fail "metadata upload refused (HTTP $METADATA_UPLOAD_CODE): $(head -c 300 "$RESP_BODY")" ;;
 esac
 
-# ── 7. Publish ─────────────────────────────────────────────────────────
-PUBLISH_CODE="$(http POST "/publish/releases/$RELEASE_ID/publish")"
-[ "$PUBLISH_CODE" = "200" ] || [ "$PUBLISH_CODE" = "201" ] \
-    || fail "publish refused (HTTP $PUBLISH_CODE): $(head -c 300 "$RESP_BODY")"
+# ── 6. Publish ──────────────────────────────────────────────────────────
+PUBLISH_CODE="$(http PATCH "/releases/$RELEASE_ID" '{"draft":false}')"
+[ "$PUBLISH_CODE" = "200" ] || fail "publish refused (HTTP $PUBLISH_CODE): $(head -c 300 "$RESP_BODY")"
 
 echo ""
-echo "published: $PRODUCT $VERSION ($CHANNEL) — release $RELEASE_ID"
+echo "published: cms.gestalt $VERSION ($CHANNEL) — $REPOSITORY release $TAG"
 echo "installed by: any cms.gestalt on the $CHANNEL channel whose pinned key is $KEY_ID"
-echo ""
-echo "One-time check for the first publish of a key:"
-echo "  the public half of $KEY_ID must be in CMS_UPDATE_TRUSTED_KEYS (core/version.php),"
-echo "  otherwise every installation sees the release and refuses the package."
+echo "verify first: the public half of $KEY_ID is in CMS_UPDATE_TRUSTED_KEYS"

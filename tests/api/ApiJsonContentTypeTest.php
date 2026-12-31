@@ -19,7 +19,7 @@ use PHPUnit\Framework\TestCase;
  * replaces by default, so the global charset declaration was cancelled at
  * every one of those sinks (measured 2026-12-11: 80/81 api files, plus
  * core/helpers/json-response.php (4), core/log/error-handlers.php (4),
- * core/response.php's Response object and the update platform-client's
+ * core/response.php's Response object and the GitHub client's
  * outgoing request). The acceptance criterion "charset=utf-8 on all JSON
  * responses" was broken exactly where the code looked most deliberate.
  *
