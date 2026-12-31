@@ -72,20 +72,18 @@ final class CspPolicyTest extends TestCase
     }
 
     /**
-    * QUALITY-76 — the nonce rides where inline code lives.
-     * The frontend templates carry no inline scripts (measured: the panel is
-     * the only surface reading Headers::getNonce()), and on a cacheable page
-     * the nonce is false comfort anyway — a shared cached nonce-pair is
-     * readable by any public fetch. The frontend posture drops the nonce
-     * source; the frontend's real injection defense is the escape-first
-     * content sink (Decision 0045), named as such.
+     * The explicit frontend posture is for an inline-free custom renderer.
+     * The shipped site frontend uses the app posture because its templates
+     * and activated extensions ship inline scripts. This low-level pin keeps
+     * the optional inline-free mode honest without describing that mode as
+     * the shipped frontend.
      */
-    public function testTheFrontendPostureCarriesNoNonceSource(): void
+    public function testTheFrontendPostureCanOmitNonceForAnInlineFreeRenderer(): void
     {
         $policy = Headers::buildCspPolicy(null, 'frontend');
         $this->assertStringContainsString("script-src 'self';", $policy);
         $this->assertStringNotContainsString('nonce-', $policy,
-            'a surface without inline scripts must not carry a nonce source — it is dead configuration that reads as defense');
+            'an inline-free renderer can omit the nonce source; nonce-bearing answers must stay no-store');
     }
 
     /**

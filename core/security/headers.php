@@ -28,13 +28,11 @@ class Headers
     /**
      * Set security headers on the current response.
      *
-    * The posture (QUALITY-76) decides two things: the CSP's
-     * nonce source ('app' embeds the per-request nonce — the panel and API
-     * ship inline scripts; 'frontend' carries none — the frontend templates
-     * ship no inline scripts, measured) and the cache floor ('app' emits
-     * Cache-Control: no-store; 'frontend' emits none — the router applies
-     * the per-response-class posture where the class is known: the anonymous
-     * page answer is cacheable, the error answer is not).
+    * The posture selects whether this entry generates a request nonce.
+     * 'app' (the default) is used by the panel, API and the shipped frontend:
+     * their templates and activated extensions can ship inline scripts.
+     * 'frontend' is reserved for an explicitly inline-free renderer; it emits
+     * no cache floor and lets the router choose the response-class posture.
      *
      * Headers set:
      * - X-Content-Type-Options: nosniff
@@ -93,25 +91,22 @@ class Headers
         // X-Frame-Options: Prevents clickjacking
         header('X-Frame-Options: SAMEORIGIN');
 
-        // Content-Security-Policy: restricts resource loading. The posture
-       // decides the nonce source (QUALITY-76): the app
-        // posture (panel, API) keeps the per-request nonce — those surfaces
-        // ship inline scripts; the frontend posture carries none — the
-        // frontend templates ship no inline scripts (measured), and on a
-        // cacheable page a shared nonce would be false comfort anyway.
+        // Content-Security-Policy: the app posture generates a fresh nonce
+        // because its templates and activated extensions can ship inline
+        // scripts. The explicit frontend posture remains only for an
+        // inline-free renderer; it must not be used for the shipped site.
         $nonce = $posture === 'frontend' ? null : self::generateNonce();
         $csp = self::buildCspPolicy($nonce, $posture, self::declaredEmbedHosts());
         header('Content-Security-Policy: ' . $csp);
 
         if ($posture !== 'frontend') {
-            // Prevent caching of pages with CSP nonces (nonce changes per request)
+            // A request nonce changes per response and must never enter a
+            // shared cache.
             header('Cache-Control: no-store, no-cache, must-revalidate');
             header('Pragma: no-cache');
         }
-        // The frontend posture emits no Cache-Control here: the page cache's
-        // freshness depends on the response class, and the router applies it
-        // where the class is known (cacheable page answer vs no-store error)
-        // — a second Cache-Control header from this door would be invalid.
+        // The inline-free frontend posture emits no Cache-Control here: the
+        // router applies the response-class posture where it is known.
 
         // Strict-Transport-Security: Enforces HTTPS (configurable max-age, includeSubDomains, preload)
         $hstsMaxAge = defined('HEADERS_HSTS_MAX_AGE') ? HEADERS_HSTS_MAX_AGE : 31536000;
@@ -176,10 +171,9 @@ class Headers
      * Build the effective Content-Security-Policy string for this build.
      *
      * Public for introspection/tests; the header itself is emitted via
-     * self::security(). The posture decides the nonce source: 'app' embeds
-     * the nonce in script-src (the panel's inline scripts); 'frontend'
-    * carries no nonce source (QUALITY-76 — the frontend
-     * ships no inline scripts, and a cached nonce-pair is public).
+     * self::security(). The app posture embeds the request nonce because its
+     * inline scripts need it. The explicit frontend posture can omit it only
+     * when the renderer is inline-free; a cached nonce-pair is public.
      *
      * @param string|null $nonce The nonce to embed in script-src (app posture)
      * @param string $posture 'app' (default) or 'frontend'
@@ -192,13 +186,10 @@ class Headers
             return HEADERS_CSP_POLICY;
         }
 
-       // Default CSP policy. QUALITY-76: the nonce source
-        // rides where inline code lives — the frontend templates carry no
-        // inline scripts (measured: the panel is the only surface reading
-        // getNonce()), and on a cacheable page the nonce is false comfort
-        // anyway: a shared cached nonce-pair is readable by any public fetch.
-        // The frontend's real injection defense is the escape-first content
-        // sink (Decision 0045). The app posture (panel, API) is unchanged.
+        // Default CSP policy. The app posture permits the request nonce;
+        // the explicit frontend posture omits it only for an inline-free
+        // renderer. A shared cached nonce-pair would be readable by any
+        // public fetch, so nonce-bearing answers must stay no-store.
         $policy = "default-src 'self'; ";
         $policy .= $posture === 'frontend'
             ? "script-src 'self'; "

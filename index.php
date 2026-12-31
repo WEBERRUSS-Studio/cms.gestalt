@@ -107,12 +107,9 @@ if (session_status() === PHP_SESSION_NONE) {
 
     ini_set('session.cookie_httponly', '1');
     ini_set('session.use_only_cookies', '1');
-   // QUALITY-76: the session layer stops speaking cache.
-    // The default 'nocache' limiter emits Expires/Pragma headers that fight
-    // the router's per-response-class posture — Pragma no-cache alone is the
-    // HTTP/1.0 door that makes a cacheable answer uncachable. The limiter
-    // shapes response headers only: session data, the shared cookie and the
-    // panel's CSRF flow are untouched (the panel/API entries are separate).
+    // The shipped frontend uses the app security posture: a fresh CSP nonce
+    // and no-store. Keep the session limiter from adding a second cache
+    // posture; the security header owns the no-store contract.
     session_cache_limiter('');
     session_start();
 }
@@ -147,12 +144,11 @@ ExtensionManager::instance()->loadActivated();
 
 // Set security headers
 require_once BASE_PATH . '/core/security/headers.php';
-// QUALITY-76: the frontend posture — no nonce source (the
-// templates ship no inline scripts) and no Cache-Control floor here; the
-// router applies the page answer's cache posture where the response class
-// is known. The panel and the API keep the app posture (their entries call
-// security() unchanged).
-Headers::security('frontend');
+// The frontend templates and activated extensions ship inline scripts.
+// Use the app posture: a per-request CSP nonce and no-store. A nonce cannot
+// be shared by a public page cache; the router also withholds the cacheable
+// posture and ETag when Headers::hasNonce() is true.
+Headers::security();
 
 // Configure error reporting based on site/config.php debug flag
 if (!defined('DEBUG')) {

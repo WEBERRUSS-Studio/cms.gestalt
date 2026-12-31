@@ -6,6 +6,7 @@ namespace gestalt\tests\core;
 
 use gestalt\DesignPreview;
 use gestalt\Etag;
+use gestalt\Headers;
 use gestalt\Preview;
 use gestalt\Request;
 use gestalt\Response;
@@ -18,27 +19,18 @@ use gestalt\tests\TestCase;
 require_once __DIR__ . '/../PreviewKeyHygiene.php';
 
 /**
- * QUALITY-76 — the HTML cache posture.
+ * QUALITY-76 — the HTML cache posture, with the nonce correction.
  *
- * Measured before the flip: every response carried
- * `Cache-Control: no-store, no-cache, must-revalidate` because the CSP
- * shipped a request nonce — while the frontend templates carry no inline
- * scripts (the panel is the only surface reading Headers::getNonce()) and
- * the frontend content path is escape-first at the sink (Decision 0045).
- * Anonymous visitors paid a full parse-render-download per request.
+ * The router has two explicit modes:
+ *  - without a request nonce, an anonymous page can use the short shared-cache
+ *    TTL and a content-identity ETag; revalidation answers 304 without rendering;
+ *  - with a request nonce, the answer stays no-store and has no shared-cache
+ *    validator, even when the client supplies an old ETag.
  *
- * The decision's halves, pinned here:
- *  - an anonymous page response answers cacheable — a short shared-Cache TTL
- *    with must-revalidate for browsers — and carries an ETag derived from
- *    the page's content identity (contentFileValidator, QUALITY-58's
- *    validator, lifted to the HTTP layer);
- *  - revalidation is If-None-Match → 304 without rendering: staleness is
- *    bounded by the TTL and made correct by the validator — a content edit
- *    changes the hash, the next revalidation answers 200 with the fresh body;
- *  - the error answer keeps no-store: a 404 is not the page the cache earns.
- *
- * The panel's posture is pinned unchanged in CspPolicyTest (the app posture
- * keeps its nonce source) and in the headers seam itself.
+ * The shipped frontend entry uses the app posture because its templates and
+ * activated extensions ship inline scripts. The cacheable branch remains
+ * available only to an explicitly inline-free renderer. Error answers stay
+ * no-store in either mode.
  */
 final class RouterPageCacheTest extends TestCase
 {
@@ -52,6 +44,7 @@ final class RouterPageCacheTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Headers::reset();
 
         $this->protectPreviewKey();
 
@@ -94,6 +87,7 @@ final class RouterPageCacheTest extends TestCase
         }
 
         $this->restorePreviewKey();
+        Headers::reset();
 
         if (function_exists('cache')) {
             cache()->flush();
@@ -124,6 +118,30 @@ final class RouterPageCacheTest extends TestCase
 
         $this->assertNotSame('', $this->header($response, 'ETag'),
             'the content-identity validator rides the answer');
+    }
+
+    public function testANonceAnswerIsNotSharedCacheable(): void
+    {
+        $cacheable = $this->dispatchGet('/' . $this->slug);
+        $etag = $this->header($cacheable, 'ETag');
+        $this->assertNotSame('', $etag);
+
+        Headers::security();
+        $_SERVER['HTTP_IF_NONE_MATCH'] = $etag;
+        try {
+            $response = $this->dispatchGet('/' . $this->slug);
+        } finally {
+            unset($_SERVER['HTTP_IF_NONE_MATCH']);
+        }
+
+        $this->assertSame(200, $response->status(),
+            'a nonce answer must not answer a shared-cache revalidation with 304');
+        $cacheControl = $this->header($response, 'Cache-Control');
+        $this->assertStringContainsString('no-store', $cacheControl,
+            'a response with a request nonce must never enter a shared cache');
+        $this->assertStringNotContainsString('s-maxage', $cacheControl);
+        $this->assertSame('', $this->header($response, 'ETag'),
+            'a nonce answer has no shared-cache validator');
     }
 
     // ── revalidation ────────────────────────────────────────────────────────

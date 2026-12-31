@@ -527,4 +527,4 @@ core/cli/doctor-checks.php 712
 # router protected method (pinned by reflection tests); extracting it is
 # godfile-wave work, not a cache-posture row's scope. The line leaves the
 # list when the split pays it off.
-core/router.php 686
+core/router.php 677

@@ -14,10 +14,9 @@ class Router
 {
     /**
     * QUALITY-76 — the page answer's freshness posture.
-     * Shared caches hold the answer for the TTL; browsers revalidate every
-     * time (the 304 is the cheap half); the content-identity validator makes
-     * revalidation correct — an edit changes the hash, the next revalidation
-     * answers 200 with the fresh body.
+     * Only a response without a request nonce may use the shared cache. The
+     * shipped frontend uses a nonce because its templates and activated
+     * extensions ship inline scripts; those answers stay no-store.
      */
     private const PAGE_CACHE_CONTROL = 'public, s-maxage=60, max-age=0, must-revalidate';
 
@@ -103,13 +102,11 @@ class Router
     /**
     * QUALITY-76 — the frontend cache floor.
      *
-     * Every frontend answer declares its cache posture: the frontend entry
-     * emits no floor (the router owns the story), so an answer without a
-     * Cache-Control of its own takes the no-store floor here — errors,
-     * discovery answers, collection and entry pages. The page answer carries
-     * its cacheable posture from the page branch; the preview answer carries
-     * no-store from its branch. No answer is silent, and no answer carries a
-     * duplicate.
+     * Every frontend answer declares its response-level cache posture. An
+     * answer without a Cache-Control of its own takes the no-store floor here:
+     * errors, discovery answers, collection and entry pages, and every answer
+     * carrying a request nonce. Only the explicit inline-free page branch can
+     * carry the shared-cache posture. No answer is silent or duplicated.
      */
     private function frontendCacheFloor(Response $response): Response
     {
@@ -299,16 +296,10 @@ class Router
         }
 
         if ($pageDir) {
-           // QUALITY-76: the anonymous page answer is the
-            // one response class the cache earns. The frontend entry emits
-            // no Cache-Control floor (the posture above); the router applies
-            // it here, where the response class is known: the page answer
-            // cacheable with its content-identity validator, everything
-            // around it (errors, previews) at the no-store floor.
-            if (DesignPreview::active()) {
-                // DES-07's sentence at the HTTP layer: a previewed variant
-                // never enters a shared cache — the answer goes around the
-                // page cache, no-store and all.
+            // A preview or a request nonce never enters a shared cache. The
+            // shipped frontend has a nonce because its inline scripts need
+            // one; only an inline-free response can take the cache branch.
+            if (DesignPreview::active() || Headers::hasNonce()) {
                 $rendered = $this->renderPage($pageDir, $pageSlug);
                 if ($rendered !== false) {
                     return Response::html($rendered)

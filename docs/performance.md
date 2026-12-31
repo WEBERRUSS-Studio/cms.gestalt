@@ -272,6 +272,19 @@ zero body, not the wall clock.
 200 with the fresh body (pinned by `RouterPageCacheTest`), and a content edit
 moves the validator — staleness never survives a revalidation.
 
+## Correction — 2026-12-31 (nonce-bearing frontend answers)
+
+The 2026-12-15 posture assumed that the shipped frontend templates carried no
+inline scripts. Activated site templates and extensions can ship them; a
+nonce-free `script-src 'self'` then blocks their configuration and leaves
+controls inert.
+
+The frontend entry uses the app posture: a fresh per-request nonce and
+`no-store`. The router grants `PAGE_CACHE_CONTROL` and an ETag only when
+`Headers::hasNonce()` is false. The cacheable/304 measurements above remain
+the record of the explicit inline-free mode, not a promise for nonce-bearing
+pages.
+
 ## What this is, and what it is not
 
 - **The claim:** on this machine, at N = 300, an anonymous page render completes
