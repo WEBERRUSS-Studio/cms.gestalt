@@ -58,7 +58,11 @@ fail() { echo "publish aborted: $*" >&2; exit 1; }
 # in a 600 file. Only a file THIS script created is deleted on the way out.
 KEY_FILE=""
 KEY_FILE_OURS=false
-cleanup() { [ "$KEY_FILE_OURS" = true ] && rm -f "$KEY_FILE"; }
+cleanup() {
+    if [ "$KEY_FILE_OURS" = true ]; then
+        rm -f "$KEY_FILE"
+    fi
+}
 trap cleanup EXIT
 
 if [ -n "${UPDATE_SIGNING_KEY_FILE:-}" ]; then
