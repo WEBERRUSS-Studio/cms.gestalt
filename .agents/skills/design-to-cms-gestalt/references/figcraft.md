@@ -9,11 +9,12 @@ source-agnostic — this file is what differs.
 > binding mechanics), the to-code passes of the same month (font metrics,
 > export→diff, verification) and a 2026-12-25 pass on a 23-board panel design file
 > (page inventory, binding-coverage audit, render delivery, icon-artwork
-> placement claims, icon-audit-closure reads, icon-provenance reads). **Tool behaviour moves
-> with app updates:** when a rule below contradicts the current `list_commands`/schema
-> output, re-measure and update this line — do not trust the file blindly. The tool
-> namespace is discovered (`search` over the connected MCP tools), never hardcoded:
-> the server id has changed before.
+> placement claims, icon-audit-closure reads, icon-provenance reads, and the D227
+> frontpage pass (2026-12-31: scoped text rendering and line-count calibration).
+> **Tool behaviour moves with app updates:** when a rule below contradicts the current
+> `list_commands`/schema output, re-measure and update this line — do not trust the
+> file blindly. The tool namespace is discovered (`search` over the connected MCP
+> tools), never hardcoded: the server id has changed before.
 
 ## Read discipline — project, never dump
 
@@ -45,11 +46,15 @@ source-agnostic — this file is what differs.
 - Diagnose from the file before guessing: sum the advance widths offline
   (`Σ advanceWidth × pt / unitsPerEm`) and compare against the browser's measured
   box. File ≈ board but browser ≠ file ⇒ hinting, not a wrong font file.
-- The fix is `text-rendering: geometricPrecision` on `body` — the engine then uses
-  the unhinted outline metrics, identical to the board, independent of the host's
-  font settings. Measured on the same span: 234 → 211.5 px. Put the why and the
-  numbers in a CSS comment, and prove it on hug labels (each must match its board
-  width within ~1 px).
+- Treat `text-rendering: geometricPrecision` as a scoped calibration, not a global
+  `body` fix. It can change line breaks as well as glyph advances: in the D227
+  mobile hero, isolated `geometricPrecision` produced five lines (`215 px`), while
+  `auto` and `optimizeLegibility` produced the board's six lines (`258 px`). Keep
+  body/hero text at `auto` when that matches the board. Apply `geometricPrecision`
+  only to isolated hug labels after measuring both modes (the D227 CTA labels are
+  the positive case); the earlier same-span measurement was 234 → 211.5 px. Put
+  the why and numbers in a CSS comment, and prove each affected hug label matches
+  its board width within ~1 px.
 - Do **not** mutilate the font file: stripping the hinting tables changes nothing
   (the autohinter rounds the metrics too) and costs real hinting on other
   platforms.
