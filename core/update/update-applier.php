@@ -88,15 +88,14 @@ class UpdateApplier
         }
 
         $artifactId = is_string($checkResult['artifact_id'] ?? null) ? $checkResult['artifact_id'] : null;
-        $client = $this->platform();
+        $client = $this->gitHubReleasesClient();
 
-        // The signed URL lives only in this call: TTL is at most 300 s and the
-        // platform forbids persisting it (a stale capability must not outlive
-        // the release it points at).
+        // Resolve the release and its signed metadata again. The check and the
+        // download must describe the same artifact before any ZIP byte is trusted.
         $download = $client->requestDownload($releaseId, $artifactId);
 
         if (!$download['ok']) {
-            return ['success' => false, 'message' => $download['error'] ?? 'The update platform refused the download.'];
+            return ['success' => false, 'message' => $download['error'] ?? 'GitHub Releases refused the download.'];
         }
 
         // Both answers must describe the same artifact. The check announced this
@@ -104,6 +103,10 @@ class UpdateApplier
         if (!is_string($checkResult['sha256'])
             || !hash_equals($checkResult['sha256'], (string) $download['sha256'])) {
             return ['success' => false, 'message' => 'The download does not match the release the update channel announced.'];
+        }
+        if (!is_string($checkResult['signing_key_id'] ?? null)
+            || !hash_equals($checkResult['signing_key_id'], (string) $download['key_id'])) {
+            return ['success' => false, 'message' => 'The download signing key does not match the release the update channel announced.'];
         }
 
         $zipPath = $this->updatePackagePath($version);
@@ -375,12 +378,12 @@ class UpdateApplier
     }
 
     /**
-     * The platform client, used for the download side of an update. The check
-     * reaches the platform through UpdateChannel, which builds the same client.
+     * The GitHub client used for the download side of an update. The check
+     * reaches GitHub through UpdateChannel, which builds the same client.
      */
-    private function platform(): PlatformClient
+    private function gitHubReleasesClient(): GitHubReleasesClient
     {
-        return PlatformClient::fromConfig();
+        return GitHubReleasesClient::fromConfig();
     }
 
     /**

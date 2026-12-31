@@ -24,7 +24,7 @@ class UpdateChecker
 {
 
     /**
-     * Cache key for the release-platform channel check.
+     * Cache key for the GitHub Releases channel check.
      *
      * Public since ARCH-01 finding 3: Updater::checkPhpVersionCompatibility()
      * reads the manifest this check caches — the key is the contract between
@@ -47,10 +47,10 @@ class UpdateChecker
     }
 
     /**
-     * Ask the release platform which release this installation's channel offers.
+     * Ask the GitHub Releases which release this installation's channel offers.
      *
      * The answer is cached for CACHE_TTL: the panel checks on every open, and
-     * the platform rate-limits per caller.
+     * GitHub rate-limits per caller.
      *
      * @return array{
      *     success: bool,
@@ -235,7 +235,7 @@ class UpdateChecker
         $channel = (string) ($check['channel'] ?? UpdateChannel::DEFAULT_CHANNEL);
 
         if (!$ok) {
-            $message = 'Unable to check for updates: ' . ($check['error'] ?? 'the update platform did not answer.');
+            $message = 'Unable to check for updates: ' . ($check['error'] ?? 'GitHub Releases did not answer.');
         } elseif ($available) {
             $message = sprintf('Update available: version %s on the %s channel.', (string) $latest, $channel);
         } else {
@@ -263,7 +263,7 @@ class UpdateChecker
     }
 
     /**
-     * Release notes arrive as Markdown from the platform; the panel renders a
+     * Release notes arrive as Markdown from GitHub; the panel renders a
      * list, so the note lines are handed through as they were written.
      *
      * @return array<int, string>

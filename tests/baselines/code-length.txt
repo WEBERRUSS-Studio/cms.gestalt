@@ -57,7 +57,7 @@ core/extensions/manifest-validator.php::validateBaseFields 93
 # validateUpdateManifest stay — the gates both kinds answer and the update kind do
 # not move.
 core/extensions/manifest-extension-gates.php::validateExtensionManifest 104
-core/extensions/manifest-validator.php::validateUpdateManifest 58
+core/extensions/manifest-validator.php::validateUpdateManifest 55
 core/files/file.php::generateThumbnail 113
 core/modules/module-registry.php::tryModule 56
 core/request.php::__construct 117

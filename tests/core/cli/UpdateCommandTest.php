@@ -91,7 +91,7 @@ final class UpdateCommandTest extends TestCase
     // and the CLI door discarded both. The rule (recorded before this code
     // existed): an unreachable platform must never render as "no update
     // available". The offline world is pinned the UpdateCheckBehaviourTest
-    // way — an empty `update.platform_url` fails before any socket opens.
+    // way — an empty `update.github_api_url` fails before any socket opens.
 
     public function testCheckNamesTheChannelFailureAndExitsNonZero(): void
     {
@@ -174,7 +174,7 @@ final class UpdateCommandTest extends TestCase
 
     /**
      * The QUALITY-26 discipline: the ambient config is not this file's to
-     * inherit — pin `update.platform_url` empty so every platform reach fails
+     * inherit — pin `update.github_api_url` empty so every platform reach fails
      * fast and deterministically, and restore it after.
      */
     private function pinOfflineChannel(): void
@@ -183,7 +183,7 @@ final class UpdateCommandTest extends TestCase
         $property = new \ReflectionProperty(\gestalt\Application::class, 'config');
         $this->savedConfig = (array) $property->getValue(\gestalt\Application::instance());
         $config = $this->savedConfig;
-        $config['update'] = array_merge((array) ($config['update'] ?? []), ['platform_url' => '']);
+        $config['update'] = array_merge((array) ($config['update'] ?? []), ['github_api_url' => '']);
         $property->setValue(\gestalt\Application::instance(), $config);
         cache()->forget('update_channel_check');
     }

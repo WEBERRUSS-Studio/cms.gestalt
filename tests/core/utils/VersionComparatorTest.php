@@ -126,7 +126,7 @@ class VersionComparatorTest extends TestCase
 
     public function testCommaSeparatedCompoundConstraint(): void
     {
-        // The shape a release platform writes in minimum_requirements. The
+        // The shape a signed release metadata writes in minimum_requirements. The
         // whitespace-only split never split this string, so the compound branch
         // handed the same string back to itself and recursed until the process
         // died — a fatal, not a false (found 2026-11-26 by the update channel).

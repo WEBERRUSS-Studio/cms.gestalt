@@ -440,12 +440,9 @@ class ManifestValidator
             $version = trim($manifest['version']);
             if (!self::isValidSemVer($version)) {
                 $errors[] = 'Field "version" must be a valid SemVer string (e.g. "1.0.0"), got "' . $version . '".';
-            } elseif ($currentVersion !== null) {
-                $newCode = self::semverToCode($version);
-                $currentCode = self::semverToCode($currentVersion);
-                if ($newCode <= $currentCode) {
-                    $errors[] = 'Field "version" (' . $version . ') must be higher than the current version (' . $currentVersion . ').';
-                }
+            } elseif ($currentVersion !== null
+                && VersionComparator::compareSemVer($version, $currentVersion) <= 0) {
+                $errors[] = 'Field "version" (' . $version . ') must be higher than the current version (' . $currentVersion . ').';
             }
         }
 

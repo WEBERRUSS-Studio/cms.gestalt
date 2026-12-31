@@ -98,13 +98,13 @@ final class ManifestIdentityTest extends TestCase
         $readme = (string) file_get_contents(self::ROOT . '/README.md');
 
         // The tangle answered in one place: product name, Composer package,
-        // npm scope, studio domain, update platform.
+        // npm scope, studio domain, update source.
         foreach ([
             'cms.gestalt',
             'gestalt/cms',
             'cms.gestalt',
             self::TARGET_WEBSITE,
-            'releases.weberruss.studio',
+            'github.com/WEBERRUSS-Studio/cms.gestalt/releases',
         ] as $fact) {
             $this->assertStringContainsString($fact, $readme);
         }

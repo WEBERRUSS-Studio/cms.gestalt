@@ -232,8 +232,8 @@ line — not the market name, and renaming it is an ecosystem-visible act; the
 inversion stays a named future path, not a surprise. The npm name `cms.gestalt`
 holds the panel's JavaScript test tooling only — the package is `private: true`
 and is not a distribution channel. The studio's home is
-**[weberruss.studio](https://weberruss.studio)**; the update platform answers
-at `releases.weberruss.studio`.
+**[weberruss.studio](https://weberruss.studio)**; signed updates come from
+[GitHub Releases](https://github.com/WEBERRUSS-Studio/cms.gestalt/releases).
 
 ## Requirements
 

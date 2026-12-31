@@ -44,8 +44,8 @@ try {
         'php_version' => PHP_VERSION,
         // Which channel this installation reads and where it comes from.
         'update_channel' => \gestalt\UpdateChannel::configuredChannel(),
-        'update_platform_url' => defined('CMS_UPDATE_PLATFORM_URL') ? constant('CMS_UPDATE_PLATFORM_URL') : null,
-        'update_product' => defined('CMS_UPDATE_PRODUCT_SLUG') ? constant('CMS_UPDATE_PRODUCT_SLUG') : null,
+        'update_github_api_url' => defined('CMS_UPDATE_GITHUB_API_URL') ? constant('CMS_UPDATE_GITHUB_API_URL') : null,
+        'update_github_repository' => defined('CMS_UPDATE_GITHUB_REPOSITORY') ? constant('CMS_UPDATE_GITHUB_REPOSITORY') : null,
         // How many signing keys this installation trusts. 0 means the
         // self-updater will refuse every package — fail closed, by design.
         'update_trusted_keys' => array_keys(\gestalt\ArtifactVerifier::trustedKeys()),

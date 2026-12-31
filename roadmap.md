@@ -44,8 +44,8 @@ versions of this page is **complete in its structural part**:
   into no module's internals.
 - **Core hardening** — the update channel verifies a sodium **Ed25519 signature over
   the artifact's hex SHA-256** against keys the installation pins (`CMS_UPDATE_TRUSTED_KEYS`,
-  decision
-  [0032](.agents/decisions/0032-update-channel-is-the-release-platform.md)); an
+  GitHub Releases metadata, decision
+  [0098](.agents/decisions/0098-self-updater-uses-github-releases.md)); an
   unpackaged build reports that it can update nothing; release material is
   checked by `tests/core/ReleaseArtifactTest.php`.
 - **The godfile campaign paid the file-length baseline down** — closed

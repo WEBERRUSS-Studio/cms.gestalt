@@ -188,10 +188,9 @@ Current as of main `6c6d45b`, 2026-12-16.
   list; a check that cannot reach the server is a failure —
   [user guide § Before going live](user-guide.md#before-going-live),
   [operator runbook](operator-runbook.md).
-- **Signed update channel** — Ed25519 signature over the artifact's SHA-256,
-  verified against keys the installation pins —
-  [Decision 0032](../.agents/decisions/0032-update-channel-is-the-release-platform.md),
-  [Decision 0072](../.agents/decisions/0072-the-010-update-story-git-deploy-primary-channel-promised.md).
+- **Signed update channel** — GitHub Releases supplies the ZIP and a signed
+  `.sig.json` metadata asset; Ed25519 verification uses keys the installation pins —
+  [Decision 0098](../.agents/decisions/0098-self-updater-uses-github-releases.md).
 - **Backup & restore** — `backup`/`restore` around one backup policy; the
   `.backups/` directory; a file-based install backs up as a directory copy —
   [operator runbook § Backup and restore](operator-runbook.md#backup-and-restore).

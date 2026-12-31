@@ -92,7 +92,7 @@ class UpdateCheckCommand extends Command
 
         // The checker distinguishes success, a newer release, and a dead
         // channel (and marks a cached fallback `stale`) — the door must keep
-        // all three. An unreachable platform answering "Up to date" is the
+        // all three. An unreachable GitHub answering "Up to date" is the
         // exact lie the panel once shipped and fixed (OPR-13, measured
         // 2026-12-15: dead channel → "Up to date" exit 0; cached candidate
         // printed bare).
@@ -100,13 +100,13 @@ class UpdateCheckCommand extends Command
             $console->error(
                 ($result['message'] ?? '') !== ''
                     ? $result['message']
-                    : 'Unable to check for updates: the update platform did not answer.'
+                    : 'Unable to check for updates: GitHub Releases did not answer.'
             );
             return 1;
         }
 
         $stale = (bool) ($result['stale'] ?? false);
-        $staleNote = $stale ? ' [cached — the platform was not reachable]' : '';
+        $staleNote = $stale ? ' [cached — GitHub Releases was not reachable]' : '';
 
         if (($result['update_available'] ?? false) === true) {
             $latest = $result['latest'] ?? $updater->latestVersion();
